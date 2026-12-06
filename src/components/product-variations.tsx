@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../lib/api";
-import type { Paginated, Product, Unit } from "../lib/types";
+import type { Paginated, Product, Unit, VariationType } from "../lib/types";
 import { Button, Field, Modal } from "./ui";
 import { useVariations } from "./variation-picker";
+import { VariationTypeModal } from "./variation-types";
 
 export type ProductKind = "regular" | "variations" | "bundle";
 
@@ -132,10 +133,12 @@ export function ProductModeToggles({ value, onChange, legacyBundle, error }: { v
 }
 
 /** Pick which of your variations this product is sold in (from the Variations list), or create new ones. */
-export function VariationsBox({ rows, onChange, errors, baseError, only }: {
+export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType }: {
   rows: VariationRow[]; onChange: (rows: VariationRow[]) => void; errors: Record<string, string[]>; baseError?: string;
   /** With a variation type chosen: offer only its sub-variations (plus any already on the product). */
   only?: string[];
+  /** When given, "+ Add variation" creates a variation type (general name + sub-variations) and hands it back. */
+  onNewType?: (t: VariationType) => void;
 }) {
   const { data: everything = [], isLoading } = useVariations();
   const all = only ? everything.filter((u) => only.some((n) => n.toLowerCase() === u.name.toLowerCase()) || rows.some((r) => r.name.toLowerCase() === u.name.toLowerCase())) : everything;
@@ -218,7 +221,9 @@ export function VariationsBox({ rows, onChange, errors, baseError, only }: {
       {(baseError || errors.units?.[0]) && <p role="alert" className="mt-2 text-xs text-[#c23a3a]">{baseError ?? errors.units?.[0]}</p>}
 
       {creating && typeof document !== "undefined" && createPortal(
-        <AddVariationsModal onClose={() => setCreating(false)} onCreated={(units) => { setCreating(false); addMany(units, rows); }} />,
+        onNewType
+          ? <VariationTypeModal type={null} onClose={() => setCreating(false)} onSaved={(t) => { setCreating(false); onNewType(t); }} />
+          : <AddVariationsModal onClose={() => setCreating(false)} onCreated={(units) => { setCreating(false); addMany(units, rows); }} />,
         document.body,
       )}
     </section>

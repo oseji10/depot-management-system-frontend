@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { DeleteButton } from "../../../components/delete-button";
+import { FuelHistory } from "../../../components/fuel-history";
 import { Badge, Button, ErrorNote, Field, Modal, MoneyField, PageHeader, SelectField, Stat, TableEmpty, TableError, TableLoading } from "../../../components/ui";
 import { useOptions } from "../../../hooks/options";
 import { useSession } from "../../../hooks/session";
@@ -17,7 +18,7 @@ const litres = (n: number) => `${n.toLocaleString("en-NG", { maximumFractionDigi
 
 export default function FuelPage() {
   const s = useSession();
-  const [tab, setTab] = useState<"vouchers" | "stations">("vouchers");
+  const [tab, setTab] = useState<"vouchers" | "stations" | "history">("vouchers");
   const [modal, setModal] = useState<null | "station" | "voucher" | { topUp: FuelStationRow } | { editStation: FuelStationRow } | { void: FuelVoucher } | { issued: FuelVoucher }>(null);
   const [status, setStatus] = useState("");
   const qc = useQueryClient();
@@ -51,13 +52,13 @@ export default function FuelPage() {
       </div>
 
       <div role="tablist" aria-label="View" className="mb-3 inline-flex rounded-xl border border-line bg-surface p-1 text-sm shadow-sm">
-        {(["vouchers", "stations"] as const).map((v) => (
+        {(["vouchers", "stations", "history"] as const).map((v) => (
           <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
-            className={`rounded-lg px-4 py-2 ${tab === v ? "bg-gradient-to-b from-[#ff3b3f] to-[#f40009] font-semibold text-white shadow-sm" : "text-ink-soft"}`}>{v === "vouchers" ? "Vouchers" : "Stations"}</button>
+            className={`rounded-lg px-4 py-2 ${tab === v ? "bg-gradient-to-b from-[#ff3b3f] to-[#f40009] font-semibold text-white shadow-sm" : "text-ink-soft"}`}>{v === "vouchers" ? "Vouchers" : v === "stations" ? "Stations" : "Top-up history"}</button>
         ))}
       </div>
 
-      {tab === "stations" ? (
+      {tab === "history" ? <FuelHistory stations={list} /> : tab === "stations" ? (
         <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead className={head}><tr><th className={th}>Station</th><th className={`${th} text-right`}>Litres left</th><th className={`${th} text-right`}>Prepaid value</th><th className={`${th} text-right`}>Usual price / L</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>

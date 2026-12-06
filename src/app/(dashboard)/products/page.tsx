@@ -13,7 +13,7 @@ import { usePackagingTypes } from "../../../hooks/packaging";
 import { useOptions } from "../../../hooks/options";
 import { ApiError, api } from "../../../lib/api";
 import { formatQty } from "../../../lib/units";
-import type { Paginated, Product } from "../../../lib/types";
+import type { Paginated, Product, VariationType } from "../../../lib/types";
 
 // Colour-coded avatar per packaging type
 const PACKAGING_STYLE: Record<string, string> = {
@@ -461,9 +461,9 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
     : !baseName ? "Name the product's single item." : null;
 
   // Choosing a variation type fills in its sub-variations with their usual quantities (barcodes already typed are kept).
-  const chooseType = (id: string) => {
+  const chooseType = (id: string, given?: VariationType) => {
     setVariationTypeId(id);
-    const t = (variationTypes.data ?? []).find((x) => String(x.id) === id);
+    const t = given ?? (variationTypes.data ?? []).find((x) => String(x.id) === id);
     if (!t) return;
     setRows(t.items.map((i) => {
       const had = rows.find((r) => r.name.toLowerCase() === i.name.toLowerCase());
@@ -594,7 +594,8 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
               options={[{ value: "", label: variationTypes.isLoading ? "Loading…" : "None: pick variations below" }, ...(variationTypes.data ?? []).filter((t) => t.is_active || String(t.id) === variationTypeId).map((t) => ({ value: t.id, label: `${t.name} (${t.items.map((i) => i.name).join(", ")})` }))]}
               hint="Fills in the type's sub-variations with their usual quantities. Add or edit types on the Variations page." />
             <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]}
-              only={(variationTypes.data ?? []).find((t) => String(t.id) === variationTypeId)?.items.map((i) => i.name)} />
+              only={(variationTypes.data ?? []).find((t) => String(t.id) === variationTypeId)?.items.map((i) => i.name)}
+              onNewType={(t) => chooseType(String(t.id), t)} />
           </>
         )}
         {modes.group && (
