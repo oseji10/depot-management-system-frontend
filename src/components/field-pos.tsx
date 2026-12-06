@@ -29,7 +29,7 @@ const LABEL: Record<Method, string> = { ...METHOD_PAY_LABEL, credit: CREDIT_LABE
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 function stockText(p: PosProduct, stock: number) {
-  const base = p.units.find((u) => u.factor === 1)?.name ?? "units";
+  const base = p.units.find((u) => u.factor === 1 && !u.is_group)?.name ?? "units";
   const big = p.units[p.units.length - 1];
   const crates = big && big.factor > 1 && stock >= big.factor ? ` · ${Math.floor(stock / big.factor)} ${big.name}` : "";
   return `${stock.toLocaleString("en-NG")} ${base}${crates}`;
@@ -93,8 +93,10 @@ export function FieldPos() {
   // ---- stock on the van, as the phone knows it ----
   const stock = (p: PosProduct) => o.stockOf(p.id);
   const need = new Map<number, number>();
-  cart.forEach((l) => need.set(l.product.id, (need.get(l.product.id) ?? 0) + l.qty * l.unit.factor));
-  const short = (l: CartLine) => (need.get(l.product.id) ?? 0) > stock(l.product);
+  // A Group line sells from the products inside the group, not from this product's own stock: it has its own count.
+  cart.forEach((l) => { if (!l.unit.is_group) need.set(l.product.id, (need.get(l.product.id) ?? 0) + l.qty * l.unit.factor); });
+  const groupsInCart = (productId: number) => cart.filter((l) => l.product.id === productId && l.unit.is_group).reduce((n, l) => n + l.qty, 0);
+  const short = (l: CartLine) => (l.unit.is_group ? groupsInCart(l.product.id) > (l.unit.stock ?? 0) : (need.get(l.product.id) ?? 0) > stock(l.product));
 
   // ---- credit the customer has left, counting what this phone has already put on their account ----
   const creditLeft = useMemo(() => {
@@ -165,7 +167,7 @@ export function FieldPos() {
 
       const item = await o.enqueueSale({
         customer, channel, total, payments, empties: emptiesPayload(plan.rows),
-        lines: cart.map((l) => ({ product_id: l.product.id, name: l.product.name, unit_id: l.unit.unit_id, qty: l.qty, factor: l.unit.factor, price: l.price, list_price: l.unit.price, ...(l.mix ? { mix: l.mix } : {}) })),
+        lines: cart.map((l) => ({ product_id: l.product.id, name: l.product.name, unit_id: l.unit.unit_id, qty: l.qty, factor: l.unit.factor, is_group: !!l.unit.is_group, price: l.price, list_price: l.unit.price, ...(l.mix ? { mix: l.mix } : {}) })),
       });
 
       const amountPaid = payments.reduce((n, p) => n + p.amount, 0);
@@ -283,7 +285,7 @@ export function FieldPos() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {products.map((p) => {
               const have = stock(p);
-              const inCart = cart.filter((l) => l.product.id === p.id).reduce((n, l) => n + l.qty * l.unit.factor, 0);
+              const inCart = cart.filter((l) => l.product.id === p.id && !l.unit.is_group).reduce((n, l) => n + l.qty * l.unit.factor, 0);
               const left = have - inCart;
               return (
                 <div key={p.id} className={`flex flex-col rounded-2xl border bg-surface p-4 shadow-sm transition ${have <= 0 ? "border-line opacity-70" : "border-line hover:border-[#ff3b3f]/40 hover:shadow-md"}`}>
@@ -299,7 +301,7 @@ export function FieldPos() {
                   <div className="mt-3 flex flex-wrap gap-2 pt-1">
                     {p.units.map((u) => (
                       <button
-                        key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={left < u.factor}
+                        key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
                         className="flex min-h-11 flex-1 basis-24 flex-col items-start rounded-xl border border-line bg-[#fff5f5] px-3 py-1.5 text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <span className="text-[11px] font-medium text-ink-soft">{u.name}{u.factor > 1 ? ` of ${u.factor}` : ""}</span>

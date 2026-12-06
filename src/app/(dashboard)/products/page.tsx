@@ -1,26 +1,19 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BundleBox, ProductTypeCards, VariationsBox, planVariations, type BundleRow, type ProductKind, type VariationRow } from "../../../components/product-variations";
+import { BundleBox, ProductModeToggles, VariationsBox, planVariations, type BundleRow, type ProductModes, type VariationRow } from "../../../components/product-variations";
+import { useVariationTypes } from "../../../components/variation-types";
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { ImportProductsButton } from "../../../components/import-buttons";
 import { ProductThumb, shrinkImage, useProductImage } from "../../../components/product-image";
 import { Badge, Button, Field, Modal, PageHeader, SelectField, StatusBadge } from "../../../components/ui";
 import { useSession } from "../../../hooks/session";
+import { usePackagingTypes } from "../../../hooks/packaging";
 import { useOptions } from "../../../hooks/options";
 import { ApiError, api } from "../../../lib/api";
 import { formatQty } from "../../../lib/units";
 import type { Paginated, Product } from "../../../lib/types";
-
-const PACKAGING = [
-  { value: "rgb", label: "RGB (returnable glass)" },
-  { value: "pet", label: "PET (plastic)" },
-  { value: "can", label: "Can" },
-  { value: "other", label: "Other" },
-];
-
-const packagingLabel = (p: string) => PACKAGING.find((o) => o.value === p)?.label.split(" ")[0] ?? p;
 
 // Colour-coded avatar per packaging type
 const PACKAGING_STYLE: Record<string, string> = {
@@ -49,6 +42,7 @@ const I = {
   plus: "M12 5v14M5 12h14",
   left: "m15 6-6 6 6 6",
   right: "m9 6 6 6-6 6",
+  stats: "M4 20V10M10 20V4M16 20v-7M22 20H2",
 };
 
 const filterClass =
@@ -100,6 +94,7 @@ export default function ProductsPage() {
     onError: (e: Error) => setDeleteError(e.message),
   });
   const hasFilters = Boolean(search || categoryId || packaging);
+  const packagingTypes = usePackagingTypes();
 
   const clearFilters = () => {
     setSearch("");
@@ -144,7 +139,7 @@ export default function ProductsPage() {
           <label className="sr-only" htmlFor="filter-packaging">Packaging</label>
           <select id="filter-packaging" value={packaging} onChange={(e) => { setPackaging(e.target.value); setPage(1); }} className={`${filterClass} appearance-none pr-9`}>
             <option value="">All packaging</option>
-            {PACKAGING.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            {packagingTypes.options().map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </select>
           <Svg d={I.chevron} className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-soft" />
         </div>
@@ -242,7 +237,7 @@ export default function ProductsPage() {
                         {[p.sku, p.brand, p.size_label].filter(Boolean).map((x, i) => (
                           <span key={i} className={i === 0 ? "font-mono" : ""}>{x}</span>
                         ))}
-                        <span className="rounded-md bg-paper px-1.5 py-0.5 font-medium">{packagingLabel(p.packaging)}</span>
+                        <span className="rounded-md bg-paper px-1.5 py-0.5 font-medium">{packagingTypes.label(p.packaging)}</span>
                       </p>
                     </div>
                   </div>
@@ -268,27 +263,41 @@ export default function ProductsPage() {
                   ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {[...p.units]
-                      .filter((u) => u.is_active)
+                      .filter((u) => u.is_active && !u.is_group)
                       .sort((a, b) => a.factor - b.factor)
-                      .map((u) => (
-                        <span
-                          key={u.unit_id}
-                          className={`rounded-lg px-2 py-1 text-xs font-medium ${u.is_base ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-line"}`}
-                        >
-                          {u.is_base ? u.unit?.name : `${u.unit?.name} ×${u.factor}`}
-                        </span>
-                      ))}
+                      .map((u) => {
+                        // Struck through when that way of selling is switched off (Regular for the single item, Variation for packs).
+                        const off = u.is_base ? p.sells_single === false : p.sells_variations === false;
+                        return (
+                          <span key={u.unit_id} title={off ? "Not being sold this way right now" : undefined}
+                            className={`rounded-lg px-2 py-1 text-xs font-medium ${off ? "bg-paper text-ink-soft line-through ring-1 ring-line" : u.is_base ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-line"}`}>
+                            {u.is_base ? u.unit?.name : `${u.unit?.name} ×${u.factor}`}
+                          </span>
+                        );
+                      })}
+                    {p.sells_group && (
+                      <span className="rounded-lg bg-[#f40009] px-2 py-1 text-xs font-semibold text-white" title={(p.bundle_items ?? []).map((b) => `${b.quantity} ${b.unit?.name ?? ""} ${b.product?.name ?? ""}`).join(" + ")}>
+                        {p.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "Group"}
+                      </span>
+                    )}
                   </div>
                   )}
                 </td>
                 <td className="px-4 py-3.5 text-right">
                   {p.is_bundle ? <p className="text-xs text-ink-soft">Uses its products&apos; stock</p> : <p className={`font-semibold tabular-nums ${(p.stock_units ?? 0) <= 0 ? "text-[#c23a3a]" : ""}`}>{(p.stock_units ?? 0).toLocaleString("en-NG")}</p>}
-                  {!p.is_bundle && (p.stock_units ?? 0) > 0 && p.units.filter((u) => u.is_active && !u.is_base).length > 0 && (
-                    <p className="text-xs text-ink-soft">{formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, p.units.filter((u) => u.is_active && !u.is_base && u.unit).map((u) => ({ name: u.unit!.name, factor: u.factor })))}</p>
+                  {!p.is_bundle && (p.stock_units ?? 0) > 0 && p.units.filter((u) => u.is_active && !u.is_base && !u.is_group).length > 0 && (
+                    <p className="text-xs text-ink-soft">{formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit).map((u) => ({ name: u.unit!.name, factor: u.factor })))}</p>
+                  )}
+                  {!p.is_bundle && p.sells_group && p.group_stock !== undefined && (
+                    <p className="text-xs text-ink-soft">{p.group_stock.toLocaleString("en-NG")} {(p.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "group").toLowerCase()}{p.group_stock === 1 ? "" : "s"} can be made</p>
                   )}
                 </td>
                 <td className="px-4 py-3.5"><StatusBadge active={p.is_active} /></td>
                 <td className="px-4 py-3.5 text-right">
+                  <Link href={`/products/stats?id=${p.id}`} title={`Statistics for ${p.name}`} aria-label={`View statistics for ${p.name}`}
+                    className="inline-flex items-center rounded-lg border border-transparent p-1.5 align-middle text-ink-soft transition hover:border-line hover:bg-paper hover:text-[#f40009]">
+                    <Svg d={I.stats} className="size-[18px]" />
+                  </Link>
                   <Link href={`/products/history?id=${p.id}`} className="inline-flex items-center rounded-lg border border-transparent px-3 py-1.5 text-sm font-semibold text-ink-soft transition hover:border-line hover:bg-paper">History</Link>
                   {canManage && (
                     <button
@@ -363,6 +372,7 @@ function SectionTitle({ n, title, hint }: { n: string; title: string; hint?: str
 
 function ProductForm({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
   const isNew = product === null;
+  const packagingTypes = usePackagingTypes();
   const categories = useOptions("/product-categories");
   const rebateCategories = useOptions("/rebate-categories");
 
@@ -386,11 +396,19 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   });
   const [packs] = useState<Pack[]>(
     (product?.units ?? [])
-      .filter((u) => !u.is_base && u.is_active)
+      .filter((u) => !u.is_base && u.is_active && !u.is_group)
       .map((u) => ({ name: u.unit?.name ?? "", factor: String(u.factor), barcode: u.barcode ?? "" })),
   );
   // Regular = sold one way; with variations = several pack sizes, one of them the smallest (stock is counted in it).
-  const [kind, setKind] = useState<ProductKind>(product?.is_bundle ? "bundle" : packs.length > 0 ? "variations" : "regular");
+  // Sold up to three ways, each on or off: Regular (single item), Variation (sizes/packs), Group (a mix of products sold as one).
+  // An older bundle product only ever sells as its bundle.
+  const legacyBundle = !!product?.is_bundle;
+  const [modes, setModes] = useState<ProductModes>(legacyBundle
+    ? { single: false, variations: false, group: true }
+    : { single: product?.sells_single ?? true, variations: product?.sells_variations ?? packs.length > 0, group: product?.sells_group ?? false });
+  const [variationTypeId, setVariationTypeId] = useState(String(product?.variation_type_id ?? ""));
+  const variationTypes = useVariationTypes();
+  const [groupName, setGroupName] = useState(product?.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "Group");
   const [bundle, setBundle] = useState<BundleRow[]>(() => (product?.bundle_items ?? []).map((b) => ({
     product_id: b.product_id, name: b.product?.name ?? "", unit_id: b.unit_id, quantity: String(b.quantity),
     units: ((b.product as Product | undefined)?.units ?? []).filter((u) => u.is_active).sort((x, y) => x.factor - y.factor).map((u) => ({ unit_id: u.unit_id, name: u.unit?.name ?? "", factor: u.factor }))
@@ -399,7 +417,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   // Each variation with its quantity: as typed, or (older products) how many of the smallest it holds.
   const [rows, setRows] = useState<VariationRow[]>(() => {
     if (!product) return [];
-    const active = product.units.filter((u) => u.is_active).sort((a, b) => a.factor - b.factor);
+    const active = product.units.filter((u) => u.is_active && !u.is_group).sort((a, b) => a.factor - b.factor);
     const single = active.length <= 1;
     return active.map((u) => ({ name: u.unit?.name ?? "", qty: u.quantity ? String(u.quantity) : single ? "" : String(u.factor), barcode: u.barcode ?? "" }));
   });
@@ -431,8 +449,28 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   const plan = planVariations(rows);
   const baseRow = plan.base;
   // A regular product has no unit to choose: it keeps the one it has, or a new one is named after its packaging.
-  const regularUnit = v.base_unit_name.trim() || ({ rgb: "Bottle", pet: "Plastic bottle", can: "Can" } as Record<string, string>)[v.packaging] || "Piece";
-  const baseName = (kind === "bundle" ? (product?.base_unit?.name ?? "Bundle") : kind === "variations" ? baseRow?.name ?? "" : regularUnit).trim();
+  const regularUnit = v.base_unit_name.trim() || packagingTypes.byCode(v.packaging)?.usual_unit || "Piece";
+  // Variations kept on the product even while Variation is switched off, so switching it back on brings them back.
+  const useRows = !legacyBundle && rows.some((r) => r.name.trim());
+  const baseName = (legacyBundle ? (product?.base_unit?.name ?? "Bundle") : useRows ? baseRow?.name ?? "" : regularUnit).trim();
+  const noMode = !modes.single && !modes.variations && !modes.group;
+  const formBlocker = noMode ? "Choose at least one way to sell it: Regular, Variation or Group."
+    : modes.variations && !useRows ? "Add the variations it is sold in, or switch Variation off."
+    : useRows && plan.error ? plan.error
+    : modes.group && (bundle.length === 0 || bundle.some((b) => !(Number(b.quantity) > 0))) ? "Add the products that go in the group, with how many of each."
+    : !baseName ? "Name the product's single item." : null;
+
+  // Choosing a variation type fills in its sub-variations with their usual quantities (barcodes already typed are kept).
+  const chooseType = (id: string) => {
+    setVariationTypeId(id);
+    const t = (variationTypes.data ?? []).find((x) => String(x.id) === id);
+    if (!t) return;
+    setRows(t.items.map((i) => {
+      const had = rows.find((r) => r.name.toLowerCase() === i.name.toLowerCase());
+      return { name: i.name, qty: had?.qty || (i.quantity ? String(i.quantity) : ""), barcode: had?.barcode ?? "" };
+    }));
+    setModes((m) => ({ ...m, variations: true }));
+  };
 
   const save = useMutation({
     mutationFn: () => {
@@ -444,22 +482,27 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         packaging: v.packaging,
         category_id: Number(v.category_id),
         rebate_category_id: v.rebate_category_id ? Number(v.rebate_category_id) : null,
-        barcode: (kind === "variations" ? baseRow?.barcode : v.barcode) || null,
+        barcode: (useRows ? baseRow?.barcode : v.barcode) || null,
         units_per_case: v.units_per_case ? Number(v.units_per_case) : null,
-        is_returnable: kind !== "bundle" && v.is_returnable,
-        tracks_expiry: kind !== "bundle" && v.tracks_expiry,
+        is_returnable: !legacyBundle && v.is_returnable,
+        tracks_expiry: !legacyBundle && v.tracks_expiry,
         expiry_alert_days: v.tracks_expiry && v.expiry_alert_days ? Number(v.expiry_alert_days) : null,
         bottle_container_id: v.is_returnable && v.bottle_container_id ? Number(v.bottle_container_id) : null,
         crate_container_id: v.is_returnable && v.crate_container_id ? Number(v.crate_container_id) : null,
         is_active: v.is_active,
-        ...(kind === "bundle" ? {
-          ...(isNew ? { is_bundle: true } : {}),
+        ...(legacyBundle ? {
           bundle_items: bundle.map((b) => ({ product_id: b.product_id, unit_id: b.unit_id, quantity: Number(b.quantity) })),
-        } : {}),
-        ...(kind === "variations" ? { base_quantity: plan.baseQty } : {}),
-        units: kind === "variations"
-          ? plan.others
-          : [],
+          units: [],
+        } : {
+          sells_single: modes.single, sells_variations: modes.variations, sells_group: modes.group,
+          variation_type_id: variationTypeId ? Number(variationTypeId) : null,
+          ...(modes.group || bundle.length > 0 ? {
+            group_name: groupName.trim() || "Group",
+            bundle_items: bundle.map((b) => ({ product_id: b.product_id, unit_id: b.unit_id, quantity: Number(b.quantity) })),
+          } : {}),
+          ...(useRows ? { base_quantity: plan.baseQty } : {}),
+          units: useRows ? plan.others : [],
+        }),
       };
       if (isNew || baseName.toLowerCase() !== (product.base_unit?.name ?? "").toLowerCase()) body.base_unit_name = baseName;
 
@@ -483,12 +526,11 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   return (
     <Modal title={isNew ? "Add product" : `Edit ${product.name}`} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); setErrors({}); setFormError(null); save.mutate(); }} className="space-y-6">
-        <ProductTypeCards value={kind} lockedTo={product ? (product.is_bundle ? "bundle" : "regular") : undefined} onChange={(k) => {
-          // Switching keeps what was typed: the regular unit becomes the smallest variation, and back.
-          if (k === "variations" && rows.length === 0 && v.base_unit_name.trim()) setRows([{ name: v.base_unit_name.trim(), qty: "", barcode: v.barcode }]);
-          if (k === "regular" && baseRow) setV((cur) => ({ ...cur, base_unit_name: baseRow.name, barcode: baseRow.barcode }));
-          setKind(k);
-        }} />
+        <ProductModeToggles value={modes} onChange={(m) => {
+          // Switching Variation on with nothing typed yet starts from the single item.
+          if (m.variations && !modes.variations && rows.length === 0 && v.base_unit_name.trim()) setRows([{ name: v.base_unit_name.trim(), qty: "", barcode: v.barcode }]);
+          setModes(m);
+        }} legacyBundle={legacyBundle} error={errors.sells_single?.[0]} />
 
         {/* 1 — Basics */}
         <section>
@@ -525,8 +567,8 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
               <SelectField
                 label="Packaging"
                 value={v.packaging}
-                onChange={(x) => setV((s) => ({ ...s, packaging: x as typeof v.packaging, is_returnable: x === "rgb" ? true : s.is_returnable }))}
-                options={PACKAGING}
+                onChange={(x) => setV((s) => ({ ...s, packaging: x, is_returnable: packagingTypes.byCode(x)?.is_returnable ? true : s.is_returnable }))}
+                options={packagingTypes.options(v.packaging)}
                 error={errors.packaging?.[0]}
               />
             </div>
@@ -546,11 +588,26 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         </section>
 
         {/* 3 — How it is sold */}
-        {kind === "variations" && (
-          <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]} />
+        {modes.variations && !legacyBundle && (
+          <>
+            <SelectField label="Variation type" value={variationTypeId} onChange={chooseType} error={errors.variation_type_id?.[0]}
+              options={[{ value: "", label: variationTypes.isLoading ? "Loading…" : "None: pick variations below" }, ...(variationTypes.data ?? []).filter((t) => t.is_active || String(t.id) === variationTypeId).map((t) => ({ value: t.id, label: `${t.name} (${t.items.map((i) => i.name).join(", ")})` }))]}
+              hint="Fills in the type's sub-variations with their usual quantities. Add or edit types on the Variations page." />
+            <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]}
+              only={(variationTypes.data ?? []).find((t) => String(t.id) === variationTypeId)?.items.map((i) => i.name)} />
+          </>
         )}
-        {kind === "bundle" && <BundleBox rows={bundle} onChange={setBundle} errors={errors} bundleId={product?.id} />}
-        {kind !== "variations" && <Field label="Barcode" value={v.barcode} onChange={text("barcode")} error={errors.barcode?.[0]} />}
+        {modes.group && (
+          <section className="space-y-3">
+            {!legacyBundle && (
+              <Field label="Group name" value={groupName} onChange={(e) => setGroupName(e.target.value)} error={errors.group_name?.[0]} placeholder="Group"
+                hint="What it is called when sold, e.g. Group, Party pack, Mixed crate. Set its price in your price list." />
+            )}
+            <BundleBox rows={bundle} onChange={setBundle} errors={errors} bundleId={product?.id} allowSelf={!legacyBundle} title={legacyBundle ? "Select products" : "Products in the group"} />
+            {!legacyBundle && isNew && <p className="text-xs text-ink-soft">To put this product itself in its group, save it first, then edit it and add it.</p>}
+          </section>
+        )}
+        {!useRows && !legacyBundle && <Field label="Barcode" value={v.barcode} onChange={text("barcode")} error={errors.barcode?.[0]} />}
 
 
 
@@ -558,7 +615,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         <section>
           <SectionTitle n="4" title="Options" />
           <div className="grid gap-3 sm:grid-cols-2">
-            {kind !== "bundle" && (
+            {!legacyBundle && (
               <>
             <label className={toggleRow}>
               <input type="checkbox" className="mt-0.5 size-4 accent-[#f40009]" checked={v.is_returnable} onChange={(e) => set("is_returnable", e.target.checked)} />
@@ -592,7 +649,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
           </div>
         </section>
 
-        {kind !== "bundle" && v.is_returnable && (
+        {!legacyBundle && v.is_returnable && (
           <section className="rounded-2xl border border-line bg-[#fffafa] p-4">
             <SectionTitle n="5" title="Bottles and crates" hint="Which containers go out with this product, so deposits and empties can be tracked. Add container types under Stock › Crates & bottles." />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -607,9 +664,10 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
           <p role="alert" className={`rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm ${ERR}`}>{formError}</p>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+          {formBlocker && <p className="mr-auto text-xs text-ink-soft">{formBlocker}</p>}
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" busy={save.isPending} disabled={kind === "bundle" ? bundle.length === 0 || bundle.some((b) => !(Number(b.quantity) > 0)) : kind === "variations" ? !!plan.error : !baseName}>{isNew ? "Add product" : "Save changes"}</Button>
+          <Button type="submit" busy={save.isPending} disabled={!!formBlocker} title={formBlocker ?? undefined}>{isNew ? "Add product" : "Save changes"}</Button>
         </div>
       </form>
     </Modal>

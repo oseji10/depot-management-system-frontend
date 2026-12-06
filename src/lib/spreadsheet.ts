@@ -44,11 +44,17 @@ export async function readSheet(file: File, columns: SheetColumn[]): Promise<Par
 }
 
 /** An Excel file with the right column headings (and example rows) for an upload. */
-export async function downloadTemplate(filename: string, headings: string[], examples: (string | number)[][] = []) {
+export async function downloadTemplate(filename: string, headings: string[], examples: (string | number)[][] = [], help: [string, string][] = []) {
   const XLSX = await import("xlsx");
   const sheet = XLSX.utils.aoa_to_sheet([headings, ...examples]);
-  sheet["!cols"] = headings.map((h) => ({ wch: Math.max(14, h.length + 4) }));
+  sheet["!cols"] = headings.map((h, i) => ({ wch: Math.max(14, h.length + 4, ...examples.map((r) => String(r[i] ?? "").length + 2)) }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Products");
+  if (help.length) {
+    // A second sheet explaining each column. Only the first sheet is read on upload.
+    const notes = XLSX.utils.aoa_to_sheet([["Column", "What to put in it"], ...help]);
+    notes["!cols"] = [{ wch: 18 }, { wch: 110 }];
+    XLSX.utils.book_append_sheet(book, notes, "How to fill");
+  }
   XLSX.writeFile(book, filename);
 }

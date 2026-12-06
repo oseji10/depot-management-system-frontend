@@ -10,6 +10,9 @@ import { useVariations } from "./variation-picker";
 
 export type ProductKind = "regular" | "variations" | "bundle";
 
+/** The ways one product is sold. Any combination; each can be switched off later. */
+export type ProductModes = { single: boolean; variations: boolean; group: boolean };
+
 /** One way the product is sold, with the quantity in it as typed (optional when the product has only one). */
 export type VariationRow = { name: string; qty: string; barcode: string };
 
@@ -85,11 +88,57 @@ export function ProductTypeCards({ value, onChange, lockedTo }: { value: Product
   );
 }
 
+/**
+ * How the product is sold, as three switches: Regular (its single item, e.g. a bottle), Variation (its sizes or packs,
+ * e.g. Small, Medium, Large) and Group (a mix of products sold as one item, e.g. 4 Coke + 4 Fanta). Any combination.
+ */
+export function ProductModeToggles({ value, onChange, legacyBundle, error }: { value: ProductModes; onChange: (m: ProductModes) => void; legacyBundle?: boolean; error?: string }) {
+  const cards: { k: keyof ProductModes; icon: keyof typeof ICON; title: string; text: string }[] = [
+    { k: "single", icon: "regular", title: "Regular", text: "Sold as a single item, e.g. per bottle or per can." },
+    { k: "variations", icon: "variations", title: "Variation", text: "Sold in sizes or packs, e.g. Small, Medium, Large or crate." },
+    { k: "group", icon: "bundle", title: "Group", text: "Sold together with other products as one item, e.g. 4 Coke + 4 Fanta." },
+  ];
+
+  return (
+    <section className="rounded-2xl border border-line bg-white p-4 shadow-sm">
+      <h3 className="text-base font-semibold">How is it sold?</h3>
+      <p className="mb-3 text-sm text-ink-soft">
+        {legacyBundle ? "This is a bundle: it is made of other products and is only sold as the bundle." : "Tick every way this product is sold. You can switch any of them off later."}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {cards.map((c) => {
+          const on = value[c.k];
+          const disabled = legacyBundle;
+          return (
+            <label key={c.k} className={`relative flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 text-left transition has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-55 ${on ? "border-[#f40009] bg-[#fff5f5]" : "border-line bg-white hover:border-[#f40009]/40"}`}>
+              <input type="checkbox" className="sr-only" checked={on} disabled={disabled} onChange={(e) => onChange({ ...value, [c.k]: e.target.checked })} />
+              <span className={`grid size-10 shrink-0 place-items-center rounded-lg border ${on ? "border-[#f40009]/30 bg-white text-[#f40009]" : "border-line bg-paper text-ink-soft"}`}>
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[c.icon]} /></svg>
+              </span>
+              <span className="min-w-0 pr-5">
+                <span className="block text-sm font-semibold">{c.title}</span>
+                <span className="block text-xs leading-snug text-ink-soft">{c.text}</span>
+              </span>
+              <span className={`absolute top-2 right-2 grid size-5 place-items-center rounded-md border ${on ? "border-[#f40009] bg-[#f40009] text-white" : "border-line bg-white"}`} aria-hidden="true">
+                {on && <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3"><path d="m5 12 5 5 9-10" /></svg>}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {error && <p role="alert" className="mt-2 text-xs text-[#c23a3a]">{error}</p>}
+    </section>
+  );
+}
+
 /** Pick which of your variations this product is sold in (from the Variations list), or create new ones. */
-export function VariationsBox({ rows, onChange, errors, baseError }: {
+export function VariationsBox({ rows, onChange, errors, baseError, only }: {
   rows: VariationRow[]; onChange: (rows: VariationRow[]) => void; errors: Record<string, string[]>; baseError?: string;
+  /** With a variation type chosen: offer only its sub-variations (plus any already on the product). */
+  only?: string[];
 }) {
-  const { data: all = [], isLoading } = useVariations();
+  const { data: everything = [], isLoading } = useVariations();
+  const all = only ? everything.filter((u) => only.some((n) => n.toLowerCase() === u.name.toLowerCase()) || rows.some((r) => r.name.toLowerCase() === u.name.toLowerCase())) : everything;
   const [creating, setCreating] = useState(false);
   const isOn = (name: string) => rows.some((r) => r.name.toLowerCase() === name.toLowerCase());
   const update = (i: number, patch: Partial<VariationRow>) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -227,29 +276,33 @@ export type BundleRow = { product_id: number; name: string; unit_id: number; qua
 
 export const toBundleRow = (p: Product, unitId?: number, qty = 1): BundleRow => ({
   product_id: p.id, name: p.name, unit_id: unitId ?? p.base_unit_id, quantity: String(qty),
-  units: [...p.units].filter((u) => u.is_active).sort((a, b) => a.factor - b.factor).map((u) => ({ unit_id: u.unit_id, name: u.unit?.name ?? "", factor: u.factor })),
+  units: [...p.units].filter((u) => u.is_active && !u.is_group).sort((a, b) => a.factor - b.factor).map((u) => ({ unit_id: u.unit_id, name: u.unit?.name ?? "", factor: u.factor })),
 });
 
 /** "Select products": the items that make up a bundle (up to 20). */
-export function BundleBox({ rows, onChange, errors, bundleId }: { rows: BundleRow[]; onChange: (rows: BundleRow[]) => void; errors: Record<string, string[]>; bundleId?: number }) {
+export function BundleBox({ rows, onChange, errors, bundleId, allowSelf = false, title = "Select products" }: {
+  rows: BundleRow[]; onChange: (rows: BundleRow[]) => void; errors: Record<string, string[]>; bundleId?: number;
+  /** A product's Group may hold the product itself (e.g. Coke's group: 4 Coke + 4 Fanta); an older bundle may not. */
+  allowSelf?: boolean; title?: string;
+}) {
   const [open, setOpen] = useState(false);
   const update = (i: number, patch: Partial<BundleRow>) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
 
   return (
     <section>
-      <h3 className="mb-2 text-base font-semibold">Select products</h3>
+      <h3 className="mb-2 text-base font-semibold">{title}</h3>
       {rows.length === 0 ? (
         <div className="grid place-items-center gap-3 rounded-2xl border-2 border-dashed border-line bg-paper px-4 py-8 text-center">
           <span className="grid size-14 place-items-center rounded-xl bg-white text-[#f40009] shadow-sm">
             <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON.bundle} /></svg>
           </span>
-          <p className="max-w-sm text-sm text-ink-soft">Add up to 20 individual products that make up this bundle.</p>
+          <p className="max-w-sm text-sm text-ink-soft">Add up to 20 products that are sold together as one item.</p>
           <Button type="button" onClick={() => setOpen(true)}>Select products</Button>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
           <div className="flex items-center justify-between gap-2 border-b border-line bg-paper px-4 py-2.5">
-            <p className="text-sm"><span className="font-semibold">{rows.length}</span> product{rows.length === 1 ? "" : "s"} in this bundle</p>
+            <p className="text-sm"><span className="font-semibold">{rows.length}</span> product{rows.length === 1 ? "" : "s"} in it</p>
             {rows.length < 20 && <button type="button" onClick={() => setOpen(true)} className="text-sm font-semibold text-[#f40009] hover:underline">Add products</button>}
           </div>
           <ul className="divide-y divide-line">
@@ -273,13 +326,13 @@ export function BundleBox({ rows, onChange, errors, bundleId }: { rows: BundleRo
         </div>
       )}
       {errors.bundle_items?.[0] && <p role="alert" className="mt-2 text-xs text-[#c23a3a]">{errors.bundle_items[0]}</p>}
-      <p className="mt-2 text-xs text-ink-soft">The products that are sold together as this bundle. Set the bundle&apos;s price in your price list like any other product.</p>
-      {open && <SelectProductsSheet picked={rows} bundleId={bundleId} onClose={() => setOpen(false)} onDone={(next) => { onChange(next); setOpen(false); }} />}
+      <p className="mt-2 text-xs text-ink-soft">Selling one takes these from stock. Set its price in your price list like any other product.</p>
+      {open && <SelectProductsSheet picked={rows} bundleId={bundleId} allowSelf={allowSelf} onClose={() => setOpen(false)} onDone={(next) => { onChange(next); setOpen(false); }} />}
     </section>
   );
 }
 
-function SelectProductsSheet({ picked, bundleId, onClose, onDone }: { picked: BundleRow[]; bundleId?: number; onClose: () => void; onDone: (rows: BundleRow[]) => void }) {
+function SelectProductsSheet({ picked, bundleId, allowSelf, onClose, onDone }: { picked: BundleRow[]; bundleId?: number; allowSelf?: boolean; onClose: () => void; onDone: (rows: BundleRow[]) => void }) {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<Map<number, Product>>(new Map());
   const list = useQuery({
@@ -287,7 +340,7 @@ function SelectProductsSheet({ picked, bundleId, onClose, onDone }: { picked: Bu
     queryFn: () => api<Paginated<Product>>(`/products?per_page=50&status=active${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ""}`),
   });
   const already = new Set(picked.map((r) => r.product_id));
-  const options = (list.data?.data ?? []).filter((p) => !p.is_bundle && p.id !== bundleId);
+  const options = (list.data?.data ?? []).filter((p) => !p.is_bundle && (allowSelf || p.id !== bundleId));
   const room = 20 - picked.length;
 
   const toggle = (p: Product) => setChosen((cur) => {
@@ -303,7 +356,7 @@ function SelectProductsSheet({ picked, bundleId, onClose, onDone }: { picked: Bu
         <div className="flex justify-end p-4"><button type="button" onClick={onClose} aria-label="Close" className="grid size-10 place-items-center rounded-xl border border-line text-lg hover:bg-paper">×</button></div>
         <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col px-4 pb-4">
           <h2 className="mb-1 text-2xl font-bold">Select products</h2>
-          <p className="mb-3 text-sm text-ink-soft">Tick the products that go in this bundle. You can set how many of each next. {room < 20 && `${room} more can be added.`}</p>
+          <p className="mb-3 text-sm text-ink-soft">Tick the products that go in it. You can set how many of each next. {room < 20 && `${room} more can be added.`}</p>
           <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or SKU" aria-label="Search products"
             className="mb-3 min-h-11 w-full rounded-xl border border-line px-3 text-sm focus:border-[#f40009] focus:outline-none" />
           <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-2xl border border-line">
@@ -318,7 +371,7 @@ function SelectProductsSheet({ picked, bundleId, onClose, onDone }: { picked: Bu
                     <input type="checkbox" className="size-4 accent-[#f40009]" disabled={inBundle || (!on && chosen.size >= room)} checked={on || inBundle} onChange={() => toggle(p)} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{p.name}</span>
-                      <span className="text-xs text-ink-soft">{p.sku}{inBundle ? " · already in the bundle" : ""}</span>
+                      <span className="text-xs text-ink-soft">{p.sku}{inBundle ? " · already in it" : ""}</span>
                     </span>
                   </label>
                 </li>

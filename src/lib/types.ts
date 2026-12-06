@@ -122,6 +122,8 @@ export type ProductUnit = {
   quantity?: number | null;
   barcode: string | null;
   is_base: boolean;
+  /** The product's Group option: sold as one item made of the products in bundle_items. */
+  is_group?: boolean;
   is_active: boolean;
   unit?: Unit;
 };
@@ -133,7 +135,7 @@ export type Product = {
   name: string;
   brand: string | null;
   size_label: string | null;
-  packaging: "rgb" | "pet" | "can" | "other";
+  packaging: string; // a packaging type's code (rgb, pet, can, other, or one the business added)
   is_returnable: boolean;
   tracks_expiry?: boolean;
   expiry_alert_days?: number | null;
@@ -149,8 +151,16 @@ export type Product = {
   rebate_category?: { id: number; name: string } | null;
   base_unit?: Unit;
   units: ProductUnit[];
-  /** A bundle is made of other products and has no stock of its own. */
+  /** An older bundle product: made of other products, no stock of its own, only sold as the bundle. */
   is_bundle?: boolean;
+  /** The ways it is sold, each switched on or off: Regular (single item), Variation (bigger packs/sizes), Group (a mix sold as one). */
+  sells_single?: boolean;
+  sells_variations?: boolean;
+  sells_group?: boolean;
+  /** How many groups can be made from stock (when Group is on). */
+  group_stock?: number;
+  variation_type_id?: number | null;
+  variation_type?: { id: number; name: string } | null;
   bundle_items?: { id: number; product_id: number; unit_id: number; quantity: number; base_quantity: number; product?: { id: number; name: string; sku: string }; unit?: { id: number; name: string } }[];
 };
 
@@ -604,6 +614,9 @@ export type PosUnit = {
   price: number; // kobo
   original_price: number | null;
   is_promo: boolean;
+  /** The product's Group option (a mix of products sold as one): it sells from the products inside, with its own count. */
+  is_group?: boolean;
+  stock?: number | null;
 };
 
 export type PosProduct = {
@@ -739,7 +752,9 @@ export type FuelStationRow = { id: number; name: string; location: string | null
 export type FuelVoucher = {
   id: number; number: string; code: string; amount: number; amount_used: number | null; litres: number | null; price_per_litre: number | null; vehicle: string | null;
   status: "issued" | "redeemed" | "cancelled"; note: string | null; created_at: string; redeemed_at: string | null; cancelled_at: string | null; void_reason: string | null;
-  station?: { id: number; name: string; location?: string | null; phone?: string | null }; driver?: { id: number; name: string }; trip?: { id: number; number: string } | null;
+  station?: { id: number; name: string; location?: string | null; phone?: string | null }; driver?: { id: number; name: string } | null; trip?: { id: number; number: string } | null;
+  /** Who got it: a van salesman, another user, or someone not on the system (then only name and phone). */
+  recipient_type?: "van_salesman" | "user" | "other"; recipient_name?: string | null; recipient_phone?: string | null;
   issuer?: { id: number; name: string } | null; voider?: { id: number; name: string } | null;
 };
 
@@ -1074,3 +1089,13 @@ export type OvertimeEntry = {
 
 /** A staff grade: its overtime rate (per hour or per day) and how Sunday work is paid (basic ÷ divisor). */
 export type StaffGrade = { id: number; name: string; overtime_rate: number; overtime_basis: "hour" | "day"; sunday_divisor: number; is_active: boolean; employees_count?: number };
+
+export type PackagingType = {
+  id: number; code: string; name: string; is_returnable: boolean; usual_unit: string | null; is_active: boolean; sort_order: number; products_count?: number;
+};
+
+/** A general variation name with its sub-variations, e.g. "Coke-Fanta-Sprite": Small, Medium, Large. */
+export type VariationType = {
+  id: number; name: string; is_active: boolean; products_count: number;
+  items: { id: number; unit_id: number; name: string; value: string | null; quantity: number | null }[];
+};

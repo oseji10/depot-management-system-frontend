@@ -26,7 +26,7 @@ export function formatQty(qty: number, baseUnit: string | null, pack?: Pack | nu
 }
 
 export function largestPack(units: ProductUnit[] | undefined): Pack | null {
-  const packs = (units ?? []).filter((u) => u.is_active && !u.is_base && u.unit);
+  const packs = (units ?? []).filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit);
   if (!packs.length) return null;
   const biggest = packs.reduce((a, b) => (b.factor > a.factor ? b : a));
   return { name: biggest.unit!.name, factor: biggest.factor };

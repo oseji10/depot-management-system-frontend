@@ -7,7 +7,7 @@ import { Button, Modal } from "./ui";
 
 export type MixPick = { product: PosProduct; unit: PosUnit; qty: number };
 
-const baseUnit = (p: PosProduct) => p.units.find((u) => u.factor === 1);
+const baseUnit = (p: PosProduct) => p.units.find((u) => u.factor === 1 && !u.is_group);
 
 /**
  * One crate shared between products: pick a layout (set by an administrator, e.g. 4 rows of 6) and give each row a

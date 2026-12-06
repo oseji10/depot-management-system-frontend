@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useOptions } from "../hooks/options";
 import { downloadTemplate } from "../lib/spreadsheet";
 import { ImportModal } from "./import-modal";
+import { VariationTypeModal, useVariationTypes } from "./variation-types";
 import { Button, SelectField, Svg } from "./ui";
 
 const UPLOAD = "M12 16V4m0 0-4 4m4-4 4 4M4 20h16";
@@ -29,10 +31,35 @@ export function ImportCustomersButton() {
   );
 }
 
-const PRODUCT_COLUMNS = ["Product ID", "Name", "Category", "Packaging", "Unit"];
+const PRODUCT_COLUMNS = ["Product ID", "Name", "Category", "Packaging type", "Unit", "Sold as", "Variation type", "Sub-variations", "Group name", "Group items"];
+
+const PRODUCT_EXAMPLES = [
+  ["FANTA50", "Fanta 50cl", "Soft drinks", "RGB", "Bottle", "Regular, Variation", "Coke-Fanta-Sprite", "Small:1, Medium:12, Large:24", "", ""],
+  ["COKE50", "Coke 50cl", "Soft drinks", "RGB", "Bottle", "Regular, Variation, Group", "Coke-Fanta-Sprite", "", "Party pack", "COKE50 x 6; FANTA50 x 6"],
+  ["EVA75", "Eva Water 75cl", "Water", "PET", "Bottle", "Regular", "", "", "", ""],
+];
+
+const PRODUCT_HELP: [string, string][] = [
+  ["Product ID", "Your own code for the product (SKU). Optional: made from the name if empty. Products you already have (same ID or name) are skipped."],
+  ["Name", "Required."],
+  ["Category", "Optional. A new category is created for you. Empty = the category chosen on the upload screen, else General."],
+  ["Packaging type", "e.g. RGB, PET, Can, Other, or any packaging type you added. A new name becomes a new packaging type."],
+  ["Unit", "What the single item is called, e.g. Bottle, Can. Empty = the packaging type's usual name."],
+  ["Sold as", "Any of Regular, Variation, Group, separated by commas. Empty = what is ticked on the upload screen."],
+  ["Variation type", "For Variation: the type's general name, e.g. Coke-Fanta-Sprite. An existing type is used; a new one is created from Sub-variations."],
+  ["Sub-variations", "Name:quantity, comma separated, e.g. Small:1, Medium:12, Large:24. Needed to create a new type; on an existing type it changes this product's quantities."],
+  ["Group name", "For Group: what it is called when sold, e.g. Party pack. Empty = Group."],
+  ["Group items", "For Group: Product ID or name x how many, separated by semicolons, e.g. COKE50 x 6; FANTA50 x 6. Add a variation after the number if needed (COKE50 x 1 Large). Those products must be above this row or already exist."],
+];
+
+const SOLD_AS = [["single", "Regular"], ["variations", "Variation"], ["group", "Group"]] as const;
 
 export function ImportProductsButton() {
   const [open, setOpen] = useState(false);
+  const [soldAs, setSoldAs] = useState<string[]>(["single"]);
+  const [typeId, setTypeId] = useState("");
+  const [newType, setNewType] = useState(false);
+  const types = useVariationTypes(true);
 
   return (
     <>
@@ -40,21 +67,53 @@ export function ImportProductsButton() {
       {open && (
         <ImportModal
           title="Upload products" endpoint="/imports/products" onClose={() => setOpen(false)}
-          extra={{}}
+          extra={soldAs.length ? { sold_as: soldAs, variation_type_id: soldAs.includes("variations") && typeId ? Number(typeId) : null } : null}
           intro={
             <div className="space-y-2">
-              <p>Fill in the template (or upload your own export with the same column names) and choose the file. Only <strong>Name</strong> is required. A new <strong>Category</strong> in the file is created for you; products without one go into &ldquo;General&rdquo;. <strong>Packaging</strong> is RGB, PET, Can or Other. Products you already have (same Product ID or same name) are skipped.</p>
+              <p>Fill in the template (or upload your own export with the same column names) and choose the file. Only <strong>Name</strong> is required. A new <strong>Category</strong> or <strong>Packaging type</strong> in the file is created for you. Products you already have (same Product ID or same name) are skipped.</p>
+              <p>Each product can be sold as <strong>Regular</strong>, <strong>Variation</strong> and/or <strong>Group</strong>. The file&apos;s <em>Sold as</em> column wins; rows without it use the choice below. The template&apos;s second sheet explains every column.</p>
               <p>Only the products are added: no stock and no prices. Set prices on the Price lists page, and bring stock in with a goods receipt or a stock count.</p>
-              <Button type="button" variant="secondary" onClick={() => void downloadTemplate("product-upload-template.xlsx", PRODUCT_COLUMNS, [
-                ["COKE50", "Coke 50cl", "Soft drinks", "RGB", "Crate"],
-                ["", "Eva Water 75cl", "Water", "PET", "Pack"],
-              ])}>
+              <Button type="button" variant="secondary" onClick={() => void downloadTemplate("product-upload-template.xlsx", PRODUCT_COLUMNS, PRODUCT_EXAMPLES, PRODUCT_HELP)}>
                 <Svg d={DOWNLOAD} /> Download template
               </Button>
             </div>
           }
-          columns={[{ name: "Product ID" }, { name: "Name", required: true }, { name: "Category" }, { name: "Packaging" }, { name: "Unit" }]}
-          labels={{ created: "products added", existing: "already here (skipped)" }}
+          options={
+            <div className="space-y-3 rounded-xl border border-line bg-paper p-3">
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-medium">Rows without &ldquo;Sold as&rdquo; are sold as</legend>
+                <div className="flex flex-wrap gap-2">
+                  {SOLD_AS.map(([k, l]) => (
+                    <label key={k} className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm">
+                      <input type="checkbox" className="size-4 accent-[#f40009]" checked={soldAs.includes(k)}
+                        onChange={(e) => setSoldAs((cur) => (e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))} />
+                      {l}
+                    </label>
+                  ))}
+                </div>
+                {soldAs.length === 0 && <p className="mt-1 text-xs text-[#c23a3a]">Tick at least one.</p>}
+                {soldAs.includes("group") && <p className="mt-1 text-xs text-ink-soft">Group rows need their Group items column filled in.</p>}
+              </fieldset>
+              {soldAs.includes("variations") && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-56 flex-1">
+                    <SelectField label="Variation type for rows without one" value={typeId} onChange={setTypeId}
+                      options={[{ value: "", label: types.isLoading ? "Loading…" : "None: use each row's columns" }, ...(types.data ?? []).map((t) => ({ value: t.id, label: `${t.name} (${t.items.map((i) => i.name).join(", ")})` }))]} />
+                  </div>
+                  <Button type="button" variant="secondary" onClick={() => setNewType(true)}>+ New variation type</Button>
+                </div>
+              )}
+              {newType && typeof document !== "undefined" && createPortal(
+                <VariationTypeModal type={null} onClose={() => setNewType(false)} onSaved={(t) => { setNewType(false); setTypeId(String(t.id)); }} />,
+                document.body,
+              )}
+            </div>
+          }
+          columns={[
+            { name: "Product ID" }, { name: "Name", required: true }, { name: "Category" }, { name: "Packaging type" }, { name: "Packaging" }, { name: "Unit" },
+            { name: "Sold as" }, { name: "Variation type" }, { name: "Sub-variations" }, { name: "Group name" }, { name: "Group items" },
+          ]}
+          labels={{ created: "products added", with_variations: "with variations", groups: "with a group", existing: "already here (skipped)" }}
         />
       )}
     </>

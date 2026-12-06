@@ -69,7 +69,7 @@ function VoucherPrint() {
 
         <dl className="space-y-0.5 text-xs">
           {([
-            ["Station", v.station?.name], ["Driver", v.driver?.name], ["Vehicle", v.vehicle], ["Trip", v.trip?.number], ["Date", formatDateTime(v.created_at)],
+            ["Station", v.station?.name], ["Driver", v.driver?.name ?? (v.recipient_name ? `${v.recipient_name}${v.recipient_phone ? ` (${v.recipient_phone})` : ""}` : null)], ["Vehicle", v.vehicle], ["Trip", v.trip?.number], ["Date", formatDateTime(v.created_at)],
             ["Price per litre", v.price_per_litre ? formatKobo(v.price_per_litre) : null], ["Value", formatKobo(v.amount_used ?? v.amount)], ["Note", v.note],
           ] as [string, string | null | undefined][]).filter(([, x]) => x).map(([k, x]) => (
             <div key={k} className="flex justify-between gap-3"><dt className="text-ink-soft">{k}</dt><dd className="text-right font-medium">{x}</dd></div>

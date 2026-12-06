@@ -93,7 +93,7 @@ export default function FuelPage() {
                   : vouchers.data!.data.map((v) => (
                     <tr key={v.id}>
                       <td className="px-4 py-3"><p className="font-mono font-semibold">{v.code}</p><p className="text-xs text-ink-soft">{v.number} · {formatDateTime(v.created_at)}{v.vehicle ? ` · ${v.vehicle}` : ""}</p></td>
-                      <td className="px-4 py-3">{v.driver?.name}{v.trip ? <span className="block text-xs text-ink-soft">{v.trip.number}</span> : null}</td>
+                      <td className="px-4 py-3">{v.driver?.name ?? v.recipient_name}{v.recipient_type === "other" ? <span className="block text-xs text-ink-soft">Not on the system{v.recipient_phone ? ` · ${v.recipient_phone}` : ""}</span> : null}{v.trip ? <span className="block text-xs text-ink-soft">{v.trip.number}</span> : null}</td>
                       <td className="px-4 py-3">{v.station?.name}</td>
                       <td className="px-4 py-3 text-right font-semibold tabular-nums">{v.litres ? litres(v.litres) : "–"}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{formatKobo(v.amount_used ?? v.amount)}{v.price_per_litre ? <span className="block text-xs text-ink-soft">{formatKobo(v.price_per_litre)} / L</span> : null}</td>
@@ -173,39 +173,83 @@ function TopUpModal({ station, onClose }: { station: FuelStationRow; onClose: ()
   );
 }
 
+type FuelPerson = { id: number; name: string; phone: string | null; is_van_salesman: boolean; vehicle_id: number | null };
+const RECIPIENTS = [
+  { value: "van_salesman", label: "Van salesman" },
+  { value: "user", label: "Other user" },
+  { value: "other", label: "Not on the system" },
+] as const;
+
 function VoucherModal({ stations, onClose, onIssued }: { stations: FuelStationRow[]; onClose: () => void; onIssued: (v: FuelVoucher) => void }) {
-  const drivers = useOptions("/users");
+  const people = useQuery({ queryKey: ["fuel", "people"], queryFn: () => api<{ data: FuelPerson[] }>("/fuel-vouchers/people") });
   const vehicles = useOptions("/vehicles", "reg_no");
   const qc = useQueryClient();
   const [vehicleId, setVehicleId] = useState("");
   const [station, setStation] = useState(stations.length === 1 ? String(stations[0].id) : ""); const [driver, setDriver] = useState("");
+  const [kind, setKind] = useState<"van_salesman" | "user" | "other">("van_salesman");
+  const [outsider, setOutsider] = useState({ name: "", phone: "" });
   const [lit, setLit] = useState(""); const [rate, setRate] = useState(stations.length === 1 && stations[0].price_per_litre ? String(stations[0].price_per_litre / 100) : "");
   const [vehicle, setVehicle] = useState(""); const [note, setNote] = useState("");
   const chosen = stations.find((x) => String(x.id) === station);
   const price = nairaToKobo(rate);
   const value = Math.round(Number(lit || 0) * price);
+  const all = people.data?.data ?? [];
+  const list = all.filter((p) => (kind === "van_salesman" ? p.is_van_salesman : !p.is_van_salesman));
+
+  // Choosing the person fills in the vehicle they usually drive (Vehicles page, "Usual driver"). It can still be changed.
+  const pickPerson = (id: string) => {
+    setDriver(id);
+    const linked = all.find((p) => String(p.id) === id)?.vehicle_id;
+    setVehicleId(linked ? String(linked) : "");
+  };
+
   const save = useMutation({
-    mutationFn: () => api<FuelVoucher>("/fuel-vouchers", { method: "POST", body: { fuel_station_id: Number(station), driver_id: Number(driver), litres: Number(lit), price_per_litre: price || null, vehicle_id: vehicleId ? Number(vehicleId) : null, vehicle: vehicle || null, note: note || null } }),
+    mutationFn: () => api<FuelVoucher>("/fuel-vouchers", { method: "POST", body: {
+      fuel_station_id: Number(station), recipient_type: kind,
+      ...(kind === "other" ? { recipient_name: outsider.name.trim(), recipient_phone: outsider.phone.trim() || null } : { driver_id: Number(driver) }),
+      litres: Number(lit), price_per_litre: price || null, vehicle_id: vehicleId ? Number(vehicleId) : null, vehicle: vehicle || null, note: note || null,
+    } }),
     onSuccess: (v) => { void qc.invalidateQueries({ queryKey: ["fuel"] }); for (const k of ["reports", "journals", "accounts"]) void qc.invalidateQueries({ queryKey: [k] }); onIssued(v); },
   });
+  const whoChosen = kind === "other" ? outsider.name.trim() !== "" : driver !== "";
 
   return (
     <Modal title="Issue a fuel voucher" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <SelectField label="Station" value={station} onChange={(v) => { setStation(v); const st = stations.find((x) => String(x.id) === v); if (st?.price_per_litre) setRate(String(st.price_per_litre / 100)); }} required
           options={[{ value: "", label: "Choose…" }, ...stations.map((x) => ({ value: x.id, label: `${x.name}${x.tracks_litres ? ` · ${litres(x.litres)} left` : ""}` }))]} />
-        <SelectField label="Driver" value={driver} onChange={setDriver} required options={[{ value: "", label: "Choose…" }, ...drivers]} />
+        <fieldset>
+          <legend className="mb-1.5 block text-sm font-medium">Who is it for?</legend>
+          <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-paper p-1" role="radiogroup">
+            {RECIPIENTS.map((r) => (
+              <button key={r.value} type="button" role="radio" aria-checked={kind === r.value} onClick={() => { setKind(r.value); setDriver(""); setVehicleId(""); }}
+                className={`min-h-10 rounded-lg px-2 text-sm font-semibold transition ${kind === r.value ? "bg-white text-[#f40009] shadow-sm ring-1 ring-line" : "text-ink-soft hover:text-ink"}`}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {kind === "other" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Their name" value={outsider.name} onChange={(e) => setOutsider({ ...outsider, name: e.target.value })} required placeholder="e.g. hired driver" />
+            <Field label="Phone (optional)" type="tel" value={outsider.phone} onChange={(e) => setOutsider({ ...outsider, phone: e.target.value })} />
+          </div>
+        ) : (
+          <SelectField label={kind === "van_salesman" ? "Van salesman" : "User"} value={driver} onChange={pickPerson} required
+            options={[{ value: "", label: people.isLoading ? "Loading…" : list.length ? "Choose…" : kind === "van_salesman" ? "No van salesmen yet" : "No other users" }, ...list.map((p) => ({ value: p.id, label: p.name }))]} />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Litres" inputMode="decimal" value={lit} onChange={(e) => setLit(e.target.value.replace(/[^\d.]/g, ""))} required hint={chosen?.tracks_litres ? `${litres(chosen.litres)} available at this station.` : undefined} />
           <MoneyField label="Price per litre" value={rate} onChange={setRate} required hint={chosen?.price_per_litre ? "The station's usual price. Change it if today's differs." : undefined} />
         </div>
         {value > 0 && <p className="rounded-xl bg-[#fff5f5] px-3 py-2 text-sm">Value of this voucher: <b>{formatKobo(value)}</b>. It comes off the station's balance as soon as it is issued.</p>}
         {vehicles.length > 0
-          ? <SelectField label="Vehicle (optional)" value={vehicleId} onChange={setVehicleId} options={[{ value: "", label: "Their trip's vehicle, or none" }, ...vehicles]} />
+          ? <SelectField label="Vehicle (optional)" value={vehicleId} onChange={setVehicleId} options={[{ value: "", label: kind === "van_salesman" ? "Their trip's vehicle, or none" : "None" }, ...vehicles]}
+              hint={driver && all.find((p) => String(p.id) === driver)?.vehicle_id ? "Filled in with the vehicle they usually drive." : undefined} />
           : <Field label="Vehicle (optional)" value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="Defaults to their van" />}
         <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
         {save.error && <ErrorNote>{(save.error as Error).message}</ErrorNote>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" busy={save.isPending} disabled={!station || !driver || !(Number(lit) > 0) || price <= 0}>Issue voucher</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" busy={save.isPending} disabled={!station || !whoChosen || !(Number(lit) > 0) || price <= 0}>Issue voucher</Button></div>
       </form>
     </Modal>
   );
@@ -217,7 +261,7 @@ function IssuedModal({ voucher, onClose }: { voucher: FuelVoucher; onClose: () =
       <div className="text-center">
         <p className="font-mono text-3xl font-bold tracking-widest">{voucher.code}</p>
         <p className="mt-2 text-2xl font-bold">{voucher.litres ? litres(voucher.litres) : ""}</p>
-        <p className="mt-1 text-sm text-ink-soft">{voucher.number} · {voucher.driver?.name} · {voucher.station?.name}</p>
+        <p className="mt-1 text-sm text-ink-soft">{voucher.number} · {voucher.driver?.name ?? voucher.recipient_name} · {voucher.station?.name}</p>
         <p className="mt-3 text-xs text-ink-soft">Print it on the till printer for the cashier or manager to sign.</p>
       </div>
       <div className="mt-5 grid gap-2 sm:grid-cols-2">
@@ -237,7 +281,7 @@ function VoidModal({ voucher, onClose }: { voucher: FuelVoucher; onClose: () => 
     <Modal title={`Void voucher ${voucher.code}`} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <p className="text-sm text-ink-soft">
-          {voucher.driver?.name} at {voucher.station?.name}: {voucher.litres ? litres(voucher.litres) : ""} worth {formatKobo(voucher.amount_used ?? voucher.amount)}. Voiding puts the litres and the money back with the station. The voucher stays on record with your reason.
+          {voucher.driver?.name ?? voucher.recipient_name} at {voucher.station?.name}: {voucher.litres ? litres(voucher.litres) : ""} worth {formatKobo(voucher.amount_used ?? voucher.amount)}. Voiding puts the litres and the money back with the station. The voucher stays on record with your reason.
         </p>
         <Field label="Why is it being voided?" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Driver returned it unused" required autoFocus />
         {save.error && <ErrorNote>{(save.error as Error).message}</ErrorNote>}

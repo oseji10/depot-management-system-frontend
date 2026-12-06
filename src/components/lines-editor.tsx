@@ -26,7 +26,7 @@ export function lineFactor(line: StockLine): number {
 
 /** The pack a depot usually buys and counts in: the biggest active unit (a crate), falling back to the base unit. */
 export function biggestUnit(p: Product | null | undefined) {
-  const units = (p?.units ?? []).filter((u) => u.is_active);
+  const units = (p?.units ?? []).filter((u) => u.is_active && !u.is_group);
   return units.reduce<(typeof units)[number] | undefined>((best, u) => (!best || u.factor > best.factor ? u : best), undefined) ?? p?.units.find((u) => u.is_base);
 }
 
@@ -46,7 +46,7 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
   return (
     <div className="space-y-3">
       {lines.map((line, i) => {
-        const units = (line.product?.units ?? []).filter((u) => u.is_active);
+        const units = (line.product?.units ?? []).filter((u) => u.is_active && !u.is_group);
         const err = errors[`lines.${i}.product_id`]?.[0] ?? errors[`lines.${i}.unit_id`]?.[0] ?? errors[`lines.${i}.unit_cost`]?.[0] ?? errors[`lines.${i}.quantity`]?.[0] ?? errors[`lines.${i}.to_status`]?.[0];
 
         return (

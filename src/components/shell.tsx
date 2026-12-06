@@ -137,6 +137,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
         { href: "/products", label: "Products", icon: "products", show: s.can("products.view") },
         { href: "/variations", label: "Variations", icon: "units", show: s.can("products.view") },
         { href: "/categories", label: "Categories", icon: "categories", show: s.can("products.view") },
+        { href: "/packaging-types", label: "Packaging types", icon: "categories", show: s.can("products.view") },
         { href: "/rebate-categories", label: "Rebate categories", icon: "rebate", show: s.can("products.view") },
         { href: "/price-lists", label: "Price lists", icon: "price", show: s.can("pricing.view") },
         { href: "/promotions", label: "Promotions", icon: "rebate", show: s.can("pricing.view") },

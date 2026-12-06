@@ -157,7 +157,7 @@ export function ReceiptForm({ initial }: { initial: ReceiptInitial }) {
         {v.lines.map((l, i) => {
           const acc = accepted(l);
           const err = errors[`lines.${i}.delivered`]?.[0] ?? errors[`lines.${i}.reason`]?.[0] ?? errors[`lines.${i}.unit_id`]?.[0] ?? errors[`lines.${i}.product_id`]?.[0] ?? errors[`lines.${i}.unit_cost`]?.[0] ?? errors[`lines.${i}.purchase_order_line_id`]?.[0] ?? errors[`lines.${i}.expiry_date`]?.[0];
-          const units = ((l.product as Product | null)?.units ?? []).filter((u) => u.is_active);
+          const units = ((l.product as Product | null)?.units ?? []).filter((u) => u.is_active && !u.is_group);
           const flagged = int(l.damaged) + int(l.rejected) > 0;
 
           return (

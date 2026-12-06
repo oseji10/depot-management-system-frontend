@@ -14,7 +14,7 @@ const SNAPSHOT_MAX_AGE_MS = 45_000; // refresh the download this often while onl
 export type SaleInput = {
   customer: OfflineCustomer | null;
   channel: "counter" | "phone" | "delivery";
-  lines: { product_id: number; name: string; unit_id: number; qty: number; factor: number; price: number; list_price: number; mix?: { layoutId: number; group: string; label: string } }[];
+  lines: { product_id: number; name: string; unit_id: number; qty: number; factor: number; is_group?: boolean; price: number; list_price: number; mix?: { layoutId: number; group: string; label: string } }[];
   payments: { method: "cash" | "transfer" | "pos"; amount: number; pos_terminal_id?: number }[];
   empties?: { container_type_id: number; quantity: number }[];
   total: number; // goods plus container deposit
@@ -329,7 +329,7 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
     }, {
       title: `${provisional}${i.customer ? ` · ${i.customer.name}` : ""}`, total: i.total, customer: i.customer?.name ?? null,
       paid: i.payments.reduce((n, p) => n + p.amount, 0),
-      lines: i.lines.map((l) => ({ product_id: l.product_id, name: l.name, qty: l.qty, base: l.qty * l.factor })),
+      lines: i.lines.map((l) => ({ product_id: l.product_id, name: l.name, qty: l.qty, base: l.is_group ? 0 : l.qty * l.factor })),
     }, provisional);
   }, [enqueue]);
 

@@ -118,7 +118,7 @@ function TargetModal({ rules, period, onClose, onDone }: { rules: TargetRules; p
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const list = (reps.data ?? []).filter((r) => r.is_active);
   const full = rtype === "flat" ? nairaToKobo(reward) : rtype === "fixed_percent" ? Math.round(nairaToKobo(base) * Number(percent || 0) / 100) : 0;
-  const units = (product?.units ?? []).filter((u) => u.is_active);
+  const units = (product?.units ?? []).filter((u) => u.is_active && !u.is_group);
 
   const save = useMutation({
     mutationFn: () => api("/targets", { method: "POST", body: {
