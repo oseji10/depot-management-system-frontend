@@ -55,13 +55,20 @@ const filterClass =
 
 type ProductSummary = { retail_value: number; inventory_value: number; units_sold: number; out_of_stock: number; products: number };
 
+const kindOf = (p: Product) => p.is_bundle ? "group" : p.kind ?? (p.sells_group && !p.sells_single ? "group" : p.sells_variations ? "variation" : "regular");
+
 /** The ways a product is actually sold right now: its single item and/or its variations, never ones it no longer uses. */
 function sellableUnits(p: Product) {
-  const kind = p.kind ?? (p.sells_group && !p.sells_single ? "group" : p.sells_variations ? "variation" : "regular");
+  const kind = kindOf(p);
   return p.units.filter((u) => u.is_active && !u.is_group && u.unit)
     .filter((u) => kind === "group" ? false : kind === "regular" ? u.is_base : u.is_base ? p.sells_single !== false : true)
     .sort((a, b) => a.factor - b.factor);
 }
+
+/** The variations shown in the table: none for a Regular product (its single item, e.g. Pcs, is not a variation). */
+const variationChips = (p: Product) => (kindOf(p) === "variation" ? sellableUnits(p) : []);
+/** Bigger packs used to write stock as "1 Crate + 6 Bottles": only for Variation products. */
+const packsOf = (p: Product) => (kindOf(p) === "variation" ? p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit) : []);
 
 /** "₦1,000.00 - ₦6,000.00" across the ways it is sold, from the standard price list. */
 function priceRange(p: Product): string | null {
@@ -130,8 +137,8 @@ export default function ProductsPage() {
       }
       await downloadTemplate("products.xlsx", ["Name", "SKU", "Brand", "Category", "Sold as", "Variations", "Price", "In stock", "Status"],
         all.map((p) => [p.name, p.sku ?? "", p.brand ?? "", p.category?.name ?? "",
-          p.kind === "group" || p.is_bundle ? "Group" : p.kind === "variation" ? "Variation" : "Regular",
-          sellableUnits(p).map((u) => `${u.unit!.name}${u.is_base ? "" : ` x${u.factor}`}`).join(", "),
+          kindOf(p) === "group" ? "Group" : kindOf(p) === "variation" ? "Variation" : "Regular",
+          variationChips(p).map((u) => `${u.unit!.name}${u.is_base ? "" : ` x${u.factor}`}`).join(", "),
           priceRange(p) ?? "", p.stock_units ?? 0, p.is_active ? "Active" : "Inactive"]));
     } finally { setExporting(false); }
   };
@@ -360,12 +367,13 @@ export default function ProductsPage() {
                   ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {/* Only the ways it is sold now: a removed variation, or the counting unit it no longer sells, is not shown. */}
-                    {sellableUnits(p).map((u) => (
+                    {variationChips(p).length === 0 && kindOf(p) !== "group" && <span className="text-ink-soft">–</span>}
+                    {variationChips(p).map((u) => (
                       <span key={u.unit_id} className={`rounded-lg px-2 py-1 text-xs font-medium ${u.is_base ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-line"}`}>
                         {u.is_base ? u.unit?.name : `${u.unit?.name} ×${u.factor}`}
                       </span>
                     ))}
-                    {p.sells_group && (
+                    {kindOf(p) === "group" && (
                       <span className="rounded-lg bg-[#f40009] px-2 py-1 text-xs font-semibold text-white" title={(p.bundle_items ?? []).map((b) => `${b.quantity} ${b.unit?.name ?? ""} ${b.product?.name ?? ""}`).join(" + ")}>
                         {p.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "Group"}
                       </span>
@@ -376,8 +384,8 @@ export default function ProductsPage() {
                 <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{priceRange(p) ?? <span className="text-ink-soft">No price</span>}</td>
                 <td className="px-4 py-3.5 text-right">
                   {p.is_bundle ? <p className="text-xs text-ink-soft">Uses its products&apos; stock</p> : <p className={`font-semibold tabular-nums ${(p.stock_units ?? 0) <= 0 ? "text-[#c23a3a]" : ""}`}>{(p.stock_units ?? 0).toLocaleString("en-NG")}</p>}
-                  {!p.is_bundle && (p.stock_units ?? 0) > 0 && p.units.filter((u) => u.is_active && !u.is_base && !u.is_group).length > 0 && (
-                    <p className="text-xs text-ink-soft">{formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit).map((u) => ({ name: u.unit!.name, factor: u.factor })))}</p>
+                  {!p.is_bundle && (p.stock_units ?? 0) > 0 && packsOf(p).length > 0 && (
+                    <p className="text-xs text-ink-soft">{formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, packsOf(p).map((u) => ({ name: u.unit!.name, factor: u.factor })))}</p>
                   )}
                   {!p.is_bundle && p.sells_group && p.group_stock !== undefined && (
                     <p className="text-xs text-ink-soft">{p.group_stock.toLocaleString("en-NG")} {(p.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "group").toLowerCase()}{p.group_stock === 1 ? "" : "s"} can be made</p>
