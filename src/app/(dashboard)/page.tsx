@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { BarChart, Button, Card, ICON, PageHeader, Stat, Svg } from "../../components/ui";
+import { useWorkspaceNames } from "../../components/workspace-switcher";
 import { MyVanHome } from "../../components/my-van";
 import { useSession } from "../../hooks/session";
 import { api } from "../../lib/api";
@@ -23,6 +24,7 @@ export default function DashboardPage() {
 
 function ManagerDashboard() {
   const s = useSession();
+  const ws = useWorkspaceNames();
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: () => api<DashboardSummary>("/dashboard/summary") });
   const sales = data?.sales;
 
@@ -54,11 +56,14 @@ function ManagerDashboard() {
         crumb={new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })}
         title={`${greeting()}, ${s.user.name.split(" ")[0]}`}
         description={
-          s.level === "platform"
-            ? "You are viewing the whole platform. Pick a store in the sidebar to focus on one depot."
-            : s.level === "store"
-              ? `Showing every branch of ${s.store?.name}.`
-              : `Showing ${s.branch?.name} only.`
+          // What the figures below cover: the branch (and warehouse) picked at the top, else the whole business.
+          ws.branch
+            ? `Showing ${ws.branch}${ws.warehouse ? `, ${ws.warehouse}` : ""} only${s.store ? ` (${s.store.name})` : ""}.`
+            : s.level === "platform" && !s.store
+              ? "You are viewing the whole platform. Pick a business at the top to focus on one depot."
+              : s.level === "branch"
+                ? `Showing ${s.branch?.name} only.`
+                : `Showing every branch of ${s.store?.name}.`
         }
         action={s.can("sales.create") && <Link href="/pos"><Button><Svg d={ICON.cart} /> New sale</Button></Link>}
       />

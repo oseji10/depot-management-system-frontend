@@ -34,8 +34,8 @@ export function ImportCustomersButton() {
 const PRODUCT_COLUMNS = ["Product ID", "Name", "Category", "Packaging type", "Unit", "Sold as", "Variation type", "Sub-variations", "Group name", "Group items"];
 
 const PRODUCT_EXAMPLES = [
-  ["FANTA50", "Fanta 50cl", "Soft drinks", "RGB", "Bottle", "Regular, Variation", "Coke-Fanta-Sprite", "Small:1, Medium:12, Large:24", "", ""],
-  ["COKE50", "Coke 50cl", "Soft drinks", "RGB", "Bottle", "Regular, Variation, Group", "Coke-Fanta-Sprite", "", "Party pack", "COKE50 x 6; FANTA50 x 6"],
+  ["FANTA50", "Fanta 50cl", "Soft drinks", "RGB", "Bottle", "Variation", "Coke-Fanta-Sprite", "Small:1, Medium:12, Large:24", "", ""],
+  ["COKE50", "Coke 50cl", "Soft drinks", "RGB", "Bottle", "Group", "", "", "Party pack", "COKE50 x 6; FANTA50 x 6"],
   ["EVA75", "Eva Water 75cl", "Water", "PET", "Bottle", "Regular", "", "", "", ""],
 ];
 
@@ -45,7 +45,7 @@ const PRODUCT_HELP: [string, string][] = [
   ["Category", "Optional. A new category is created for you. Empty = the category chosen on the upload screen, else General."],
   ["Packaging type", "e.g. RGB, PET, Can, Other, or any packaging type you added. A new name becomes a new packaging type."],
   ["Unit", "What the single item is called, e.g. Bottle, Can. Empty = the packaging type's usual name."],
-  ["Sold as", "Any of Regular, Variation, Group, separated by commas. Empty = what is ticked on the upload screen."],
+  ["Sold as", "One of Regular, Variation or Group (a product is only one of them). Empty = Group if Group items is filled, Variation if Variation type or Sub-variations is filled, else what is chosen on the upload screen."],
   ["Variation type", "For Variation: the type's general name, e.g. Coke-Fanta-Sprite. An existing type is used; a new one is created from Sub-variations."],
   ["Sub-variations", "Name:quantity, comma separated, e.g. Small:1, Medium:12, Large:24. Needed to create a new type; on an existing type it changes this product's quantities."],
   ["Group name", "For Group: what it is called when sold, e.g. Party pack. Empty = Group."],
@@ -56,7 +56,7 @@ const SOLD_AS = [["single", "Regular"], ["variations", "Variation"], ["group", "
 
 export function ImportProductsButton() {
   const [open, setOpen] = useState(false);
-  const [soldAs, setSoldAs] = useState<string[]>(["single"]);
+  const [soldAs, setSoldAs] = useState<string[]>(["single"]); // always exactly one
   const [typeId, setTypeId] = useState("");
   const [newType, setNewType] = useState(false);
   const types = useVariationTypes(true);
@@ -71,8 +71,8 @@ export function ImportProductsButton() {
           intro={
             <div className="space-y-2">
               <p>Fill in the template (or upload your own export with the same column names) and choose the file. Only <strong>Name</strong> is required. A new <strong>Category</strong> or <strong>Packaging type</strong> in the file is created for you. Products you already have (same Product ID or same name) are skipped.</p>
-              <p>Each product can be sold as <strong>Regular</strong>, <strong>Variation</strong> and/or <strong>Group</strong>. The file&apos;s <em>Sold as</em> column wins; rows without it use the choice below. The template&apos;s second sheet explains every column.</p>
-              <p>Only the products are added: no stock and no prices. Set prices on the Price lists page, and bring stock in with a goods receipt or a stock count.</p>
+              <p>Each product is one of <strong>Regular</strong>, <strong>Variation</strong> or <strong>Group</strong>. The file&apos;s <em>Sold as</em> column wins; rows without it use the choice below. The template&apos;s second sheet explains every column.</p>
+              <p>Only the products are added: no stock and no prices. Set prices when you edit each product, and bring stock in with a goods receipt or a stock count.</p>
               <Button type="button" variant="secondary" onClick={() => void downloadTemplate("product-upload-template.xlsx", PRODUCT_COLUMNS, PRODUCT_EXAMPLES, PRODUCT_HELP)}>
                 <Svg d={DOWNLOAD} /> Download template
               </Button>
@@ -85,13 +85,12 @@ export function ImportProductsButton() {
                 <div className="flex flex-wrap gap-2">
                   {SOLD_AS.map(([k, l]) => (
                     <label key={k} className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm">
-                      <input type="checkbox" className="size-4 accent-[#f40009]" checked={soldAs.includes(k)}
-                        onChange={(e) => setSoldAs((cur) => (e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))} />
+                      <input type="radio" name="sold-as" className="size-4 accent-[#f40009]" checked={soldAs[0] === k}
+                        onChange={() => setSoldAs([k])} />
                       {l}
                     </label>
                   ))}
                 </div>
-                {soldAs.length === 0 && <p className="mt-1 text-xs text-[#c23a3a]">Tick at least one.</p>}
                 {soldAs.includes("group") && <p className="mt-1 text-xs text-ink-soft">Group rows need their Group items column filled in.</p>}
               </fieldset>
               {soldAs.includes("variations") && (

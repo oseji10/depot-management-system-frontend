@@ -126,6 +126,8 @@ export type ProductUnit = {
   is_group?: boolean;
   is_active: boolean;
   unit?: Unit;
+  /** Selling price in the standard price list (naira), on the products list. */
+  price?: number | null;
 };
 
 export type Product = {
@@ -153,6 +155,8 @@ export type Product = {
   units: ProductUnit[];
   /** An older bundle product: made of other products, no stock of its own, only sold as the bundle. */
   is_bundle?: boolean;
+  /** The one way it is sold: its single item, its sizes/packs, or as a mix of products. */
+  kind?: "regular" | "variation" | "group";
   /** The ways it is sold, each switched on or off: Regular (single item), Variation (bigger packs/sizes), Group (a mix sold as one). */
   sells_single?: boolean;
   sells_variations?: boolean;

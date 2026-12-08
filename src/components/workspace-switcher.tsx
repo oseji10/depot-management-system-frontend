@@ -67,6 +67,21 @@ function AddBusiness({ info, onClose, onDone }: { info: MyBusinesses; onClose: (
   );
 }
 
+/** The branch and warehouse chosen in the switcher, by name (null when the whole business is shown). */
+export function useWorkspaceNames(): { branch: string | null; warehouse: string | null } {
+  const s = useSession();
+  const qc = useQueryClient();
+  const branchId = getBranchId();
+  const warehouseId = getWarehouseId();
+  let d = qc.getQueryData<WorkspaceOptions>(["workspace-options"]);
+  if (!d) {
+    try { d = JSON.parse(localStorage.getItem(`depot.workspace.${s.store?.id ?? 0}`) ?? "null") ?? undefined; } catch { d = undefined; }
+  }
+  const branch = branchId ? d?.branches.find((b) => String(b.id) === branchId)?.name ?? s.branches?.find((b) => String(b.id) === branchId)?.name ?? null : null;
+  const warehouse = warehouseId ? d?.warehouses.find((w) => String(w.id) === warehouseId)?.name ?? null : null;
+  return { branch, warehouse };
+}
+
 /** Narrows the whole app to one branch, and optionally one warehouse. Only for users who see every branch. */
 export function ScopeSwitcher() {
   const s = useSession();

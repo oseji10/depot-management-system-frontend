@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { DeleteButton } from "../../../components/delete-button";
 import { FuelHistory } from "../../../components/fuel-history";
+import { FuelUsage } from "../../../components/fuel-usage";
 import { Badge, Button, ErrorNote, Field, Modal, MoneyField, PageHeader, SelectField, Stat, TableEmpty, TableError, TableLoading } from "../../../components/ui";
 import { useOptions } from "../../../hooks/options";
 import { useSession } from "../../../hooks/session";
@@ -50,6 +51,8 @@ export default function FuelPage() {
         <Stat label="Litres with stations" value={litres(totalLitres)} note={`${list.length} station${list.length === 1 ? "" : "s"}`} />
         <Stat label="Prepaid value" value={formatKobo(total)} note="Money paid in advance" />
       </div>
+
+      <FuelUsage />
 
       <div role="tablist" aria-label="View" className="mb-3 inline-flex rounded-xl border border-line bg-surface p-1 text-sm shadow-sm">
         {(["vouchers", "stations", "history"] as const).map((v) => (

@@ -139,7 +139,8 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
         { href: "/categories", label: "Categories", icon: "categories", show: s.can("products.view") },
         { href: "/packaging-types", label: "Packaging types", icon: "categories", show: s.can("products.view") },
         { href: "/rebate-categories", label: "Rebate categories", icon: "rebate", show: s.can("products.view") },
-        { href: "/price-lists", label: "Price lists", icon: "price", show: s.can("pricing.view") },
+        // Price lists now live under Products (Actions menu); kept here only for people who cannot see Products.
+        { href: "/price-lists", label: "Price lists", icon: "price", show: s.can("pricing.view") && !s.can("products.view") },
         { href: "/promotions", label: "Promotions", icon: "rebate", show: s.can("pricing.view") },
       ],
     },
@@ -272,14 +273,17 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
             <path d="M4 7h16M4 12h16M4 17h10" />
           </svg>
         </button>
-        <span className="truncate px-3 text-sm font-semibold">{s.store?.name ?? APP_NAME}</span>
-        {isRep && <SyncChip compact />}
-        <NotificationBell className="mr-2" />
-        {logo ? (
-          <BrandMark logo={logo} className="size-9 rounded-lg text-sm" />
-        ) : (
-          <span className="grid h-9 place-items-center rounded-lg bg-white px-2"><Logo className="h-6" /></span>
-        )}
+        <span className="min-w-0 flex-1 truncate px-3 text-sm font-semibold">{s.store?.name ?? APP_NAME}</span>
+        {/* Right-hand icons never shrink, so the bell cannot slide under the logo on a tablet. */}
+        <div className="flex shrink-0 items-center gap-2">
+          {isRep && <SyncChip compact />}
+          <NotificationBell />
+          {logo ? (
+            <BrandMark logo={logo} className="size-9 rounded-lg text-sm" />
+          ) : (
+            <span className="grid h-9 place-items-center rounded-lg bg-white px-2"><Logo className="h-6" /></span>
+          )}
+        </div>
       </header>
 
       {open && (
@@ -368,19 +372,22 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
       <div className="min-w-0">
         {/* Computer: top bar with the business, pickers, New sale, alerts and the signed-in person */}
         <header className="sticky top-0 z-30 hidden items-center gap-3 bg-gradient-to-r from-[#c40008] to-[#ff3b3f] px-5 py-2.5 text-white shadow-md lg:flex print:hidden">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {logo && <BrandMark logo={logo} className="size-9 rounded-lg text-sm ring-1 ring-white/40" />}
+          <div className="flex min-w-0 shrink items-center gap-2.5">
+            {logo && <BrandMark logo={logo} className="size-9 shrink-0 rounded-lg text-sm ring-1 ring-white/40" />}
             <div className="min-w-0">
-              <p className="max-w-[16rem] truncate text-sm leading-tight font-bold">{s.store?.name ?? APP_NAME}</p>
+              <p className="max-w-[10rem] truncate text-sm leading-tight font-bold xl:max-w-[16rem]">{s.store?.name ?? APP_NAME}</p>
               <p className="truncate text-[11px] text-white/85">{scopeLabel}</p>
             </div>
           </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&>div]:px-0 [&>div]:pb-0 [&>div]:flex [&>div]:items-center [&>div]:gap-2 [&>div]:space-y-0 [&_label]:sr-only [&_select]:w-44 [&_select]:min-w-0 [&_select]:py-1.5">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&>div]:px-0 [&>div]:pb-0 [&>div]:flex [&>div]:items-center [&>div]:gap-2 [&>div]:space-y-0 [&_label]:sr-only [&_select]:w-32 xl:[&_select]:w-44 [&_select]:min-w-0 [&_select]:py-1.5">
             {switchers}
           </div>
-          {isRep && <SyncChip compact />}
-          <NotificationBell />
-          <UserMenu name={s.user.name} detail={`${s.roles.length ? s.roles.join(", ") : s.isPlatform ? "Super admin" : "No role"} · ${scopeLabel}`} onLogout={logout} />
+          {/* Bell and account menu keep their size; the pickers and business name give way on narrower (tablet) screens. */}
+          <div className="flex shrink-0 items-center gap-2">
+            {isRep && <SyncChip compact />}
+            <NotificationBell />
+            <UserMenu name={s.user.name} detail={`${s.roles.length ? s.roles.join(", ") : s.isPlatform ? "Super admin" : "No role"} · ${scopeLabel}`} onLogout={logout} />
+          </div>
         </header>
         <NotificationToasts />
         <main className={`min-w-0 px-4 py-6 sm:px-8 sm:py-8 ${wide ? "lg:px-5 lg:py-5" : ""}`}><div className={`mx-auto ${wide ? "max-w-none" : "max-w-6xl"}`}><SubscriptionBanner />{s.subscription?.mode === "blocked" && !s.isPlatform && pathname !== "/subscription/" && pathname !== "/subscription" ? <SubscriptionGate /> : children}</div></main>
@@ -404,7 +411,7 @@ function UserMenu({ name, detail, onLogout }: { name: string; detail: string; on
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex items-center gap-2 rounded-xl bg-white/15 py-1 pr-2.5 pl-1 ring-1 ring-white/25 transition hover:bg-white/25">
         <span className="grid size-8 place-items-center rounded-lg bg-white text-xs font-bold text-[#a50006]">{initials(name)}</span>
-        <span className="max-w-[9rem] truncate text-sm font-semibold">{name}</span>
+        <span className="hidden max-w-[9rem] truncate text-sm font-semibold xl:inline">{name}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (

@@ -52,15 +52,15 @@ const ICON = {
 /** The three product types, as cards (like Bumpa's "Select Product Type"). */
 export function ProductTypeCards({ value, onChange, lockedTo }: { value: ProductKind; onChange: (k: ProductKind) => void; lockedTo?: ProductKind }) {
   const cards: { k: ProductKind; title: string; text: string; soon?: boolean }[] = [
-    { k: "regular", title: "Regular product", text: "Sold one way only, e.g. per bottle or per can." },
-    { k: "variations", title: "Product with variations", text: "Sold in different ways, e.g. bottle, half crate and crate." },
-    { k: "bundle", title: "Product bundle", text: "Several products grouped together and sold as one." },
+    { k: "regular", title: "Regular", text: "Sold as a single item, e.g. per bottle or per can." },
+    { k: "variations", title: "Variation", text: "Sold in sizes or packs, e.g. Small, Medium, Large or crate." },
+    { k: "bundle", title: "Group", text: "Several products sold together as one item, e.g. 4 Coke + 4 Fanta." },
   ];
 
   return (
     <section className="rounded-2xl border border-line bg-white p-4 shadow-sm">
       <h3 className="text-base font-semibold">Select product type</h3>
-      <p className="mb-3 text-sm text-ink-soft">Is this a regular product, or is it sold in different ways like bottle, half crate and crate?</p>
+      <p className="mb-3 text-sm text-ink-soft">Choose one: sold as a single item, in sizes or packs, or as a group of products.</p>
       <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Product type">
         {cards.map((c) => {
           const on = value === c.k;
@@ -133,12 +133,15 @@ export function ProductModeToggles({ value, onChange, legacyBundle, error }: { v
 }
 
 /** Pick which of your variations this product is sold in (from the Variations list), or create new ones. */
-export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType }: {
+export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType, priceOf, onPrice }: {
   rows: VariationRow[]; onChange: (rows: VariationRow[]) => void; errors: Record<string, string[]>; baseError?: string;
   /** With a variation type chosen: offer only its sub-variations (plus any already on the product). */
   only?: string[];
   /** When given, "+ Add variation" creates a variation type (general name + sub-variations) and hands it back. */
   onNewType?: (t: VariationType) => void;
+  /** Selling price of each variation (naira, as typed), when the form takes prices. */
+  priceOf?: (name: string) => string;
+  onPrice?: (name: string, value: string) => void;
 }) {
   const { data: everything = [], isLoading } = useVariations();
   const all = only ? everything.filter((u) => only.some((n) => n.toLowerCase() === u.name.toLowerCase()) || rows.some((r) => r.name.toLowerCase() === u.name.toLowerCase())) : everything;
@@ -187,11 +190,12 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
       {rows.length > 0 && (
         <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[30rem] text-left text-sm">
+            <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="text-[11px] tracking-wider text-ink-soft uppercase">
                 <tr className="border-b border-line">
                   <th className="px-4 py-2.5 font-semibold">Variation</th>
                   <th className="px-4 py-2.5 font-semibold">Quantity{rows.length === 1 ? " (optional)" : ""}</th>
+                  {priceOf && <th className="px-4 py-2.5 font-semibold">Price (₦)</th>}
                   <th className="px-4 py-2.5 font-semibold">Barcode</th>
                   <th className="px-4 py-2.5"><span className="sr-only">Remove</span></th>
                 </tr>
@@ -204,6 +208,12 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
                       <input inputMode="numeric" value={r.qty} onChange={(e) => update(i, { qty: e.target.value.replace(/[^\d]/g, "") })} placeholder="e.g. 24"
                         aria-label={`Quantity in ${r.name}`} className="min-h-10 w-24 rounded-lg border border-line px-3 text-sm" />
                     </td>
+                    {priceOf && onPrice && (
+                      <td className="px-4 py-2.5">
+                        <input inputMode="decimal" value={priceOf(r.name)} onChange={(e) => onPrice(r.name, e.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 6800"
+                          aria-label={`Price of one ${r.name}`} className="min-h-10 w-28 rounded-lg border border-line px-3 text-sm tabular-nums" />
+                      </td>
+                    )}
                     <td className="px-4 py-2.5">
                       <input value={r.barcode} onChange={(e) => update(i, { barcode: e.target.value })} aria-label={`${r.name} barcode`} className="min-h-10 w-36 rounded-lg border border-line px-3 text-sm" />
                     </td>
