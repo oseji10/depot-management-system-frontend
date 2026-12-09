@@ -111,22 +111,23 @@ export function VariationTypeModal({ type, onClose, onSaved }: { type: Variation
   return (
     <Modal title={type ? `Edit ${type.name}` : "Add variation type"} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
-        <Field label="General name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder="e.g. Coke-Fanta-Sprite variation"
+        <Field label="Options" value={name} onChange={(e) => setName(e.target.value)} required autoFocus
           hint="One name for the sizes several products share." />
         <div>
-          <p className="mb-1.5 text-sm font-medium">Variations</p>
+          
           <div className="space-y-2">
             {subs.map((s, i) => (
               <div key={i} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
-                <Field label={i === 0 ? "Options" : ""} aria-label={`Option ${i + 1}`} value={s.name} onChange={(e) => set(i, { name: e.target.value })} placeholder={["Small", "Medium", "Large"][i] ?? "e.g. Crate"} />
-                <Field label={i === 0 ? "Quantity" : ""} aria-label={`Option ${i + 1} quantity`} inputMode="numeric" value={s.quantity} onChange={(e) => set(i, { quantity: e.target.value.replace(/[^\d]/g, "") })} placeholder={["1", "12", "24"][i] ?? ""} />
+                <Field label={i === 0 ? "Variations" : ""} aria-label={`Variation ${i + 1}`} value={s.name} onChange={(e) => set(i, { name: e.target.value })} />
+                <Field label={i === 0 ? "Quantity" : ""} aria-label={`Variation ${i + 1} quantity`} inputMode="numeric" value={s.quantity} onChange={(e) => set(i, { quantity: e.target.value.replace(/[^\d]/g, "") })} />
                 <button type="button" onClick={() => setSubs((cur) => cur.filter((_, idx) => idx !== i))} disabled={subs.length === 1}
-                  aria-label={`Remove option ${i + 1}`} className="mb-1 grid size-9 place-items-center rounded-lg text-[#c23a3a] hover:bg-red-50 disabled:opacity-30">×</button>
+                  aria-label={`Remove variation ${i + 1}`} className="mb-1 grid size-9 place-items-center rounded-lg text-[#c23a3a] hover:bg-red-50 disabled:opacity-30">×</button>
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setSubs((cur) => [...cur, blankSub()])} className="mt-2 text-sm font-semibold text-[#f40009] hover:underline">+ Add option</button>
-          <p className="mt-2 text-xs text-ink-soft">Quantity is how many are in it (e.g. Small 6, Large 24). Each product using this type can change it.</p>
+          <button type="button" onClick={() => setSubs((cur) => [...cur, blankSub()])} className="mt-2 text-sm font-semibold text-[#f40009] hover:underline">+ Add variation</button>
+          <p className="mt-2 text-xs text-ink-soft">Example: small pack, medium pack etc.</p>
+          <p className="mt-1 text-xs text-ink-soft">Quantity is how many are in it (e.g. Small 6, Large 24). Each product using this type can change it.</p>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#f40009]" checked={active} onChange={(e) => setActive(e.target.checked)} /> In use (shows when adding products)</label>
         {save.error && <ErrorNote>{(save.error as Error).message}</ErrorNote>}
