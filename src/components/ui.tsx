@@ -196,11 +196,11 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "good
 export const StatusBadge = ({ active }: { active: boolean }) => (
   <span
     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
-      active ? "bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/25" : "bg-slate-100 text-slate-600 ring-slate-200"
+      active ? "bg-green-50 text-green-700 ring-green-600/20" : "bg-red-50 text-[#c23a3a] ring-red-600/20"
     }`}
   >
-    <span className={`size-1.5 rounded-full ${active ? "bg-[#ff3b3f]" : "bg-slate-400"}`} />
-    {active ? "Active" : "Disabled"}
+    <span className={`size-1.5 rounded-full ${active ? "bg-green-600" : "bg-[#c23a3a]"}`} />
+    {active ? "Active" : "Inactive"}
   </span>
 );
 
