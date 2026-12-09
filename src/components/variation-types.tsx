@@ -58,7 +58,7 @@ export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
                 {t.items.map((i) => (
                   <li key={i.id} className="rounded-lg border border-line bg-white px-2.5 py-1 text-sm">
                     <span className="font-medium">{i.name}</span>
-                    {(i.value || i.quantity) && <span className="ml-1 text-xs text-ink-soft">{[i.value, i.quantity ? `× ${i.quantity}` : null].filter(Boolean).join(" · ")}</span>}
+                    {i.quantity ? <span className="ml-1 text-xs text-ink-soft">× {i.quantity}</span> : null}
                   </li>
                 ))}
               </ul>
@@ -97,7 +97,7 @@ export function VariationTypeModal({ type, onClose, onSaved }: { type: Variation
 
   const save = useMutation({
     mutationFn: () => {
-      const body = { name: name.trim(), is_active: active, items: ready.map((s) => ({ name: s.name.trim(), value: s.value.trim() || null, quantity: s.quantity ? Number(s.quantity) : null })) };
+      const body = { name: name.trim(), is_active: active, items: ready.map((s) => ({ name: s.name.trim(), value: null, quantity: s.quantity ? Number(s.quantity) : null })) };
       return type ? api<VariationType>(`/variation-types/${type.id}`, { method: "PUT", body }) : api<VariationType>("/variation-types", { method: "POST", body });
     },
     onSuccess: (t) => {
@@ -117,9 +117,8 @@ export function VariationTypeModal({ type, onClose, onSaved }: { type: Variation
           <p className="mb-1.5 text-sm font-medium">Sub-variations</p>
           <div className="space-y-2">
             {subs.map((s, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1fr_6rem_auto] items-end gap-2">
+              <div key={i} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
                 <Field label={i === 0 ? "Name" : ""} aria-label={`Sub-variation ${i + 1} name`} value={s.name} onChange={(e) => set(i, { name: e.target.value })} placeholder={["Small", "Medium", "Large"][i] ?? "e.g. Crate"} />
-                <Field label={i === 0 ? "Value (optional)" : ""} aria-label={`Sub-variation ${i + 1} value`} value={s.value} onChange={(e) => set(i, { value: e.target.value })} placeholder={["35cl", "50cl", "1L"][i] ?? "e.g. 24 bottles"} />
                 <Field label={i === 0 ? "Quantity" : ""} aria-label={`Sub-variation ${i + 1} quantity`} inputMode="numeric" value={s.quantity} onChange={(e) => set(i, { quantity: e.target.value.replace(/[^\d]/g, "") })} placeholder={["1", "12", "24"][i] ?? ""} />
                 <button type="button" onClick={() => setSubs((cur) => cur.filter((_, idx) => idx !== i))} disabled={subs.length === 1}
                   aria-label={`Remove sub-variation ${i + 1}`} className="mb-1 grid size-9 place-items-center rounded-lg text-[#c23a3a] hover:bg-red-50 disabled:opacity-30">×</button>
@@ -127,7 +126,7 @@ export function VariationTypeModal({ type, onClose, onSaved }: { type: Variation
             ))}
           </div>
           <button type="button" onClick={() => setSubs((cur) => [...cur, blankSub()])} className="mt-2 text-sm font-semibold text-[#f40009] hover:underline">+ Add sub-variation</button>
-          <p className="mt-2 text-xs text-ink-soft">Quantity is the usual number of single items in it (e.g. Small 1, Large 24). Each product using this type can change it.</p>
+          <p className="mt-2 text-xs text-ink-soft">Quantity is how many are in it (e.g. Small 6, Large 24). Each product using this type can change it.</p>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#f40009]" checked={active} onChange={(e) => setActive(e.target.checked)} /> In use (shows when adding products)</label>
         {save.error && <ErrorNote>{(save.error as Error).message}</ErrorNote>}

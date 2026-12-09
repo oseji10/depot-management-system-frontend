@@ -150,7 +150,6 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
   const [creating, setCreating] = useState(false);
   const isOn = (name: string) => rows.some((r) => r.name.toLowerCase() === name.toLowerCase());
   const update = (i: number, patch: Partial<VariationRow>) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
-  const valueOf = (name: string) => all.find((u) => u.name.toLowerCase() === name.toLowerCase())?.value;
   const plan = planVariations(rows);
 
   const addMany = (units: Unit[], current: VariationRow[]) => {
@@ -181,7 +180,7 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
                 <label key={u.id} className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${on ? "border-[#f40009] bg-[#fff1f1]" : "border-line bg-white hover:bg-paper"}`}>
                   <input type="checkbox" className="size-4 accent-[#f40009]" checked={on} onChange={() => pick(u)} />
                   <span className="font-medium">{u.name}</span>
-                  {(u.value || u.usual_size) && <span className="text-xs text-ink-soft">{[u.value, u.usual_size ? `× ${u.usual_size}` : null].filter(Boolean).join(" · ")}</span>}
+                  {u.usual_size ? <span className="text-xs text-ink-soft">× {u.usual_size}</span> : null}
                 </label>
               );
             })}
@@ -205,7 +204,7 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
               <tbody className="divide-y divide-line">
                 {rows.map((r, i) => (
                   <tr key={`${r.name}-${i}`}>
-                    <td className="px-4 py-2.5"><p className="font-medium">{r.name}</p>{valueOf(r.name) && <p className="text-xs text-ink-soft">{valueOf(r.name)}</p>}</td>
+                    <td className="px-4 py-2.5"><p className="font-medium">{r.name}</p></td>
                     <td className="px-4 py-2.5">
                       <input inputMode="numeric" value={r.qty} onChange={(e) => update(i, { qty: e.target.value.replace(/[^\d]/g, "") })} placeholder="e.g. 24"
                         aria-label={`Quantity in ${r.name}`} className="min-h-10 w-24 rounded-lg border border-line px-3 text-sm" />
@@ -267,7 +266,7 @@ export function AddVariationsModal({ onClose, onCreated }: { onClose: () => void
   const ready = items.filter((d) => d.name.trim());
 
   const save = useMutation({
-    mutationFn: () => api<{ data: Unit[] }>("/units/bulk", { method: "POST", body: { items: ready.map((d) => ({ name: d.name.trim(), value: d.value.trim() || null, usual_size: d.qty ? Number(d.qty) : null })) } }),
+    mutationFn: () => api<{ data: Unit[] }>("/units/bulk", { method: "POST", body: { items: ready.map((d) => ({ name: d.name.trim(), value: null, usual_size: d.qty ? Number(d.qty) : null })) } }),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["variations-all"] });
       void qc.invalidateQueries({ queryKey: ["list", "/units"] });
@@ -284,9 +283,8 @@ export function AddVariationsModal({ onClose, onCreated }: { onClose: () => void
               <p className="text-sm font-semibold">Variation {items.length > 1 ? i + 1 : ""}</p>
               {items.length > 1 && <button type="button" onClick={() => setItems((cur) => cur.filter((_, idx) => idx !== i))} className="text-xs font-semibold text-[#c23a3a] hover:underline">Remove</button>}
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Name" value={d.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="e.g. Full crate" required autoFocus={i === items.length - 1} />
-              <Field label="Value" value={d.value} onChange={(e) => set(i, { value: e.target.value })} placeholder="e.g. 24 bottles" />
               <Field label="Quantity (optional)" inputMode="numeric" value={d.qty} onChange={(e) => set(i, { qty: e.target.value.replace(/[^\d]/g, "") })} placeholder="e.g. 24" />
             </div>
           </div>
