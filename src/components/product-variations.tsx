@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../lib/api";
+import { isPieceName } from "../lib/units";
 import type { Paginated, Product, Unit, VariationType } from "../lib/types";
 import { Button, Field, Modal } from "./ui";
 import { useVariations } from "./variation-picker";
@@ -135,9 +136,9 @@ export function ProductModeToggles({ value, onChange, legacyBundle, error }: { v
 /** Pick which of your variations this product is sold in (from the Variations list), or create new ones. */
 export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType, priceOf, onPrice, hideAdd = false }: {
   rows: VariationRow[]; onChange: (rows: VariationRow[]) => void; errors: Record<string, string[]>; baseError?: string;
-  /** With a variation type chosen: offer only its sub-variations (plus any already on the product). */
+  /** With a variation type chosen: offer only its variations. */
   only?: string[];
-  /** When given, "+ Add variation" creates a variation type (general name + sub-variations) and hands it back. */
+  /** When given, "+ Add variation" creates a variation type (general name + its variations) and hands it back. */
   onNewType?: (t: VariationType) => void;
   /** Selling price of each variation (naira, as typed), when the form takes prices. */
   priceOf?: (name: string) => string;
@@ -146,7 +147,8 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
   hideAdd?: boolean;
 }) {
   const { data: everything = [], isLoading } = useVariations();
-  const all = only ? everything.filter((u) => only.some((n) => n.toLowerCase() === u.name.toLowerCase()) || rows.some((r) => r.name.toLowerCase() === u.name.toLowerCase())) : everything;
+  // Only the chosen type's variations, never anything else (and never pieces).
+  const all = (only ? everything.filter((u) => only.some((n) => n.toLowerCase() === u.name.toLowerCase())) : everything).filter((u) => !isPieceName(u.name));
   const [creating, setCreating] = useState(false);
   const isOn = (name: string) => rows.some((r) => r.name.toLowerCase() === name.toLowerCase());
   const update = (i: number, patch: Partial<VariationRow>) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -241,7 +243,7 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
   );
 }
 
-/** "+ Add variation" on its own: creates a variation type (general name + sub-variations) and hands it back. */
+/** "+ Add variation" on its own: creates a variation type (general name + its variations) and hands it back. */
 export function NewVariationTypeButton({ onNewType }: { onNewType: (t: VariationType) => void }) {
   const [creating, setCreating] = useState(false);
   return (
@@ -305,7 +307,8 @@ export type BundleRow = { product_id: number; name: string; unit_id: number; qua
 
 export const toBundleRow = (p: Product, unitId?: number, qty = 1): BundleRow => ({
   product_id: p.id, name: p.name, unit_id: unitId ?? p.base_unit_id, quantity: String(qty),
-  units: [...p.units].filter((u) => u.is_active && !u.is_group).sort((a, b) => a.factor - b.factor).map((u) => ({ unit_id: u.unit_id, name: u.unit?.name ?? "", factor: u.factor })),
+  // The ways it is sold, never its hidden pieces (unless that is all it has).
+  units: [...p.units].filter((u) => u.is_active && !u.is_group && (!isPieceName(u.unit?.name) || p.units.every((x) => x === u || !x.is_active || x.is_group))).sort((a, b) => a.factor - b.factor).map((u) => ({ unit_id: u.unit_id, name: u.unit?.name ?? "", factor: u.factor })),
 });
 
 /** "Select products": the items that make up a bundle (up to 20). */

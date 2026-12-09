@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabel } from "../../../lib/units";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -69,7 +70,7 @@ export default function DiscrepanciesPage() {
                 <td className="whitespace-nowrap px-4 py-3">{formatDate(d.receipt.received_on)}</td>
                 <td className="px-4 py-3"><Link href={`/goods-receipts/view?id=${d.receipt.id}`} className="font-semibold text-[#f40009] hover:underline">{d.receipt.number}</Link>{d.receipt.supplier_reference && <p className="text-xs text-ink-soft">{d.receipt.supplier_reference}</p>}</td>
                 <td className="px-4 py-3">{d.receipt.supplier?.name}</td>
-                <td className="px-4 py-3"><p className="font-medium">{d.product?.name}</p><p className="text-xs text-ink-soft">{d.unit?.name.toLowerCase()}s</p></td>
+                <td className="px-4 py-3"><p className="font-medium">{d.product?.name}</p>{unitLabel(d.unit?.name) && <p className="text-xs text-ink-soft">{d.unit!.name.toLowerCase()}s</p>}</td>
                 <td className="px-4 py-3 text-right">{d.damaged || <span className="text-ink-soft">–</span>}</td>
                 <td className="px-4 py-3 text-right">{d.rejected || <span className="text-ink-soft">–</span>}</td>
                 <td className="px-4 py-3">{d.reason ?? "–"}</td>

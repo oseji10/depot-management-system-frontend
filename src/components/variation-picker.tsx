@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api";
+import { isPieceName } from "../lib/units";
 import type { Unit } from "../lib/types";
 import { Button } from "./ui";
 
@@ -13,7 +14,8 @@ const selectClass = "min-h-11 w-full rounded-xl border border-line bg-white px-3
 export function useVariations() {
   return useQuery({
     queryKey: ["variations-all"],
-    queryFn: async () => (await api<{ data: Unit[] }>("/units?per_page=200")).data,
+    // Pieces are only the hidden count: never offered as a variation.
+    queryFn: async () => (await api<{ data: Unit[] }>("/units?per_page=200")).data.filter((u) => !isPieceName(u.name)),
     staleTime: 60_000,
   });
 }

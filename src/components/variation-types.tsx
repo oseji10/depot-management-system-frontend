@@ -16,7 +16,7 @@ export function useVariationTypes(activeOnly = false) {
 }
 
 /**
- * Variation types: a general name ("Coke-Fanta-Sprite variation") and its sub-variations (Small, Medium, Large), each with a
+ * Variation types: a general name ("Coke-Fanta-Sprite variation") and its variations (Small, Medium, Large), each with a
  * value and a usual quantity. Products using the type get these subs and can change the quantities.
  */
 export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
@@ -34,7 +34,7 @@ export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-sm text-ink-soft">A variation type groups the sizes or packs several products share, e.g. <b>Coke-Fanta-Sprite</b> with Small, Medium and Large. Pick the type on a product and its sub-variations are filled in.</p>
+        <p className="max-w-2xl text-sm text-ink-soft">A variation type groups the sizes or packs several products share, e.g. <b>Coke-Fanta-Sprite</b> with Small, Medium and Large. Pick the type on a product and its variations are filled in.</p>
         {canManage && <Button onClick={() => setEditing("new")}>Add variation type</Button>}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -50,7 +50,7 @@ export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">{t.name}</p>
-                  <p className="text-xs text-ink-soft">{t.products_count} product{t.products_count === 1 ? "" : "s"} use this type</p>
+                  <p className="text-xs text-ink-soft">{t.products_count} product{t.products_count === 1 ? "" : "s"} use it</p>
                 </div>
                 {!t.is_active && <Badge tone="neutral">Switched off</Badge>}
               </div>
@@ -86,7 +86,7 @@ export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
 type Sub = { name: string; value: string; quantity: string };
 const blankSub = (): Sub => ({ name: "", value: "", quantity: "" });
 
-/** Create or edit a variation type: its general name and its sub-variations. */
+/** Create or edit a variation type: its general name and its variations. */
 export function VariationTypeModal({ type, onClose, onSaved }: { type: VariationType | null; onClose: () => void; onSaved: (t: VariationType) => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState(type?.name ?? "");
@@ -114,18 +114,18 @@ export function VariationTypeModal({ type, onClose, onSaved }: { type: Variation
         <Field label="General name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder="e.g. Coke-Fanta-Sprite variation"
           hint="One name for the sizes several products share." />
         <div>
-          <p className="mb-1.5 text-sm font-medium">Sub-variations</p>
+          <p className="mb-1.5 text-sm font-medium">Variations</p>
           <div className="space-y-2">
             {subs.map((s, i) => (
               <div key={i} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
-                <Field label={i === 0 ? "Name" : ""} aria-label={`Sub-variation ${i + 1} name`} value={s.name} onChange={(e) => set(i, { name: e.target.value })} placeholder={["Small", "Medium", "Large"][i] ?? "e.g. Crate"} />
-                <Field label={i === 0 ? "Quantity" : ""} aria-label={`Sub-variation ${i + 1} quantity`} inputMode="numeric" value={s.quantity} onChange={(e) => set(i, { quantity: e.target.value.replace(/[^\d]/g, "") })} placeholder={["1", "12", "24"][i] ?? ""} />
+                <Field label={i === 0 ? "Options" : ""} aria-label={`Option ${i + 1}`} value={s.name} onChange={(e) => set(i, { name: e.target.value })} placeholder={["Small", "Medium", "Large"][i] ?? "e.g. Crate"} />
+                <Field label={i === 0 ? "Quantity" : ""} aria-label={`Option ${i + 1} quantity`} inputMode="numeric" value={s.quantity} onChange={(e) => set(i, { quantity: e.target.value.replace(/[^\d]/g, "") })} placeholder={["1", "12", "24"][i] ?? ""} />
                 <button type="button" onClick={() => setSubs((cur) => cur.filter((_, idx) => idx !== i))} disabled={subs.length === 1}
-                  aria-label={`Remove sub-variation ${i + 1}`} className="mb-1 grid size-9 place-items-center rounded-lg text-[#c23a3a] hover:bg-red-50 disabled:opacity-30">×</button>
+                  aria-label={`Remove option ${i + 1}`} className="mb-1 grid size-9 place-items-center rounded-lg text-[#c23a3a] hover:bg-red-50 disabled:opacity-30">×</button>
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setSubs((cur) => [...cur, blankSub()])} className="mt-2 text-sm font-semibold text-[#f40009] hover:underline">+ Add sub-variation</button>
+          <button type="button" onClick={() => setSubs((cur) => [...cur, blankSub()])} className="mt-2 text-sm font-semibold text-[#f40009] hover:underline">+ Add option</button>
           <p className="mt-2 text-xs text-ink-soft">Quantity is how many are in it (e.g. Small 6, Large 24). Each product using this type can change it.</p>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#f40009]" checked={active} onChange={(e) => setActive(e.target.checked)} /> In use (shows when adding products)</label>

@@ -280,7 +280,7 @@ export default function ProductsPage() {
               <label className="flex flex-wrap items-center gap-2">Count them in
                 <input list="bulk-unit-names" value={unitName} onChange={(e) => setUnitName(e.target.value)} placeholder="Bottle, Plastic bottle, Can…" className={`${filterClass} w-56`} />
               </label>
-              <datalist id="bulk-unit-names">{unitOptions.map((u) => <option key={u.value} value={u.label} />)}</datalist>
+              <datalist id="bulk-unit-names">{unitOptions.filter((u) => !isPieceName(u.label)).map((u) => <option key={u.value} value={u.label} />)}</datalist>
               <Button busy={bulkUnit.isPending} disabled={!unitName.trim()} onClick={() => { setUnitMsg(null); bulkUnit.mutate(); }}>Apply</Button>
               <button type="button" onClick={() => setPicked([])} className="font-semibold text-ink-soft hover:underline">Clear selection</button>
             </>
@@ -377,7 +377,7 @@ export default function ProductsPage() {
                     <div className="flex flex-wrap gap-1.5">
                       <span className="rounded-lg bg-[#f40009] px-2 py-1 text-xs font-semibold text-white">Bundle</span>
                       {(p.bundle_items ?? []).map((b) => (
-                        <span key={b.id} className="rounded-lg bg-paper px-2 py-1 text-xs font-medium text-ink ring-1 ring-line">{b.quantity} {b.unit?.name} {b.product?.name}</span>
+                        <span key={b.id} className="rounded-lg bg-paper px-2 py-1 text-xs font-medium text-ink ring-1 ring-line">{b.quantity} {unitLabel(b.unit?.name)} {b.product?.name}</span>
                       ))}
                     </div>
                   ) : (
@@ -386,11 +386,11 @@ export default function ProductsPage() {
                     {variationChips(p).length === 0 && kindOf(p) !== "group" && <span className="text-ink-soft">–</span>}
                     {variationChips(p).map((u) => (
                       <span key={u.unit_id} className={`rounded-lg px-2 py-1 text-xs font-medium ${u.is_base ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-line"}`}>
-                        {u.is_base ? u.unit?.name : `${u.unit?.name} ×${u.factor}`}
+                        {u.unit?.name}
                       </span>
                     ))}
                     {kindOf(p) === "group" && (
-                      <span className="rounded-lg bg-[#f40009] px-2 py-1 text-xs font-semibold text-white" title={(p.bundle_items ?? []).map((b) => `${b.quantity} ${b.unit?.name ?? ""} ${b.product?.name ?? ""}`).join(" + ")}>
+                      <span className="rounded-lg bg-[#f40009] px-2 py-1 text-xs font-semibold text-white" title={(p.bundle_items ?? []).map((b) => `${b.quantity} ${unitLabel(b.unit?.name)} ${b.product?.name ?? ""}`.replace(/\s+/g, " ")).join(" + ")}>
                         {p.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "Group"}
                       </span>
                     )}
@@ -580,7 +580,15 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
     : modes.group && (bundle.length === 0 || bundle.some((b) => !(Number(b.quantity) > 0))) ? "Add the products that go in the group, with how many of each."
     : !baseName ? "Name the product's single item." : null;
 
-  // Choosing a variation type fills in its sub-variations with their usual quantities (barcodes already typed are kept).
+  // With a type chosen, only its variations are kept: anything else on an older product (e.g. Pcs) is dropped.
+  const typeItems = (variationTypes.data ?? []).find((t) => String(t.id) === variationTypeId)?.items;
+  useEffect(() => {
+    if (!typeItems) return;
+    const names = typeItems.map((i) => i.name.toLowerCase());
+    setRows((cur) => (cur.some((r) => !names.includes(r.name.trim().toLowerCase())) ? cur.filter((r) => names.includes(r.name.trim().toLowerCase())) : cur));
+  }, [typeItems]);
+
+  // Choosing a variation type fills in its variations with their usual quantities (barcodes already typed are kept).
   const chooseType = (id: string, given?: VariationType) => {
     setVariationTypeId(id);
     const t = given ?? (variationTypes.data ?? []).find((x) => String(x.id) === id);
@@ -717,10 +725,11 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
             <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
               <SelectField label="Variation type" value={variationTypeId} onChange={chooseType} error={errors.variation_type_id?.[0]}
                 options={[{ value: "", label: variationTypes.isLoading ? "Loading…" : "Choose a variation type…" }, ...(variationTypes.data ?? []).filter((t) => t.is_active || String(t.id) === variationTypeId).map((t) => ({ value: t.id, label: `${t.name} (${t.items.map((i) => i.name).join(", ")})` }))]}
-                hint="Its sub-variations are filled in with their usual quantities." />
+                hint="Its variations are filled in with their usual quantities." />
               <div className="sm:mb-6"><NewVariationTypeButton onNewType={(t) => chooseType(String(t.id), t)} /></div>
             </div>
-            {(variationTypeId || rows.length > 0) && <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]}
+            {/* Hidden until a variation type is chosen; then only that type's variations show. */}
+            {variationTypeId && <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]}
               only={(variationTypes.data ?? []).find((t) => String(t.id) === variationTypeId)?.items.map((i) => i.name)}
               onNewType={(t) => chooseType(String(t.id), t)} priceOf={priceOf} onPrice={setPrice} hideAdd />}
           </>

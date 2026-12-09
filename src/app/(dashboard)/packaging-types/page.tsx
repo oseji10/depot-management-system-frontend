@@ -4,6 +4,7 @@ import { CrudPage } from "../../../components/crud-page";
 import { Badge } from "../../../components/ui";
 import { useSession } from "../../../hooks/session";
 import type { PackagingType } from "../../../lib/types";
+import { unitLabel } from "../../../lib/units";
 
 /** How products are packed (RGB, PET, Can…): the list the product form and the bulk upload choose from. */
 export default function PackagingTypesPage() {
@@ -23,7 +24,7 @@ export default function PackagingTypesPage() {
       toForm={(p) => ({ name: p.name, usual_unit: p.usual_unit ?? "", is_returnable: p.is_returnable, is_active: p.is_active, sort_order: p.sort_order })}
       columns={[
         { header: "Packaging type", cell: (p) => <span className="font-medium">{p.name}</span> },
-        { header: "Single item", cell: (p) => p.usual_unit || <span className="text-ink-soft">–</span> },
+        { header: "Single item", cell: (p) => unitLabel(p.usual_unit) || <span className="text-ink-soft">–</span> },
         { header: "Returnable", cell: (p) => (p.is_returnable ? <Badge tone="good">Returnable</Badge> : <span className="text-ink-soft">No</span>) },
         { header: "Products", cell: (p) => p.products_count ?? 0 },
         { header: "Status", cell: (p) => (p.is_active ? <Badge tone="good">In use</Badge> : <Badge tone="neutral">Switched off</Badge>) },
