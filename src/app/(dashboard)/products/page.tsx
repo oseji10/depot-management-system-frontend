@@ -385,7 +385,7 @@ export default function ProductsPage() {
                     {/* Only the ways it is sold now: a removed variation, or the counting unit it no longer sells, is not shown. */}
                     {variationChips(p).length === 0 && kindOf(p) !== "group" && <span className="text-ink-soft">–</span>}
                     {variationChips(p).map((u) => (
-                      <span key={u.unit_id} className={`rounded-lg px-2 py-1 text-xs font-medium ${u.is_base ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-line"}`}>
+                      <span key={u.unit_id} className="rounded-lg bg-paper px-2 py-1 text-xs font-medium text-ink ring-1 ring-line">
                         {u.unit?.name}
                       </span>
                     ))}

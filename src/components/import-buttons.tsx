@@ -19,12 +19,12 @@ export function ImportCustomersButton() {
       {open && (
         <ImportModal
           title="Upload customers" endpoint="/imports/customers" extra={{}} batchSize={200} onClose={() => setOpen(false)}
-          intro={<p>Upload your customer export (Excel). Name, phone, email, address and the <em>Group / Route</em> column are read; a group is created for each route and the customer is put in it. Customers already here (same phone number, or imported before) are left as they are, so it is safe to upload the same file again.</p>}
+          intro={<p>Upload your customer export (Excel). Name, phone, email, address and the <em>Group / Route</em> column are read; a group is created for each route and the customer is put in it. Duplicates (same phone number, or imported before) are skipped, so it is safe to upload the same file again. If any row is skipped or changed, you can download an Excel file listing each one and why.</p>}
           columns={[
             { name: "Customer ID" }, { name: "Name", required: true }, { name: "First Name" }, { name: "Last Name" }, { name: "Phone" }, { name: "Email" },
-            { name: "Street" }, { name: "City" }, { name: "State" }, { name: "Group / Route" }, { name: "Created", date: true },
+            { name: "Street" }, { name: "City" }, { name: "State" }, { name: "Group / Route" }, { name: "Created", date: true }, { name: "Date Added", date: true },
           ]}
-          labels={{ customers_created: "new customers added", customers_existing: "already here (left unchanged)", grouped: "placed in a group", skipped_walk_in: "walk-in placeholders skipped" }}
+          labels={{ customers_created: "new customers added", customers_existing: "duplicates skipped (already here)", phone_dropped: "added without a phone (number not valid)", grouped: "placed in a group", skipped_deleted: "deleted-customer placeholders skipped", skipped_walk_in: "walk-in placeholders skipped" }}
         />
       )}
     </>
