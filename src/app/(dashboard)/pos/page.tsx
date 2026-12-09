@@ -29,12 +29,6 @@ type PayRow = { id: number; method: Method; amount: string | null; terminal?: nu
 
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-function stockText(p: PosProduct) {
-  const base = p.units.find((u) => u.factor === 1 && !u.is_group)?.name ?? "units";
-  const big = p.units[p.units.length - 1];
-  const crates = big && big.factor > 1 && p.stock >= big.factor ? ` · ${Math.floor(p.stock / big.factor)} ${big.name}` : "";
-  return `${p.stock.toLocaleString("en-NG")} ${base}${crates}`;
-}
 
 export default function PosPage() {
   const s = useSession();
@@ -332,14 +326,14 @@ function CounterPos() {
                     </div>
                     {inCart > 0 && <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#f40009] text-xs font-bold text-white" title="In this sale">{cart.filter((l) => l.product.id === p.id).reduce((n, l) => n + l.qty, 0)}</span>}
                   </div>
-                  <p className={`mt-2 text-xs font-medium ${p.stock <= 0 ? "text-[#c23a3a]" : "text-ink-soft"}`}>{p.stock <= 0 ? "Out of stock" : stockText(p)}</p>
+                  {p.stock <= 0 && <p className="mt-2 text-xs font-medium text-[#c23a3a]">Out of stock</p>}
                   <div className="mt-3 flex flex-wrap gap-2 pt-1">
                     {p.units.map((u) => (
                       <button
                         key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
                         className="group flex min-h-11 flex-1 basis-24 flex-col items-start rounded-xl border border-line bg-[#fff5f5] px-3 py-1.5 text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-[#fff5f5]"
                       >
-                        <span className="text-[11px] font-medium text-ink-soft">{u.name}{u.factor > 1 ? ` of ${u.factor}` : ""}</span>
+                        <span className="text-[11px] font-medium text-ink-soft">{u.name}</span>
                         <span className="text-sm font-bold text-[#a50006]">{formatKobo(u.price)}</span>
                         {u.is_promo && u.original_price && <span className="text-[10px] text-ink-soft line-through">{formatKobo(u.original_price)}</span>}
                       </button>
@@ -398,7 +392,7 @@ function CounterPos() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{l.product.name}</p>
-                      <p className="text-xs text-ink-soft">{l.unit.name}{l.unit.factor > 1 ? ` of ${l.unit.factor}` : ""}</p>
+                      <p className="text-xs text-ink-soft">{l.unit.name}</p>
                     </div>
                     <button type="button" onClick={() => remove(l.key)} aria-label={`Remove ${l.product.name}`} className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-red-50 hover:text-[#c23a3a]"><Svg d={ICON.x} /></button>
                   </div>
@@ -425,7 +419,7 @@ function CounterPos() {
                       </p>
                     </div>
                   </div>
-                  {short(l) && <p className="mt-2 text-xs font-semibold text-[#c23a3a]">Only {stockText(l.product)} in stock</p>}
+                  {short(l) && <p className="mt-2 text-xs font-semibold text-[#c23a3a]">Not enough in stock</p>}
                 </li>
               ))}
             </ul>

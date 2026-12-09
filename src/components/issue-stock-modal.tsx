@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useOptions } from "../hooks/options";
 import { ApiError, api } from "../lib/api";
 import type { TripReport } from "../lib/types";
+import { DispatchNote, latestIssue } from "./dispatch-note";
 import { emptyLine, LinesEditor, type StockLine } from "./lines-editor";
 import { Button, ErrorNote, Field, Modal, SelectField } from "./ui";
 
@@ -28,6 +29,8 @@ export function IssueStockModal({ rep, reps, onClose, onIssued }: {
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<StockLine[]>([emptyLine()]);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
+  // After issuing, the gate pass for this load opens so it can be printed for the driver to show at the gate.
+  const [issued, setIssued] = useState<TripReport | null>(null);
 
   // Card machines nobody else is carrying (or that this van salesman already has)
   const machines = useQuery({ queryKey: ["trip-terminals", repId], enabled: !!repId, queryFn: () => api<{ data: { id: number; name: string; provider: string | null; with_rep: boolean; kept?: boolean }[] }>(`/trips/terminals?rep_id=${repId}`) });
@@ -53,13 +56,16 @@ export function IssueStockModal({ rep, reps, onClose, onIssued }: {
     onSuccess: (r) => {
       for (const key of ["reps", "trips", "trip", "stock", "dashboard", "field"]) queryClient.invalidateQueries({ queryKey: [key] });
       onIssued?.(r);
-      onClose();
+      if (latestIssue(r)) setIssued(r); else onClose();
     },
     onError: (e: Error) => setErrors(e instanceof ApiError ? (e.errors ?? {}) : {}),
   });
 
   const problem = errors.rep_id?.[0] ?? errors.pos_terminal_id?.[0] ?? errors.from_warehouse_id?.[0] ?? errors.lines?.[0] ?? (issue.error && !Object.keys(errors).length ? (issue.error as Error).message : null);
   const ready = !!repId && !!chosenFrom && filled.length > 0;
+
+  const load = issued ? latestIssue(issued) : null;
+  if (issued && load) return <DispatchNote report={issued} load={load} onClose={onClose} justIssued />;
 
   return (
     <Modal title="Issue stock" onClose={onClose} wide>

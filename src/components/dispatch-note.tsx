@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { formatDateTime } from "../lib/format";
 import type { TripReport } from "../lib/types";
 import { formatQty } from "../lib/units";
@@ -7,72 +8,105 @@ import { BusinessHeader } from "./business-header";
 import { Button, ICON, Svg } from "./ui";
 
 type Load = TripReport["loads"][number];
+type Paper = "a4" | "receipt";
+
+/** The newest load onto the van: the one a gate pass is printed for right after issuing stock. */
+export function latestIssue(report: TripReport): Load | null {
+  return report.loads.filter((l) => l.kind === "issue").reduce<Load | null>((best, l) => (!best || l.id > best.id ? l : best), null);
+}
 
 /**
- * The paper that goes with the driver: what was loaded onto (or came off) the van, with signature lines for the person
- * who released the stock and the driver who received it. Opens over the page; only the note itself prints.
+ * The gate pass that goes with the driver: what was loaded onto (or came off) the van, with lines for the person who
+ * released the stock, the driver, and the gate security who checks it on the way out. Prints on A4 or on an 80mm
+ * receipt printer. Opens over the page; only the pass itself prints.
  */
-export function DispatchNote({ report, load, onClose }: { report: TripReport; load: Load; onClose: () => void }) {
+export function DispatchNote({ report, load, onClose, justIssued = false }: { report: TripReport; load: Load; onClose: () => void; justIssued?: boolean }) {
+  const [paper, setPaper] = useState<Paper>(() => {
+    try { return (localStorage.getItem("depot.gatepass.paper") as Paper) || "a4"; } catch { return "a4"; }
+  });
+  const choose = (p: Paper) => { setPaper(p); try { localStorage.setItem("depot.gatepass.paper", p); } catch { /* private mode */ } };
   const issue = load.kind === "issue";
   const rows = load.lines.map((x) => {
     const row = report.lines.find((l) => l.name === x.product);
-    return { ...x, text: row ? formatQty(x.quantity, row.base_unit, row.pack) : x.quantity.toLocaleString("en-NG"), base: row?.base_unit ?? null };
+    return { ...x, text: row ? formatQty(x.quantity, row.base_unit, row.pack) : x.quantity.toLocaleString("en-NG") };
   });
-  const units = rows.filter((r) => r.status === "saleable").reduce((n, r) => n + r.quantity, 0);
+  const passNo = `${report.trip.number}-${load.id}`;
+  const small = paper === "receipt";
+  const sign = (label: string) => <div><div className={`border-t border-black pt-1 ${small ? "mt-8" : ""}`}>{label}</div></div>;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4 print:static print:overflow-visible print:bg-transparent print:p-0">
-      <style>{`@media print { @page { size: A4; margin: 14mm; } body * { visibility: hidden !important; } .dispatch-note, .dispatch-note * { visibility: visible !important; } .dispatch-note { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; border: 0 !important; } .dispatch-note * { color: #000 !important; border-color: #888 !important; } }`}</style>
-      <div className="mx-auto mb-3 flex max-w-2xl justify-end gap-2 print:hidden">
+      <style>{`@media print { @page { size: ${small ? "80mm auto; margin: 3mm" : "A4; margin: 14mm"}; } body * { visibility: hidden !important; } .dispatch-note, .dispatch-note * { visibility: visible !important; } .dispatch-note { position: absolute; left: 0; top: 0; width: 100% !important; max-width: none !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; } .dispatch-note * { color: #000 !important; border-color: #888 !important; } }`}</style>
+      <div className={`mx-auto mb-3 flex flex-wrap items-center justify-end gap-2 print:hidden ${small ? "max-w-sm" : "max-w-2xl"}`}>
+        {justIssued && <p className="mr-auto rounded-lg bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-800">Stock issued. Print this for the gate.</p>}
+        <div role="group" aria-label="Paper" className="inline-flex rounded-xl border border-line bg-white p-1 text-sm">
+          {([["a4", "A4"], ["receipt", "Receipt 80mm"]] as const).map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={paper === k} onClick={() => choose(k)}
+              className={`rounded-lg px-3 py-1.5 ${paper === k ? "bg-ink font-semibold text-white" : "text-ink-soft hover:bg-paper"}`}>{l}</button>
+          ))}
+        </div>
         <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button>
-        <Button variant="secondary" onClick={onClose}>Close</Button>
+        <Button variant="secondary" onClick={onClose}>{justIssued ? "Done" : "Close"}</Button>
       </div>
-      <article className="dispatch-note mx-auto max-w-2xl rounded-2xl border border-line bg-white p-8 text-sm shadow-sm">
-        <header className="flex items-start justify-between gap-4 border-b border-line pb-4">
-          <div className="min-w-0 flex-1 text-left [&>div]:text-left [&_img]:mx-0"><BusinessHeader /></div>
-          <div className="text-right">
-            <p className="text-lg font-bold uppercase tracking-wide">{issue ? "Dispatch note" : "Stock returned"}</p>
-            <p className="font-mono text-xs">{report.trip.number}</p>
+
+      <article className={`dispatch-note mx-auto rounded-2xl border border-line bg-white shadow-sm ${small ? "max-w-[80mm] p-4 text-xs" : "max-w-2xl p-8 text-sm"}`}>
+        <header className={small ? "border-b border-dashed border-line pb-3 text-center" : "flex items-start justify-between gap-4 border-b border-line pb-4"}>
+          <div className={small ? "" : "min-w-0 flex-1 text-left [&>div]:text-left [&_img]:mx-0"}><BusinessHeader /></div>
+          <div className={small ? "mt-2" : "text-right"}>
+            <p className={`font-bold tracking-wide uppercase ${small ? "text-base" : "text-lg"}`}>{issue ? "Gate pass" : "Stock returned"}</p>
+            {issue && <p className="text-[11px] text-ink-soft">Dispatch note · show at the gate</p>}
+            <p className="font-mono text-xs">No. {passNo}</p>
             <p className="text-xs text-ink-soft">{formatDateTime(load.at)}</p>
           </div>
         </header>
 
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1">
-          <div className="flex justify-between"><dt className="text-ink-soft">Driver / van salesman</dt><dd className="font-semibold">{report.rep.name}</dd></div>
-          <div className="flex justify-between"><dt className="text-ink-soft">Van</dt><dd className="font-semibold">{report.van.name}</dd></div>
-          {report.vehicle && <div className="flex justify-between"><dt className="text-ink-soft">Vehicle</dt><dd className="font-semibold">{report.vehicle.nickname || report.vehicle.reg_no}</dd></div>}
-          {report.terminal && <div className="flex justify-between"><dt className="text-ink-soft">POS terminal</dt><dd className="font-semibold">{report.terminal.name}</dd></div>}
-          <div className="flex justify-between"><dt className="text-ink-soft">{issue ? "Released from" : "Received into"}</dt><dd className="font-semibold">{load.warehouse ?? "–"}</dd></div>
-          {load.by && <div className="flex justify-between"><dt className="text-ink-soft">Recorded by</dt><dd className="font-semibold">{load.by}</dd></div>}
+        <dl className={`mt-3 grid gap-x-6 gap-y-1 ${small ? "grid-cols-1" : "grid-cols-2"}`}>
+          <div className="flex justify-between gap-2"><dt className="text-ink-soft">Driver / van salesman</dt><dd className="text-right font-semibold">{report.rep.name}</dd></div>
+          {report.vehicle && <div className="flex justify-between gap-2"><dt className="text-ink-soft">Vehicle</dt><dd className="text-right font-semibold">{report.vehicle.reg_no}{report.vehicle.nickname ? ` (${report.vehicle.nickname})` : ""}</dd></div>}
+          <div className="flex justify-between gap-2"><dt className="text-ink-soft">Van</dt><dd className="text-right font-semibold">{report.van.name}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-ink-soft">Trip</dt><dd className="text-right font-semibold">{report.trip.number}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-ink-soft">{issue ? "Released from" : "Received into"}</dt><dd className="text-right font-semibold">{load.warehouse ?? "–"}</dd></div>
+          {load.by && <div className="flex justify-between gap-2"><dt className="text-ink-soft">Issued by</dt><dd className="text-right font-semibold">{load.by}</dd></div>}
+          {report.terminal && <div className="flex justify-between gap-2"><dt className="text-ink-soft">POS terminal</dt><dd className="text-right font-semibold">{report.terminal.name}</dd></div>}
         </dl>
 
-        <table className="mt-5 w-full border-collapse">
+        <table className="mt-4 w-full border-collapse">
           <thead>
-            <tr className="border-y border-line text-left text-xs uppercase tracking-wide text-ink-soft">
-              <th className="py-2 pr-2">#</th><th className="py-2 pr-2">Item</th><th className="py-2 pr-2 text-right">Quantity</th><th className="py-2 text-right">Checked</th>
+            <tr className="border-y border-line text-left text-[11px] tracking-wide text-ink-soft uppercase">
+              {!small && <th className="py-2 pr-2">#</th>}<th className="py-2 pr-2">Item</th><th className="py-2 pr-2 text-right">Quantity</th><th className="py-2 text-right">✓</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={i} className="border-b border-line align-top">
-                <td className="py-2 pr-2 text-ink-soft">{i + 1}</td>
-                <td className="py-2 pr-2 font-medium">{r.product}{r.status !== "saleable" ? <span className="font-normal text-ink-soft"> ({r.status})</span> : null}</td>
-                <td className="py-2 pr-2 text-right tabular-nums">{r.text}{r.base && r.text !== r.quantity.toLocaleString("en-NG") ? <span className="block text-xs text-ink-soft">{r.quantity.toLocaleString("en-NG")} {r.base}</span> : null}</td>
-                <td className="py-2 text-right">☐</td>
+                {!small && <td className="py-2 pr-2 text-ink-soft">{i + 1}</td>}
+                <td className="py-1.5 pr-2 font-medium">{r.product}{r.status !== "saleable" ? <span className="font-normal text-ink-soft"> ({r.status})</span> : null}</td>
+                <td className="py-1.5 pr-2 text-right font-semibold tabular-nums">{r.text}</td>
+                <td className="py-1.5 text-right">☐</td>
               </tr>
             ))}
           </tbody>
-          <tfoot>
-            <tr><td colSpan={2} className="pt-2 text-right font-semibold">Total saleable</td><td className="pt-2 text-right font-bold tabular-nums">{units.toLocaleString("en-NG")}</td><td /></tr>
-          </tfoot>
         </table>
+        <p className="mt-2 text-right text-xs text-ink-soft">{rows.length} line{rows.length === 1 ? "" : "s"}</p>
 
-        {load.note && <p className="mt-4 text-xs italic">Note: {load.note}</p>}
+        {load.note && <p className="mt-3 text-xs italic">Note: {load.note}</p>}
 
-        <div className="mt-14 grid grid-cols-2 gap-10 text-xs">
-          <div><div className="border-t border-black pt-1">{issue ? "Released by (name, signature)" : "Received by (name, signature)"}</div></div>
-          <div><div className="border-t border-black pt-1">{issue ? "Received by driver (name, signature)" : "Returned by driver (name, signature)"}</div></div>
-        </div>
+        {issue ? (
+          <>
+            <p className={`mt-5 ${small ? "" : "text-xs"}`}>Time out at gate: ____________________</p>
+            <div className={`mt-10 grid gap-8 text-xs ${small ? "grid-cols-1 gap-4" : "grid-cols-3"}`}>
+              {sign("Released by (store)")}
+              {sign("Driver / van salesman")}
+              {sign("Gate security")}
+            </div>
+            <p className="mt-4 text-center text-[11px] text-ink-soft">Security: count the goods against this pass before letting the vehicle out.</p>
+          </>
+        ) : (
+          <div className={`mt-12 grid gap-10 text-xs ${small ? "grid-cols-1 gap-4" : "grid-cols-2"}`}>
+            {sign("Received by (name, signature)")}
+            {sign("Returned by driver (name, signature)")}
+          </div>
+        )}
       </article>
     </div>
   );

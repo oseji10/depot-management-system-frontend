@@ -8,7 +8,14 @@ import { useOptions } from "../hooks/options";
 import { ApiError, api } from "../lib/api";
 import { formatNaira } from "../lib/format";
 import type { GoodsReceipt, Product } from "../lib/types";
-import { biggestUnit } from "./lines-editor";
+/** The ways stock can be received: a Regular product only in its single item; otherwise its variations. */
+function receiveUnits(p: Product | null) {
+  const all = (p?.units ?? []).filter((u) => u.is_active && !u.is_group);
+  const kind = p?.kind ?? (p?.sells_variations ? "variation" : "regular");
+  return kind === "regular" ? all.filter((u) => u.is_base) : all;
+}
+/** Received in the biggest variation by default (e.g. the Large of 24). */
+const biggestUnit = (p: Product | null) => receiveUnits(p).reduce<Product["units"][number] | undefined>((best, u) => (!best || u.factor > best.factor ? u : best), undefined) ?? p?.units.find((u) => u.is_base);
 import { ProductPicker } from "./product-picker";
 import { Button, Field, SelectField } from "./ui";
 
@@ -157,41 +164,34 @@ export function ReceiptForm({ initial }: { initial: ReceiptInitial }) {
         {v.lines.map((l, i) => {
           const acc = accepted(l);
           const err = errors[`lines.${i}.delivered`]?.[0] ?? errors[`lines.${i}.reason`]?.[0] ?? errors[`lines.${i}.unit_id`]?.[0] ?? errors[`lines.${i}.product_id`]?.[0] ?? errors[`lines.${i}.unit_cost`]?.[0] ?? errors[`lines.${i}.purchase_order_line_id`]?.[0] ?? errors[`lines.${i}.expiry_date`]?.[0];
-          const units = ((l.product as Product | null)?.units ?? []).filter((u) => u.is_active && !u.is_group);
+          const units = receiveUnits(l.product as Product | null);
           const flagged = int(l.damaged) + int(l.rejected) > 0;
 
           return (
             <div key={i} className="rounded-2xl border border-line bg-surface shadow-sm p-4">
               {l.poLineId ? (
-                <p className="mb-3 font-medium">{l.product?.name} <span className="text-sm font-normal text-ink-soft">· {l.product?.sku} · counted in {l.unitName.toLowerCase()}s</span></p>
+                <p className="mb-3 font-medium">{l.product?.name} <span className="text-sm font-normal text-ink-soft">· {l.product?.sku}{l.factor > 1 ? ` · ${l.unitName}` : ""}</span></p>
               ) : (
-                <div className="mb-3 grid gap-3 sm:grid-cols-[1fr_12rem]">
+                <div className={`mb-3 grid gap-3 ${units.length > 1 ? "sm:grid-cols-[1fr_12rem]" : ""}`}>
                   <ProductPicker value={(l.product as Product | null)} onChange={(p) => { const u = biggestUnit(p); patch(i, { product: p, unitId: u?.unit_id.toString() ?? "", unitName: u?.unit?.name ?? "", factor: u?.factor ?? 1 }); }} />
-                  <label className="text-sm font-medium">
+                  {units.length > 1 && <label className="text-sm font-medium">
                     Counted in
                     <select value={l.unitId} disabled={!l.product} onChange={(e) => {
                       const u = units.find((x) => String(x.unit_id) === e.target.value);
                       patch(i, { unitId: e.target.value, unitName: u?.unit?.name ?? "", factor: u?.factor ?? 1 });
                     }} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-2 text-sm font-normal">
-                      {units.map((u) => <option key={u.id} value={u.unit_id}>{u.unit?.name}{u.is_base ? "" : ` (×${u.factor})`}</option>)}
+                      {[...units].sort((a, b) => b.factor - a.factor).map((u) => <option key={u.id} value={u.unit_id}>{u.unit?.name}</option>)}
                     </select>
-                  </label>
+                  </label>}
                 </div>
               )}
 
-              {l.product && l.factor > 1 && (
-                <p className="mb-2 text-xs text-ink-soft">
-                  1 {l.unitName.toLowerCase()} = {l.factor} {(l.product as Product).base_unit?.name?.toLowerCase() ?? "units"}.
-                  {int(l.delivered) > 0 && ` Delivered ${int(l.delivered)} ${l.unitName.toLowerCase()}${int(l.delivered) === 1 ? "" : "s"} = ${(int(l.delivered) * l.factor).toLocaleString("en-NG")} ${(l.product as Product).base_unit?.name?.toLowerCase() ?? "units"}.`}
-                  {l.cost !== "" && ` About ₦${(Number(l.cost) / l.factor).toLocaleString("en-NG", { maximumFractionDigits: 2 })} each.`}
-                </p>
-              )}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <label className="text-sm font-medium">Delivered<input inputMode="numeric" value={l.delivered} onChange={(e) => patch(i, { delivered: digits(e.target.value) })} className={`${num} mt-1 font-normal`} /></label>
                 <label className="text-sm font-medium">Damaged<input inputMode="numeric" value={l.damaged} onChange={(e) => patch(i, { damaged: digits(e.target.value) })} className={`${num} mt-1 font-normal`} /></label>
                 <label className="text-sm font-medium">Rejected<input inputMode="numeric" value={l.rejected} onChange={(e) => patch(i, { rejected: digits(e.target.value) })} className={`${num} mt-1 font-normal`} /></label>
                 <div className="text-sm font-medium">Accepted<p className={`mt-1 flex min-h-11 items-center justify-end rounded-xl bg-paper px-2 font-semibold ${acc < 0 ? "text-[#c23a3a]" : "text-[#f40009]"}`}>{l.delivered === "" ? "–" : acc}</p></div>
-                <label className="col-span-2 text-sm font-medium sm:col-span-1">Cost per {l.unitName ? l.unitName.toLowerCase() : "unit"} (₦)<input inputMode="decimal" value={l.cost} onChange={(e) => patch(i, { cost: e.target.value.replace(/[^\d.]/g, "") })} className={`${num} mt-1 font-normal`} /></label>
+                <label className="col-span-2 text-sm font-medium sm:col-span-1">Cost (₦)<input inputMode="decimal" value={l.cost} onChange={(e) => patch(i, { cost: e.target.value.replace(/[^\d.]/g, "") })} className={`${num} mt-1 font-normal`} /></label>
               </div>
 
               {tracked(l) && acc > 0 && (
