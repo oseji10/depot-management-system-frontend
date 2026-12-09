@@ -100,6 +100,7 @@ export default function FieldPage() {
               </td>
               <td className="px-5 py-3.5 text-right">
                 <div className="flex justify-end gap-2">
+                  <Link href={`/field/trips?rep=${r.id}`}><Button size="sm" variant="secondary">History</Button></Link>
                   {manage && <Button size="sm" variant="secondary" onClick={() => setEditing(r)}>Edit</Button>}
                   {r.open_trip && <Link href={`/field/trips/view?id=${r.open_trip.id}`}><Button size="sm" variant="secondary">Open trip</Button></Link>}
                   {manage && r.is_active && <Button size="sm" variant={r.open_trip ? "ghost" : "primary"} onClick={() => setIssuing(r)}>{r.open_trip ? "Top up" : "Issue stock"}</Button>}

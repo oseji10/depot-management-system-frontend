@@ -24,9 +24,16 @@ export function lineFactor(line: StockLine): number {
   return unit?.factor ?? 1;
 }
 
-/** The pack a depot usually buys and counts in: the biggest active unit (a crate), falling back to the base unit. */
+/** The ways a product's stock is moved: a Regular product only in its single item; otherwise its variations. */
+export function stockUnits(p: Product | null | undefined) {
+  const all = (p?.units ?? []).filter((u) => u.is_active && !u.is_group);
+  const kind = p?.kind ?? (p?.sells_variations ? "variation" : "regular");
+  return kind === "regular" ? all.filter((u) => u.is_base) : all;
+}
+
+/** The pack a depot usually sells and counts in: the biggest variation (a crate), falling back to the base unit. */
 export function biggestUnit(p: Product | null | undefined) {
-  const units = (p?.units ?? []).filter((u) => u.is_active && !u.is_group);
+  const units = stockUnits(p);
   return units.reduce<(typeof units)[number] | undefined>((best, u) => (!best || u.factor > best.factor ? u : best), undefined) ?? p?.units.find((u) => u.is_base);
 }
 
@@ -46,25 +53,26 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
   return (
     <div className="space-y-3">
       {lines.map((line, i) => {
-        const units = (line.product?.units ?? []).filter((u) => u.is_active && !u.is_group);
+        const units = [...stockUnits(line.product)].sort((a, b) => b.factor - a.factor);
         const err = errors[`lines.${i}.product_id`]?.[0] ?? errors[`lines.${i}.unit_id`]?.[0] ?? errors[`lines.${i}.unit_cost`]?.[0] ?? errors[`lines.${i}.quantity`]?.[0] ?? errors[`lines.${i}.to_status`]?.[0];
 
         return (
           <div key={i} className="rounded-xl bg-paper p-3">
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <ProductPicker value={line.product} onChange={(p) => patch(i, { product: p, unitId: ((showCost ? biggestUnit(p) : undefined) ?? p?.units.find((u) => u.is_base))?.unit_id.toString() ?? "" })} />
+                <ProductPicker value={line.product} onChange={(p) => patch(i, { product: p, unitId: biggestUnit(p)?.unit_id.toString() ?? "" })} />
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-[1fr_6rem_auto] sm:items-end">
-                <label className="text-sm font-medium">
+              <div className={`grid gap-2 sm:col-span-2 sm:items-end ${units.length > 1 ? "grid-cols-2 sm:grid-cols-[1fr_6rem_auto]" : "grid-cols-2 sm:grid-cols-[8rem_auto]"}`}>
+                {/* A product sold one way needs no unit choice; a product with variations defaults to its biggest. */}
+                {units.length > 1 && <label className="text-sm font-medium">
                   Unit
                   <select value={line.unitId} onChange={(e) => patch(i, { unitId: e.target.value })} disabled={!line.product} className={`${selectClass} mt-1 font-normal`}>
                     {units.map((u) => (
-                      <option key={u.id} value={u.unit_id}>{u.unit?.name}{u.is_base ? "" : ` (×${u.factor})`}</option>
+                      <option key={u.id} value={u.unit_id}>{u.unit?.name}</option>
                     ))}
                   </select>
-                </label>
+                </label>}
                 <label className="text-sm font-medium">
                   Quantity
                   <input inputMode="numeric" value={line.qty} onChange={(e) => patch(i, { qty: e.target.value.replace(/[^\d]/g, "") })}
@@ -77,7 +85,7 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
 
               {showCost && (
                 <label className="text-sm font-medium sm:col-span-2">
-                  Cost per {line.product?.units.find((u) => String(u.unit_id) === line.unitId)?.unit?.name?.toLowerCase() ?? "unit"} (₦)
+                  Cost (₦)
                   <input inputMode="decimal" placeholder={costPlaceholder} value={line.cost} onChange={(e) => patch(i, { cost: e.target.value.replace(/[^\d.]/g, "") })}
                     className={`${selectClass} mt-1 text-right font-normal`} />
                 </label>
@@ -105,12 +113,6 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
               )}
             </div>
 
-            {line.product && Number(line.qty) > 0 && (
-              <p className="mt-1 text-xs text-ink-soft">
-                = {toBaseQty(line)} {line.product.base_unit?.name ?? "units"} in total
-                {showCost && line.cost !== "" && lineFactor(line) > 1 ? ` · ₦${(Number(line.cost) / lineFactor(line)).toLocaleString("en-NG", { maximumFractionDigits: 2 })} each` : ""}
-              </p>
-            )}
             {err && <p role="alert" className="mt-1 text-xs text-[#c23a3a]">{err}</p>}
           </div>
         );
