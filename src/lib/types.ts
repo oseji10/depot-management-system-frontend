@@ -128,6 +128,8 @@ export type ProductUnit = {
   unit?: Unit;
   /** Selling price in the standard price list (naira), on the products list. */
   price?: number | null;
+  /** What the depot pays for one (naira). Only sent to people who may see prices. */
+  cost_price?: number | null;
 };
 
 export type Product = {

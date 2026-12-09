@@ -134,7 +134,7 @@ export function ProductModeToggles({ value, onChange, legacyBundle, error }: { v
 }
 
 /** Pick which of your variations this product is sold in (from the Variations list), or create new ones. */
-export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType, priceOf, onPrice, hideAdd = false }: {
+export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType, priceOf, onPrice, costOf, onCost, hideAdd = false }: {
   rows: VariationRow[]; onChange: (rows: VariationRow[]) => void; errors: Record<string, string[]>; baseError?: string;
   /** With a variation type chosen: offer only its variations. */
   only?: string[];
@@ -143,6 +143,9 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
   /** Selling price of each variation (naira, as typed), when the form takes prices. */
   priceOf?: (name: string) => string;
   onPrice?: (name: string, value: string) => void;
+  /** Cost price of each variation (naira, as typed), for people who may see prices. */
+  costOf?: (name: string) => string;
+  onCost?: (name: string, value: string) => void;
   /** When the page already shows its own "+ Add variation" next to the type dropdown. */
   hideAdd?: boolean;
 }) {
@@ -193,12 +196,13 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
       {rows.length > 0 && (
         <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-left text-sm">
+            <table className={`w-full ${costOf ? "min-w-[44rem]" : "min-w-[36rem]"} text-left text-sm`}>
               <thead className="text-[11px] tracking-wider text-ink-soft uppercase">
                 <tr className="border-b border-line">
                   <th className="px-4 py-2.5 font-semibold">Variation</th>
                   <th className="px-4 py-2.5 font-semibold">Quantity{rows.length === 1 ? " (optional)" : ""}</th>
-                  {priceOf && <th className="px-4 py-2.5 font-semibold">Price (₦)</th>}
+                  {costOf && <th className="px-4 py-2.5 font-semibold">Cost price (₦)</th>}
+                  {priceOf && <th className="px-4 py-2.5 font-semibold">Selling price (₦)</th>}
                   <th className="px-4 py-2.5 font-semibold">Barcode</th>
                   <th className="px-4 py-2.5"><span className="sr-only">Remove</span></th>
                 </tr>
@@ -211,6 +215,12 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
                       <input inputMode="numeric" value={r.qty} onChange={(e) => update(i, { qty: e.target.value.replace(/[^\d]/g, "") })} placeholder="e.g. 24"
                         aria-label={`Quantity in ${r.name}`} className="min-h-10 w-24 rounded-lg border border-line px-3 text-sm" />
                     </td>
+                    {costOf && onCost && (
+                      <td className="px-4 py-2.5">
+                        <input inputMode="decimal" value={costOf(r.name)} onChange={(e) => onCost(r.name, e.target.value.replace(/[^\d.]/g, ""))}
+                          aria-label={`Cost price of one ${r.name}`} className="min-h-10 w-28 rounded-lg border border-line px-3 text-sm tabular-nums" />
+                      </td>
+                    )}
                     {priceOf && onPrice && (
                       <td className="px-4 py-2.5">
                         <input inputMode="decimal" value={priceOf(r.name)} onChange={(e) => onPrice(r.name, e.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 6800"

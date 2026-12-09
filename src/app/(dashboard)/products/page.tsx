@@ -99,6 +99,15 @@ function priceRange(p: Product): string | null {
   return lo === hi ? formatNaira(lo) : `${formatNaira(lo)} - ${formatNaira(hi)}`;
 }
 
+/** "₦900.00 - ₦5,600.00": the cost prices of the ways it is sold (only sent to people who may see prices). */
+function costRange(p: Product): string | null {
+  const sold = [...(kindOf(p) === "regular" ? [regularSoldUnit(p)].filter((u): u is NonNullable<typeof u> => !!u) : sellableUnits(p)), ...p.units.filter((u) => u.is_group && u.is_active && (p.sells_group || p.is_bundle))];
+  const costs = sold.map((u) => u.cost_price).filter((x): x is number => x !== null && x !== undefined).map(Number);
+  if (costs.length === 0) return null;
+  const lo = Math.min(...costs), hi = Math.max(...costs);
+  return lo === hi ? formatNaira(lo) : `${formatNaira(lo)} - ${formatNaira(hi)}`;
+}
+
 /** A small button that opens a list of links/actions; closes on outside click or Escape. */
 function Menu({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -151,11 +160,12 @@ export default function ProductsPage() {
         all.push(...r.data);
         if (pg >= r.last_page) break;
       }
-      await downloadTemplate("products.xlsx", ["Name", "SKU", "Brand", "Category", "Sold as", "Variations", "Price", "In stock", "Status"],
+      const withCost = s.can("pricing.view");
+      await downloadTemplate("products.xlsx", ["Name", "SKU", "Brand", "Category", "Sold as", "Variations", ...(withCost ? ["Cost price"] : []), withCost ? "Selling price" : "Price", "In stock", "Status"],
         all.map((p) => [p.name, p.sku ?? "", p.brand ?? "", p.category?.name ?? "",
           kindOf(p) === "group" ? "Group" : kindOf(p) === "variation" ? "Variation" : "Regular",
           variationChips(p).map((u) => `${u.unit!.name}${u.is_base ? "" : ` x${u.factor}`}`).join(", "),
-          priceRange(p) ?? "", p.is_bundle ? "" : stockText(p), p.is_active ? "Active" : "Inactive"]));
+          ...(withCost ? [costRange(p) ?? ""] : []), priceRange(p) ?? "", p.is_bundle ? "" : stockText(p), p.is_active ? "Active" : "Inactive"]));
     } finally { setExporting(false); }
   };
 
@@ -171,6 +181,7 @@ export default function ProductsPage() {
   });
 
   const canManage = s.can("products.manage");
+  const canCost = s.can("pricing.view");
   const [picked, setPicked] = useState<number[]>([]);
   const [unitName, setUnitName] = useState("");
   const [unitMsg, setUnitMsg] = useState<string | null>(null);
@@ -291,7 +302,7 @@ export default function ProductsPage() {
 
       {/* Table */}
       <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
-        <table className="w-full min-w-[58rem] text-left text-sm">
+        <table className={`w-full ${canCost ? "min-w-[66rem]" : "min-w-[58rem]"} text-left text-sm`}>
           <thead className="border-b border-line bg-[#fff5f5] text-[11px] tracking-wider text-ink-soft uppercase">
             <tr>
               {canManage && <th scope="col" className="w-10 py-3.5 pl-4"><input type="checkbox" aria-label="Select all products on this page" checked={allPicked} onChange={() => setPicked(allPicked ? picked.filter((id) => !pageIds.includes(id)) : [...new Set([...picked, ...pageIds])])} /></th>}
@@ -299,7 +310,8 @@ export default function ProductsPage() {
               <th scope="col" className="px-4 py-3.5 font-semibold">Category</th>
               <th scope="col" className="px-4 py-3.5 font-semibold">Rebate category</th>
               <th scope="col" className="px-4 py-3.5 font-semibold">Variations</th>
-              <th scope="col" className="px-4 py-3.5 font-semibold">Price</th>
+              {canCost && <th scope="col" className="px-4 py-3.5 font-semibold">Cost price</th>}
+              <th scope="col" className="px-4 py-3.5 font-semibold">{canCost ? "Selling price" : "Price"}</th>
               <th scope="col" className="px-4 py-3.5 text-right font-semibold">In stock</th>
               <th scope="col" className="px-4 py-3.5 font-semibold">Status</th>
               <th><span className="sr-only">Actions</span></th>
@@ -318,7 +330,7 @@ export default function ProductsPage() {
                       </div>
                     </div>
                   </td>
-                  {[0, 1, 2, 3, 4, 5].map((c) => (
+                  {(canCost ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5]).map((c) => (
                     <td key={c} className="px-4 py-4"><div className="h-3.5 w-24 animate-pulse rounded bg-line" /></td>
                   ))}
                   <td />
@@ -326,12 +338,12 @@ export default function ProductsPage() {
               ))}
 
             {error && (
-              <tr><td colSpan={9} className={`px-4 py-10 text-center ${ERR}`}>{(error as Error).message}</td></tr>
+              <tr><td colSpan={canCost ? 10 : 9} className={`px-4 py-10 text-center ${ERR}`}>{(error as Error).message}</td></tr>
             )}
 
             {data?.data.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-16 text-center">
+                <td colSpan={canCost ? 10 : 9} className="px-4 py-16 text-center">
                   <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#ffe9ea] text-[#f40009]">
                     <Svg d={I.box} className="size-7" />
                   </span>
@@ -397,6 +409,7 @@ export default function ProductsPage() {
                   </div>
                   )}
                 </td>
+                {canCost && <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{costRange(p) ?? <span className="text-ink-soft">Not set</span>}</td>}
                 <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{priceRange(p) ?? <span className="text-ink-soft">No price</span>}</td>
                 <td className="px-4 py-3.5 text-right">
                   {p.is_bundle ? <p className="text-xs text-ink-soft">Uses its products&apos; stock</p> : <p className={`font-semibold tabular-nums ${(p.stock_units ?? 0) <= 0 ? "text-[#c23a3a]" : ""}`}>{stockText(p)}</p>}
@@ -486,6 +499,8 @@ function SectionTitle({ n, title, hint }: { n: string; title: string; hint?: str
 
 function ProductForm({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
   const isNew = product === null;
+  // Cost prices are only shown to (and set by) people who may see prices.
+  const canCost = useSession().can("pricing.view");
   const packagingTypes = usePackagingTypes();
   const categories = useOptions("/product-categories");
   const rebateCategories = useOptions("/rebate-categories");
@@ -523,6 +538,12 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
     .filter((u) => u.is_active && u.unit && u.price !== null && u.price !== undefined).map((u) => [u.unit!.name.toLowerCase(), String(u.price)])));
   const priceOf = (name: string) => prices[name.trim().toLowerCase()] ?? "";
   const setPrice = (name: string, value: string) => setPrices((cur) => ({ ...cur, [name.trim().toLowerCase()]: value }));
+  // Cost prices (what the depot pays for one), by the name it is sold as. Starts from the cost prices already set.
+  const [costs, setCosts] = useState<Record<string, string>>(() => Object.fromEntries((product?.units ?? [])
+    .filter((u) => u.is_active && u.unit && u.cost_price !== null && u.cost_price !== undefined).map((u) => [u.unit!.name.toLowerCase(), String(u.cost_price)])));
+  const costOf = (name: string) => costs[name.trim().toLowerCase()] ?? "";
+  const setCost = (name: string, value: string) => setCosts((cur) => ({ ...cur, [name.trim().toLowerCase()]: value }));
+  const amount = (x: string) => (x.trim() === "" ? null : Number(x.replace(/,/g, "")));
   const [variationTypeId, setVariationTypeId] = useState(String(product?.variation_type_id ?? ""));
   const variationTypes = useVariationTypes();
   const [groupName, setGroupName] = useState(product?.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "Group");
@@ -623,9 +644,11 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
           units: [],
         } : {
           kind,
-          // The price of each way it is sold, in the standard price list. Empty prices are left as they are.
+          // The selling price (standard price list) and cost price of each way it is sold. Empty ones are left as they are.
           prices: (kind === "variation" ? rows.filter((r) => r.name.trim()).map((r) => r.name) : kind === "group" ? [groupName.trim() || "Group"] : [baseName])
-            .map((name) => (kind === "regular" ? regularPriceName : name)).map((name) => ({ name, price: priceOf(name) === "" ? null : Number(priceOf(name)) })).filter((x) => x.price !== null),
+            .map((name) => (kind === "regular" ? regularPriceName : name))
+            .map((name) => ({ name, price: amount(priceOf(name)), ...(canCost ? { cost: amount(costOf(name)) } : {}) }))
+            .filter((x) => x.price !== null || ("cost" in x && x.cost !== null)),
           variation_type_id: variationTypeId ? Number(variationTypeId) : null,
           ...(modes.group ? {
             group_name: groupName.trim() || "Group",
@@ -731,13 +754,18 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
             {/* Hidden until a variation type is chosen; then only that type's variations show. */}
             {variationTypeId && <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]}
               only={(variationTypes.data ?? []).find((t) => String(t.id) === variationTypeId)?.items.map((i) => i.name)}
-              onNewType={(t) => chooseType(String(t.id), t)} priceOf={priceOf} onPrice={setPrice} hideAdd />}
+              onNewType={(t) => chooseType(String(t.id), t)} priceOf={priceOf} onPrice={setPrice}
+              costOf={canCost ? costOf : undefined} onCost={canCost ? setCost : undefined} hideAdd />}
           </>
         )}
         {modes.group && (
           <section className="space-y-3">
-            <MoneyField label={`Price of one ${(legacyBundle ? baseName : groupName.trim() || "group").toLowerCase()}`} value={priceOf(legacyBundle ? baseName : groupName.trim() || "Group")}
-              onChange={(x) => setPrice(legacyBundle ? baseName : groupName.trim() || "Group", x)} error={errors["prices.0.price"]?.[0]} hint="Selling price in your standard price list." />
+            <div className={`grid gap-4 ${canCost && !legacyBundle ? "sm:grid-cols-2" : ""}`}>
+              {canCost && !legacyBundle && <MoneyField label={`Cost price of one ${(groupName.trim() || "group").toLowerCase()}`} value={costOf(groupName.trim() || "Group")}
+                onChange={(x) => setCost(groupName.trim() || "Group", x)} error={errors["prices.0.cost"]?.[0]} hint="What it costs you." />}
+              <MoneyField label={`${canCost && !legacyBundle ? "Selling price" : "Price"} of one ${(legacyBundle ? baseName : groupName.trim() || "group").toLowerCase()}`} value={priceOf(legacyBundle ? baseName : groupName.trim() || "Group")}
+                onChange={(x) => setPrice(legacyBundle ? baseName : groupName.trim() || "Group", x)} error={errors["prices.0.price"]?.[0]} hint="Selling price in your standard price list." />
+            </div>
             {!legacyBundle && (
               <Field label="Group name" value={groupName} onChange={(e) => setGroupName(e.target.value)} error={errors.group_name?.[0]} placeholder="Group"
                 hint="What it is called when sold, e.g. Group, Party pack, Mixed crate. Set its price in your price list." />
@@ -748,7 +776,9 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         )}
         {kind === "regular" && !legacyBundle && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <MoneyField label="Price" value={priceOf(regularPriceName)} onChange={(x) => setPrice(regularPriceName, x)}
+            {canCost && <MoneyField label="Cost price" value={costOf(regularPriceName)} onChange={(x) => setCost(regularPriceName, x)}
+              error={errors["prices.0.cost"]?.[0]} hint="What one costs you." />}
+            <MoneyField label={canCost ? "Selling price" : "Price"} value={priceOf(regularPriceName)} onChange={(x) => setPrice(regularPriceName, x)}
               error={errors["prices.0.price"]?.[0]} hint="Selling price in your standard price list." />
             {!useRows && <Field label="Barcode" value={v.barcode} onChange={text("barcode")} error={errors.barcode?.[0]} />}
           </div>

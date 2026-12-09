@@ -24,6 +24,8 @@ function receiveUnits(p: Product | null) {
 }
 /** Received in the biggest variation by default (e.g. the Large of 24). */
 const biggestUnit = (p: Product | null) => receiveUnits(p).reduce<Product["units"][number] | undefined>((best, u) => (!best || u.factor > best.factor ? u : best), undefined) ?? p?.units.find((u) => u.is_base);
+/** The cost price set on the product for that variation, to fill in Cost (only sent to people who may see prices). */
+const costFor = (u: Product["units"][number] | undefined) => (u?.cost_price !== null && u?.cost_price !== undefined ? String(Number(u.cost_price)) : null);
 import { ProductPicker } from "./product-picker";
 import { Button, Field, SelectField } from "./ui";
 
@@ -181,12 +183,12 @@ export function ReceiptForm({ initial }: { initial: ReceiptInitial }) {
                 <p className="mb-3 font-medium">{l.product?.name} <span className="text-sm font-normal text-ink-soft">· {l.product?.sku}{l.factor > 1 ? ` · ${l.unitName}` : ""}</span></p>
               ) : (
                 <div className={`mb-3 grid gap-3 ${units.length > 1 ? "sm:grid-cols-[1fr_12rem]" : ""}`}>
-                  <ProductPicker value={(l.product as Product | null)} onChange={(p) => { const u = biggestUnit(p); patch(i, { product: p, unitId: u?.unit_id.toString() ?? "", unitName: u?.unit?.name ?? "", factor: u?.factor ?? 1 }); }} />
+                  <ProductPicker value={(l.product as Product | null)} onChange={(p) => { const u = biggestUnit(p); patch(i, { product: p, unitId: u?.unit_id.toString() ?? "", unitName: u?.unit?.name ?? "", factor: u?.factor ?? 1, cost: costFor(u) ?? "" }); }} />
                   {units.length > 1 && <label className="text-sm font-medium">
                     Counted in
                     <select value={l.unitId} disabled={!l.product} onChange={(e) => {
                       const u = units.find((x) => String(x.unit_id) === e.target.value);
-                      patch(i, { unitId: e.target.value, unitName: u?.unit?.name ?? "", factor: u?.factor ?? 1 });
+                      patch(i, { unitId: e.target.value, unitName: u?.unit?.name ?? "", factor: u?.factor ?? 1, ...(costFor(u) !== null ? { cost: costFor(u)! } : {}) });
                     }} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-2 text-sm font-normal">
                       {[...units].sort((a, b) => b.factor - a.factor).map((u) => <option key={u.id} value={u.unit_id}>{u.unit?.name}</option>)}
                     </select>

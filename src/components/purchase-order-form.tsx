@@ -25,7 +25,7 @@ export function PurchaseOrderForm({ po, onClose, onSaved }: { po?: PurchaseOrder
       ? po.lines.map((l) => ({ ...emptyLine(), product: l.product as unknown as Product, unitId: String(l.unit_id), qty: String(l.quantity), cost: String(Number(l.unit_cost)) }))
       : [emptyLine()],
   );
-  // Costs come from the price list unless the user chooses to type their own (a blank one still uses the price list).
+  // Costs come from the product's cost price (else the price list) unless the user chooses to type their own (a blank one still uses the price list).
   const [ownCost, setOwnCost] = useState(!!po);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -63,11 +63,11 @@ export function PurchaseOrderForm({ po, onClose, onSaved }: { po?: PurchaseOrder
           <input type="checkbox" checked={ownCost} onChange={(e) => setOwnCost(e.target.checked)} className="mt-0.5 size-4 accent-[#f40009]" />
           <span>
             <span className="font-medium">I want to enter my own costs</span>
-            <span className="block text-xs text-ink-soft">Off: each line uses today&apos;s price from the price list. On: type a cost per line; leave one blank to use the price list for it.</span>
+            <span className="block text-xs text-ink-soft">Off: each line uses the product&apos;s cost price (or today&apos;s price-list price if it has none). On: type a cost per line; leave one blank to use the cost price for it.</span>
           </span>
         </label>
 
-        <LinesEditor lines={lines} setLines={setLines} showCost={ownCost} costPlaceholder="Price list" errors={errors} />
+        <LinesEditor lines={lines} setLines={setLines} showCost={ownCost} costPlaceholder="Cost price" errors={errors} />
 
         <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
 
