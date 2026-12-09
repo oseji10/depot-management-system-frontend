@@ -25,6 +25,11 @@ export function formatQty(qty: number, baseUnit: string | null, pack?: Pack | nu
   return rest === 0 ? `${packs} ${plural(packs, pack.name)}` : `${packs} ${plural(packs, pack.name)} + ${rest} ${plural(rest, base)}`;
 }
 
+/** A trip line's quantity in the ways the product is sold: "3 Larges + 1 Small", never pieces. */
+export function tripQty(qty: number, l: { base_unit: string | null; pack: Pack | null; packs?: Pack[] }): string {
+  return formatQty(qty, l.base_unit, l.pack, l.packs && l.packs.length ? l.packs : null);
+}
+
 export function largestPack(units: ProductUnit[] | undefined): Pack | null {
   const packs = (units ?? []).filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit);
   if (!packs.length) return null;

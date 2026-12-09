@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "../hooks/session";
 import { api } from "../lib/api";
+import { formatQty } from "../lib/units";
 import { formatKobo } from "../lib/format";
 import { ExpenseModal } from "./expense-modal";
 import { useOffline } from "./offline-provider";
@@ -64,11 +65,12 @@ export function MyVanHome() {
             <ul className="divide-y divide-line">
               {snap.catalogue.products.filter((p) => offline!.stockOf(p.id) > 0).map((p) => {
                 const n = offline!.stockOf(p.id);
-                const big = p.units[p.units.length - 1];
+                // In the ways it is sold ("20 Larges"), never a count of pieces.
+                const text = formatQty(n, p.units.find((u) => u.factor === 1 && !u.is_group)?.name ?? null, null, p.units.filter((u) => !u.is_group && u.factor > 1).map((u) => ({ name: u.name, factor: u.factor })));
                 return (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                     <span className="min-w-0 truncate font-medium">{p.name}</span>
-                    <span className="shrink-0 tabular-nums">{n.toLocaleString("en-NG")}{big && big.factor > 1 && n >= big.factor ? <span className="text-ink-soft"> · {Math.floor(n / big.factor)} {big.name}</span> : null}</span>
+                    <span className="shrink-0 tabular-nums">{text}</span>
                   </li>
                 );
               })}

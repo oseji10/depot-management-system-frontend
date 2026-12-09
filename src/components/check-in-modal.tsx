@@ -6,7 +6,7 @@ import { useOptions } from "../hooks/options";
 import { ApiError, api } from "../lib/api";
 import { formatKobo, koboToInput, nairaToKobo } from "../lib/format";
 import type { TripReport } from "../lib/types";
-import { formatQty } from "../lib/units";
+import { tripQty } from "../lib/units";
 import { Button, ErrorNote, Modal, MoneyField, SelectField } from "./ui";
 
 const box = "min-h-10 w-full rounded-lg border border-line bg-surface px-2 text-right text-sm";
@@ -21,8 +21,21 @@ export function CheckInModal({ report, onClose }: { report: TripReport; onClose:
   const rows = report.lines.filter((l) => l.with_rep > 0);
   const expected = report.money.cash_expected ?? 0;
 
+  // Counted back in the way it is sold: the biggest variation that fits what is left (e.g. Large), never pieces.
+  // The single item is offered too when it is sold, or when what is left is smaller than every variation.
+  type Way = { unit_id: number; name: string; factor: number };
+  const waysOf = (l: (typeof rows)[number]): Way[] => {
+    const packs: Way[] = (l.packs ?? []).map((p) => ({ unit_id: p.unit_id, name: p.name, factor: p.factor }));
+    const base: Way = { unit_id: l.base_unit_id ?? 0, name: l.base_unit ?? "Unit", factor: 1 };
+    const odd = packs.length > 0 && !packs.some((p) => l.with_rep % p.factor === 0);
+    return l.base_sold !== false || packs.length === 0 || odd ? [...packs, base] : packs;
+  };
+  const firstWay = (l: (typeof rows)[number]) => waysOf(l).find((w) => l.with_rep % w.factor === 0) ?? waysOf(l)[waysOf(l).length - 1];
+  const [way, setWay] = useState<Record<number, number>>(() => Object.fromEntries(rows.map((l) => [l.product_id, firstWay(l).unit_id])));
+  const wayOf = (l: (typeof rows)[number]) => waysOf(l).find((w) => w.unit_id === way[l.product_id]) ?? firstWay(l);
+
   const [to, setTo] = useState("");
-  const [good, setGood] = useState<Record<number, string>>(() => Object.fromEntries(rows.map((l) => [l.product_id, String(l.with_rep)])));
+  const [good, setGood] = useState<Record<number, string>>(() => Object.fromEntries(rows.map((l) => [l.product_id, String(l.with_rep / firstWay(l).factor)])));
   const [bad, setBad] = useState<Record<number, string>>({});
   const [cash, setCash] = useState(koboToInput(expected));
   const imprest = report.imprest;
@@ -35,7 +48,7 @@ export function CheckInModal({ report, onClose }: { report: TripReport; onClose:
 
   const warehouse = to || (warehouses.length === 1 ? String(warehouses[0].value) : "");
   const num = (v: string | undefined) => Math.max(0, Math.floor(Number(v) || 0));
-  const missing = (l: (typeof rows)[number]) => l.with_rep - num(good[l.product_id]) - num(bad[l.product_id]);
+  const missing = (l: (typeof rows)[number]) => l.with_rep - (num(good[l.product_id]) + num(bad[l.product_id])) * wayOf(l).factor;
   const over = rows.some((l) => missing(l) < 0);
   const shortUnits = rows.reduce((n, l) => n + Math.max(0, missing(l)), 0);
   const handed = nairaToKobo(cash);
@@ -45,8 +58,8 @@ export function CheckInModal({ report, onClose }: { report: TripReport; onClose:
   const save = useMutation({
     mutationFn: () => {
       const returns = rows.flatMap((l) => [
-        { product_id: l.product_id, unit_id: l.base_unit_id, quantity: num(good[l.product_id]), status: "saleable" },
-        { product_id: l.product_id, unit_id: l.base_unit_id, quantity: num(bad[l.product_id]), status: "damaged" },
+        { product_id: l.product_id, unit_id: wayOf(l).unit_id, quantity: num(good[l.product_id]), status: "saleable" },
+        { product_id: l.product_id, unit_id: wayOf(l).unit_id, quantity: num(bad[l.product_id]), status: "damaged" },
       ]).filter((r) => r.quantity > 0);
 
       return api<TripReport>(`/trips/${report.trip.id}/check-in`, {
@@ -71,18 +84,33 @@ export function CheckInModal({ report, onClose }: { report: TripReport; onClose:
       <form onSubmit={(e) => { e.preventDefault(); setErrors({}); save.mutate(); }} className="space-y-5">
         {rows.length > 0 ? (
           <div className="space-y-3">
-            <p className="text-sm text-ink-soft">Count what is left on the van. Quantities are in {rows.every((r) => r.base_unit === rows[0].base_unit) && rows[0].base_unit ? `${rows[0].base_unit.toLowerCase()}s` : "single units (bottles, cans)"}.</p>
+            <p className="text-sm text-ink-soft">Count what is left on the van, in the way each product is sold.</p>
             <div className="divide-y divide-line rounded-xl border border-line">
               {rows.map((l) => {
                 const m = missing(l);
                 return (
-                  <div key={l.product_id} className="grid gap-2 p-3 sm:grid-cols-[1fr_7rem_7rem] sm:items-end">
+                  <div key={l.product_id} className="grid gap-2 p-3 sm:grid-cols-[1fr_8rem_7rem_7rem] sm:items-end">
                     <div className="min-w-0">
                       <p className="truncate font-medium">{l.name}</p>
-                      <p className="text-xs text-ink-soft">With them: {formatQty(l.with_rep, l.base_unit, l.pack)}</p>
-                      {m > 0 && <p className="mt-0.5 text-xs font-medium text-amber-700">{formatQty(m, l.base_unit, l.pack)} not accounted for</p>}
+                      <p className="text-xs text-ink-soft">With them: {tripQty(l.with_rep, l)}</p>
+                      {m > 0 && <p className="mt-0.5 text-xs font-medium text-amber-700">{tripQty(m, l)} not accounted for</p>}
                       {m < 0 && <p role="alert" className="mt-0.5 text-xs font-medium text-[#c23a3a]">More than they were carrying</p>}
                     </div>
+                    {waysOf(l).length > 1 ? (
+                      <label className="text-xs font-medium text-ink-soft">Counted in
+                        <select value={wayOf(l).unit_id} onChange={(e) => {
+                          const next = waysOf(l).find((w) => w.unit_id === Number(e.target.value));
+                          if (!next) return;
+                          // Keep the same amount, written in the new way when it divides evenly.
+                          const total = (num(good[l.product_id])) * wayOf(l).factor;
+                          setWay((w) => ({ ...w, [l.product_id]: next.unit_id }));
+                          setGood((g) => ({ ...g, [l.product_id]: total % next.factor === 0 ? String(total / next.factor) : "" }));
+                          setBad((g) => ({ ...g, [l.product_id]: "" }));
+                        }} className="mt-1 min-h-10 w-full rounded-lg border border-line bg-surface px-2 text-sm">
+                          {waysOf(l).map((w) => <option key={w.unit_id} value={w.unit_id}>{w.name}</option>)}
+                        </select>
+                      </label>
+                    ) : <p className="self-center text-xs text-ink-soft sm:text-right">{wayOf(l).name}s</p>}
                     <label className="text-xs font-medium text-ink-soft">Good<input inputMode="numeric" value={good[l.product_id] ?? ""} onChange={(e) => setGood((g) => ({ ...g, [l.product_id]: e.target.value.replace(/\D/g, "") }))} className={`${box} mt-1`} /></label>
                     <label className="text-xs font-medium text-ink-soft">Damaged<input inputMode="numeric" value={bad[l.product_id] ?? ""} onChange={(e) => setBad((g) => ({ ...g, [l.product_id]: e.target.value.replace(/\D/g, "") }))} className={`${box} mt-1`} /></label>
                   </div>

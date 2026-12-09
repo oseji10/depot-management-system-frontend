@@ -26,7 +26,7 @@ export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const remove = useMutation({
     mutationFn: (id: number) => api(`/variation-types/${id}`, { method: "DELETE" }),
-    onSuccess: () => { setError(null); void qc.invalidateQueries({ queryKey: ["variation-types"] }); },
+    onSuccess: () => { setError(null); for (const k of ["variation-types", "list", "products-summary", "product-picker"]) void qc.invalidateQueries({ queryKey: [k] }); },
     onError: (e: Error) => setError(e.message),
   });
   const rows = list.data ?? [];
@@ -65,7 +65,12 @@ export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
               {canManage && (
                 <div className="mt-3 flex gap-1 border-t border-line pt-2">
                   <button type="button" onClick={() => setEditing(t)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-[#f40009] hover:bg-[#ffe9ea]">Edit</button>
-                  <button type="button" onClick={() => { if (window.confirm(`Delete the variation type ${t.name}? Products keep their variations.`)) remove.mutate(t.id); }}
+                  <button type="button" onClick={() => {
+                    const msg = t.products_count
+                      ? `Delete the variation type ${t.name}?\n\n${t.products_count} product${t.products_count === 1 ? " uses" : "s use"} it. ${t.products_count === 1 ? "It becomes a Regular product" : "They become Regular products"}, sold one way only, and keep${t.products_count === 1 ? "s its" : " their"} stock and history.`
+                      : `Delete the variation type ${t.name}?`;
+                    if (window.confirm(msg)) remove.mutate(t.id);
+                  }}
                     className="rounded-lg px-3 py-1.5 text-sm font-semibold text-[#c23a3a] hover:bg-red-50">Delete</button>
                 </div>
               )}

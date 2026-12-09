@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Badge, Button, ErrorNote, Field, Modal, PageHeader, Stat, TableEmpty, TableError, TableLoading } from "../../../../components/ui";
+import { Badge, Button, ErrorNote, Field, Modal, PageHeader, SelectField, Stat, TableEmpty, TableError, TableLoading } from "../../../../components/ui";
+import { formatQty } from "../../../../lib/units";
 import { useOptions } from "../../../../hooks/options";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
@@ -59,8 +60,8 @@ export default function ExpiryPage() {
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Expired units" value={String(report.data?.summary.expired_units ?? "–")} note={`${report.data?.summary.expired_batches ?? 0} batches`} />
-        <Stat label="Expiring soon" value={String(report.data?.summary.soon_units ?? "–")} note={`${report.data?.summary.soon_batches ?? 0} batches`} />
+        <Stat label="Expired" value={`${report.data?.summary.expired_batches ?? 0} batch${report.data?.summary.expired_batches === 1 ? "" : "es"}`} note="Still in stock" />
+        <Stat label="Expiring soon" value={`${report.data?.summary.soon_batches ?? 0} batch${report.data?.summary.soon_batches === 1 ? "" : "es"}`} />
         <Stat label="No date on record" value={String(report.data?.summary.untracked_products ?? "–")} note="products to date" />
       </div>
 
@@ -119,7 +120,7 @@ export default function ExpiryPage() {
                   <td className="px-4 py-3">{r.warehouse.name}</td>
                   <td className="px-4 py-3">{r.batch_no || <span className="text-ink-soft">–</span>}</td>
                   <td className="px-4 py-3">{formatDate(r.expiry_date)}<p className="text-xs text-ink-soft">{when(r)}</p></td>
-                  <td className="px-4 py-3 text-right font-medium">{r.quantity}</td>
+                  <td className="px-4 py-3 text-right font-medium">{soldQty(r.quantity, r.product)}</td>
                   <td className="px-4 py-3"><Badge tone={r.state === "expired" ? "bad" : r.state === "soon" ? "warn" : "good"}>{r.state === "expired" ? "Expired" : r.state === "soon" ? "Expiring soon" : "In date"}</Badge></td>
                 </tr>
               ))}
@@ -130,11 +131,11 @@ export default function ExpiryPage() {
       {(report.data?.untracked.length ?? 0) > 0 && (
         <section className="mt-6">
           <h2 className="mb-1 text-base font-bold">Stock with no expiry date</h2>
-          <p className="mb-3 text-sm text-ink-soft">These units were in the warehouse before tracking began, or were added without a date. Give them a date so they show up above.</p>
+          <p className="mb-3 text-sm text-ink-soft">This stock was in the warehouse before tracking began, or were added without a date. Give them a date so they show up above.</p>
           <ul className="divide-y divide-line rounded-2xl border border-line bg-surface shadow-sm">
             {report.data!.untracked.map((u) => (
               <li key={`${u.warehouse.id}-${u.product.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
-                <span><span className="font-medium">{u.product.name}</span> <span className="text-sm text-ink-soft">· {u.warehouse.name} · {u.quantity} units</span></span>
+                <span><span className="font-medium">{u.product.name}</span> <span className="text-sm text-ink-soft">· {u.warehouse.name} · {soldQty(u.quantity, u.product)}</span></span>
                 {canAdjust && <Button size="sm" variant="secondary" onClick={() => setDating(u)}>Add date</Button>}
               </li>
             ))}
@@ -147,16 +148,26 @@ export default function ExpiryPage() {
   );
 }
 
+/** "3 Larges + 1 Small", in the ways the product is sold. */
+function soldQty(qty: number, p: { base_unit?: string | null; packs?: { name: string; factor: number }[] }) {
+  return formatQty(qty, p.base_unit ?? null, null, p.packs?.length ? p.packs : null);
+}
+
 function AssignModal({ row, onClose }: { row: ExpiryReport["untracked"][number]; onClose: () => void }) {
   const qc = useQueryClient();
-  const [qty, setQty] = useState(String(row.quantity));
+  // Entered in the way it is sold (e.g. Large), never pieces; the single item is offered when it is sold or when needed for what is left.
+  const packs = row.product.packs ?? [];
+  const ways = [...packs.map((p) => ({ name: p.name, factor: p.factor })), ...(row.product.base_sold !== false || packs.length === 0 || !packs.some((p) => row.quantity % p.factor === 0) ? [{ name: row.product.base_unit ?? "Unit", factor: 1 }] : [])];
+  const [per, setPer] = useState(() => (ways.find((w) => row.quantity % w.factor === 0) ?? ways[ways.length - 1]).factor);
+  const name = ways.find((w) => w.factor === per)?.name ?? "Unit";
+  const [qty, setQty] = useState(String(row.quantity / per));
   const [expiry, setExpiry] = useState("");
   const [batch, setBatch] = useState("");
 
   const save = useMutation({
     mutationFn: () => api("/stock/expiry/assign", {
       method: "POST",
-      body: { warehouse_id: row.warehouse.id, product_id: row.product.id, quantity: Number(qty), expiry_date: expiry, batch_no: batch || null },
+      body: { warehouse_id: row.warehouse.id, product_id: row.product.id, quantity: Number(qty) * per, expiry_date: expiry, batch_no: batch || null },
     }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["expiry"] }); onClose(); },
   });
@@ -164,14 +175,17 @@ function AssignModal({ row, onClose }: { row: ExpiryReport["untracked"][number];
   return (
     <Modal title={`Add expiry date · ${row.product.name}`} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
-        <p className="text-sm text-ink-soft">{row.quantity} units in {row.warehouse.name} have no date. Enter how many share this date; repeat for other dates.</p>
-        <Field label="Units with this date" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d]/g, ""))} required />
+        <p className="text-sm text-ink-soft">{soldQty(row.quantity, row.product)} in {row.warehouse.name} {row.quantity === 1 ? "has" : "have"} no date. Enter how many share this date; repeat for other dates.</p>
+        <div className={`grid gap-3 ${ways.length > 1 ? "grid-cols-[1fr_9rem]" : ""}`}>
+          <Field label={`${name}s with this date`} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d]/g, ""))} required />
+          {ways.length > 1 && <SelectField label="Counted in" value={String(per)} onChange={(v) => { setPer(Number(v)); setQty(""); }} options={ways.map((w) => ({ value: String(w.factor), label: w.name }))} />}
+        </div>
         <Field label="Expiry date" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} required />
         <Field label="Batch number (optional)" value={batch} onChange={(e) => setBatch(e.target.value)} />
         {save.error && <ErrorNote>{(save.error as Error).message}</ErrorNote>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" busy={save.isPending} disabled={!expiry || !Number(qty) || Number(qty) > row.quantity}>Save</Button>
+          <Button type="submit" busy={save.isPending} disabled={!expiry || !Number(qty) || Number(qty) * per > row.quantity}>Save</Button>
         </div>
       </form>
     </Modal>

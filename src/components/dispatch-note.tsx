@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatDateTime } from "../lib/format";
 import type { TripReport } from "../lib/types";
-import { formatQty } from "../lib/units";
+import { tripQty } from "../lib/units";
 import { BusinessHeader } from "./business-header";
 import { Button, ICON, Svg } from "./ui";
 
@@ -28,7 +28,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
   const issue = load.kind === "issue";
   const rows = load.lines.map((x) => {
     const row = report.lines.find((l) => l.name === x.product);
-    return { ...x, text: row ? formatQty(x.quantity, row.base_unit, row.pack) : x.quantity.toLocaleString("en-NG") };
+    return { ...x, text: row ? tripQty(x.quantity, row) : x.quantity.toLocaleString("en-NG") };
   });
   const passNo = `${report.trip.number}-${load.id}`;
   const small = paper === "receipt";

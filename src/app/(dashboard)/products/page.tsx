@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BundleBox, ProductTypeCards, VariationsBox, planVariations, type BundleRow, type ProductModes, type VariationRow } from "../../../components/product-variations";
+import { BundleBox, NewVariationTypeButton, ProductTypeCards, VariationsBox, planVariations, type BundleRow, type ProductModes, type VariationRow } from "../../../components/product-variations";
 import { useVariationTypes } from "../../../components/variation-types";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
@@ -67,6 +67,8 @@ function sellableUnits(p: Product) {
 
 /** The variations shown in the table: none for a Regular product (its single item, e.g. Pcs, is not a variation). */
 const variationChips = (p: Product) => (kindOf(p) === "variation" ? sellableUnits(p) : []);
+/** Stock in the ways it is sold, e.g. "20 Larges" or "60 Bottles", never as a count of pieces. */
+const stockText = (p: Product) => formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, packsOf(p).map((u) => ({ name: u.unit!.name, factor: u.factor })));
 /** Bigger packs used to write stock as "1 Crate + 6 Bottles": only for Variation products. */
 const packsOf = (p: Product) => (kindOf(p) === "variation" ? p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit) : []);
 
@@ -139,7 +141,7 @@ export default function ProductsPage() {
         all.map((p) => [p.name, p.sku ?? "", p.brand ?? "", p.category?.name ?? "",
           kindOf(p) === "group" ? "Group" : kindOf(p) === "variation" ? "Variation" : "Regular",
           variationChips(p).map((u) => `${u.unit!.name}${u.is_base ? "" : ` x${u.factor}`}`).join(", "),
-          priceRange(p) ?? "", p.stock_units ?? 0, p.is_active ? "Active" : "Inactive"]));
+          priceRange(p) ?? "", p.is_bundle ? "" : stockText(p), p.is_active ? "Active" : "Inactive"]));
     } finally { setExporting(false); }
   };
 
@@ -210,7 +212,7 @@ export default function ProductsPage() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Total retail value" value={summary.data ? formatKobo(summary.data.retail_value) : "…"} note="Stock on hand at selling price" />
         <Stat label="Total inventory value" value={summary.data ? formatKobo(summary.data.inventory_value) : "…"} note="Stock on hand at cost" tone="blue" />
-        <Stat label="Products sold" value={summary.data ? summary.data.units_sold.toLocaleString("en-NG") : "…"} note="Items sold (smallest unit), all time" tone="amber" />
+        <Stat label="Products sold" value={summary.data ? summary.data.units_sold.toLocaleString("en-NG") : "…"} note="All time, counted the way they were sold" tone="amber" />
         <Stat label="Out of stock" value={summary.data ? summary.data.out_of_stock.toLocaleString("en-NG") : "…"} note={summary.data ? `of ${summary.data.products.toLocaleString("en-NG")} active products` : undefined} tone="rose" />
       </div>
 
@@ -383,10 +385,7 @@ export default function ProductsPage() {
                 </td>
                 <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{priceRange(p) ?? <span className="text-ink-soft">No price</span>}</td>
                 <td className="px-4 py-3.5 text-right">
-                  {p.is_bundle ? <p className="text-xs text-ink-soft">Uses its products&apos; stock</p> : <p className={`font-semibold tabular-nums ${(p.stock_units ?? 0) <= 0 ? "text-[#c23a3a]" : ""}`}>{(p.stock_units ?? 0).toLocaleString("en-NG")}</p>}
-                  {!p.is_bundle && (p.stock_units ?? 0) > 0 && packsOf(p).length > 0 && (
-                    <p className="text-xs text-ink-soft">{formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, packsOf(p).map((u) => ({ name: u.unit!.name, factor: u.factor })))}</p>
-                  )}
+                  {p.is_bundle ? <p className="text-xs text-ink-soft">Uses its products&apos; stock</p> : <p className={`font-semibold tabular-nums ${(p.stock_units ?? 0) <= 0 ? "text-[#c23a3a]" : ""}`}>{stockText(p)}</p>}
                   {!p.is_bundle && p.sells_group && p.group_stock !== undefined && (
                     <p className="text-xs text-ink-soft">{p.group_stock.toLocaleString("en-NG")} {(p.units.find((u) => u.is_group && u.is_active)?.unit?.name ?? "group").toLowerCase()}{p.group_stock === 1 ? "" : "s"} can be made</p>
                   )}
@@ -520,8 +519,10 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   })));
   // Each variation with its quantity: as typed, or (older products) how many of the smallest it holds.
   const [rows, setRows] = useState<VariationRow[]>(() => {
-    if (!product) return [];
-    const active = product.units.filter((u) => u.is_active && !u.is_group).sort((a, b) => a.factor - b.factor);
+    // Only a Variation product has variations. Its single item is left out when it is just the hidden unit stock is
+    // counted in (e.g. Pcs from a bulk upload), so it never shows up as a variation nobody created.
+    if (!product || kindOf(product) !== "variation") return [];
+    const active = product.units.filter((u) => u.is_active && !u.is_group && !(u.is_base && product.sells_single === false)).sort((a, b) => a.factor - b.factor);
     const single = active.length <= 1;
     return active.map((u) => ({ name: u.unit?.name ?? "", qty: u.quantity ? String(u.quantity) : single ? "" : String(u.factor), barcode: u.barcode ?? "" }));
   });
@@ -553,11 +554,11 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   const plan = planVariations(rows);
   const baseRow = plan.base;
   // A regular product has no unit to choose: it keeps the one it has, or a new one is named after its packaging.
-  const regularUnit = v.base_unit_name.trim() || packagingTypes.byCode(v.packaging)?.usual_unit || "Piece";
+  const regularUnit = v.base_unit_name.trim() || packagingTypes.byCode(v.packaging)?.usual_unit || "Unit";
   // Variations kept on the product even while Variation is switched off, so switching it back on brings them back.
   const useRows = !legacyBundle && kind === "variation" && rows.some((r) => r.name.trim());
   const baseName = (legacyBundle ? (product?.base_unit?.name ?? "Bundle") : useRows ? baseRow?.name ?? "" : regularUnit).trim();
-  const formBlocker = modes.variations && !useRows ? "Add the variations it is sold in."
+  const formBlocker = modes.variations && !useRows ? "Choose a variation type, or add a new one."
     : useRows && plan.error ? plan.error
     : modes.group && (bundle.length === 0 || bundle.some((b) => !(Number(b.quantity) > 0))) ? "Add the products that go in the group, with how many of each."
     : !baseName ? "Name the product's single item." : null;
@@ -566,7 +567,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   const chooseType = (id: string, given?: VariationType) => {
     setVariationTypeId(id);
     const t = given ?? (variationTypes.data ?? []).find((x) => String(x.id) === id);
-    if (!t) return;
+    if (!t) { setRows([]); return; }
     setRows(t.items.map((i) => {
       const had = rows.find((r) => r.name.toLowerCase() === i.name.toLowerCase());
       return { name: i.name, qty: had?.qty || (i.quantity ? String(i.quantity) : ""), barcode: had?.barcode ?? "" };
@@ -634,7 +635,6 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         <ProductTypeCards value={kind === "variation" ? "variations" : kind === "group" ? "bundle" : "regular"} lockedTo={legacyBundle ? "bundle" : undefined} onChange={(k) => {
           const next: Kind = k === "variations" ? "variation" : k === "bundle" ? "group" : "regular";
           // Switching to Variation with nothing typed yet starts from the single item.
-          if (next === "variation" && rows.length === 0 && v.base_unit_name.trim()) setRows([{ name: v.base_unit_name.trim(), qty: "", barcode: v.barcode }]);
           setKind(next);
         }} />
 
@@ -696,12 +696,16 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         {/* 3 — How it is sold */}
         {modes.variations && !legacyBundle && (
           <>
-            <SelectField label="Variation type" value={variationTypeId} onChange={chooseType} error={errors.variation_type_id?.[0]}
-              options={[{ value: "", label: variationTypes.isLoading ? "Loading…" : "None: pick variations below" }, ...(variationTypes.data ?? []).filter((t) => t.is_active || String(t.id) === variationTypeId).map((t) => ({ value: t.id, label: `${t.name} (${t.items.map((i) => i.name).join(", ")})` }))]}
-              hint="Fills in the type's sub-variations with their usual quantities. Add or edit types on the Variations page." />
-            <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]}
+            {/* First pick a variation type (or add a new one); its sub-variations then show below. */}
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <SelectField label="Variation type" value={variationTypeId} onChange={chooseType} error={errors.variation_type_id?.[0]}
+                options={[{ value: "", label: variationTypes.isLoading ? "Loading…" : "Choose a variation type…" }, ...(variationTypes.data ?? []).filter((t) => t.is_active || String(t.id) === variationTypeId).map((t) => ({ value: t.id, label: `${t.name} (${t.items.map((i) => i.name).join(", ")})` }))]}
+                hint="Its sub-variations are filled in with their usual quantities." />
+              <div className="sm:mb-6"><NewVariationTypeButton onNewType={(t) => chooseType(String(t.id), t)} /></div>
+            </div>
+            {(variationTypeId || rows.length > 0) && <VariationsBox rows={rows} onChange={setRows} errors={errors} baseError={errors.base_unit_id?.[0] ?? errors.base_unit_name?.[0]}
               only={(variationTypes.data ?? []).find((t) => String(t.id) === variationTypeId)?.items.map((i) => i.name)}
-              onNewType={(t) => chooseType(String(t.id), t)} priceOf={priceOf} onPrice={setPrice} />
+              onNewType={(t) => chooseType(String(t.id), t)} priceOf={priceOf} onPrice={setPrice} hideAdd />}
           </>
         )}
         {modes.group && (

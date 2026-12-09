@@ -94,7 +94,7 @@ function HistoryPage() {
     try {
       const all = await api<Ledger>(`/products/history?${qs("&all=1")}`);
       const head = ["Product", "SKU", "Source", "Date", "Activity", "Condition", "Warehouse", "Reference", "Quantity before", "Quantity", "Quantity after"];
-      const lines = all.data.map((m) => [m.product?.name ?? "", m.product?.sku ?? "", label(m.type), formatDateTime(m.at), activity(m), STATUS_LABEL[m.status] ?? m.status, m.warehouse ?? "", m.reference ?? "", m.before, m.quantity, m.after]);
+      const lines = all.data.map((m) => [m.product?.name ?? "", m.product?.sku ?? "", label(m.type), formatDateTime(m.at), activity(m), STATUS_LABEL[m.status] ?? m.status, m.warehouse ?? "", m.reference ?? "", formatQty(m.before, m.product?.base_unit ?? null, null, m.product?.packs), `${m.quantity < 0 ? "-" : ""}${formatQty(Math.abs(m.quantity), m.product?.base_unit ?? null, null, m.product?.packs)}`, formatQty(m.after, m.product?.base_unit ?? null, null, m.product?.packs)]);
       const csv = [head, ...lines].map((r) => r.map(csvCell).join(",")).join("\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
@@ -160,16 +160,16 @@ function HistoryPage() {
         <tbody className="divide-y divide-line">
           {q.isPending ? <TableLoading cols={7} /> : q.isError ? <TableError cols={7} message="Could not load the history." /> : rows.length === 0 ? <TableEmpty cols={7} title="No stock activity in this period" hint="Try a wider date range or clear the filters." /> : rows.map((m) => {
             const link = docLink(m);
-            const unit = m.product?.base_unit ?? "";
+            const q = (n: number) => formatQty(n, m.product?.base_unit ?? null, null, m.product?.packs);
             return (
               <tr key={m.id} className="align-top">
                 <td className="px-4 py-3 font-medium">{m.product?.name ?? "–"}{m.status !== "saleable" && <> <Badge tone="warn">{STATUS_LABEL[m.status] ?? m.status}</Badge></>}<span className="block text-xs font-normal text-ink-soft">{m.warehouse}</span></td>
                 <td className="px-4 py-3">{link ? <Link href={link} className="font-semibold text-[#128c4a] hover:underline">{m.reference ?? label(m.type)}</Link> : <span>{SOURCE[m.source_type ?? ""] ?? label(m.type)}</span>}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{formatDateTime(m.at)}</td>
                 <td className="px-4 py-3">{activity(m)}{m.note && <span className="block text-xs italic text-ink-soft">“{m.note}”</span>}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{m.before.toLocaleString("en-NG")}</td>
-                <td className={`px-4 py-3 text-right font-semibold tabular-nums ${m.quantity < 0 ? "text-[#c23a3a]" : "text-green-700"}`}>{m.quantity > 0 ? "+" : ""}{m.quantity.toLocaleString("en-NG")}<span className="block text-xs font-normal text-ink-soft">{unit}</span></td>
-                <td className="px-4 py-3 text-right font-semibold tabular-nums">{m.after.toLocaleString("en-NG")}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{q(m.before)}</td>
+                <td className={`px-4 py-3 text-right font-semibold tabular-nums ${m.quantity < 0 ? "text-[#c23a3a]" : "text-green-700"}`}>{m.quantity > 0 ? "+" : m.quantity < 0 ? "−" : ""}{q(Math.abs(m.quantity))}</td>
+                <td className="px-4 py-3 text-right font-semibold tabular-nums">{q(m.after)}</td>
               </tr>
             );
           })}

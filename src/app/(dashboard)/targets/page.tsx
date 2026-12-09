@@ -118,7 +118,8 @@ function TargetModal({ rules, period, onClose, onDone }: { rules: TargetRules; p
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const list = (reps.data ?? []).filter((r) => r.is_active);
   const full = rtype === "flat" ? nairaToKobo(reward) : rtype === "fixed_percent" ? Math.round(nairaToKobo(base) * Number(percent || 0) / 100) : 0;
-  const units = (product?.units ?? []).filter((u) => u.is_active && !u.is_group);
+  // The ways it is sold, biggest first; never a counting unit nobody buys (pieces).
+  const units = (product?.units ?? []).filter((u) => u.is_active && !u.is_group && (!u.is_base || product?.sells_single !== false || product.units.every((x) => x.is_base || !x.is_active))).sort((a, b) => b.factor - a.factor);
 
   const save = useMutation({
     mutationFn: () => api("/targets", { method: "POST", body: {
@@ -148,9 +149,9 @@ function TargetModal({ rules, period, onClose, onDone }: { rules: TargetRules; p
         <SelectField label="Target applies to" value={scope} onChange={(v) => setScope(v as "product" | "all")} options={[{ value: "product", label: "One product (a quantity)" }, { value: "all", label: "All products together (total sales value)" }]} />
         {scope === "product" ? (
           <>
-            <ProductPicker value={product} onChange={(p) => { setProduct(p); setUnitId(String((p?.units.find((u) => !u.is_base) ?? p?.units.find((u) => u.is_base))?.unit_id ?? "")); }} />
+            <ProductPicker value={product} onChange={(p) => { setProduct(p); setUnitId(String(([...(p?.units ?? [])].filter((u) => u.is_active && !u.is_group).sort((a, b) => b.factor - a.factor)[0])?.unit_id ?? "")); }} />
             <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField label="Counted in" value={unitId} onChange={setUnitId} options={[{ value: "", label: product ? "Choose…" : "Pick a product first" }, ...units.map((u) => ({ value: u.unit_id, label: `${u.unit?.name}${u.is_base ? "" : ` (×${u.factor})`}` }))]} error={errors.unit_id?.[0]} />
+              <SelectField label="Counted in" value={unitId} onChange={setUnitId} options={[{ value: "", label: product ? "Choose…" : "Pick a product first" }, ...units.map((u) => ({ value: u.unit_id, label: u.unit?.name ?? "" }))]} error={errors.unit_id?.[0]} />
               <Field label="Target quantity" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} error={errors.quantity?.[0]} required />
             </div>
           </>

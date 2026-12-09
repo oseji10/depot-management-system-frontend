@@ -35,6 +35,8 @@ function ProductStatsPage() {
   const p = d?.product;
   const packs = (p?.units ?? []).filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit).map((u) => ({ name: u.unit!.name, factor: u.factor }));
   const qty = (n: number) => formatQty(n, p?.base_unit?.name ?? null, null, packs);
+  // Prices are quoted per the biggest variation (the way it is normally sold), not per piece.
+  const top = packs.length ? packs.reduce((a, b) => (b.factor > a.factor ? b : a)) : null;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -64,7 +66,7 @@ function ProductStatsPage() {
         <div className="space-y-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label={`Sales, last ${d.days} days`} value={formatKobo(d.sales.revenue)} note={`${d.sales.orders} order${d.sales.orders === 1 ? "" : "s"} · ${d.sales.customers} customer${d.sales.customers === 1 ? "" : "s"}`} />
-            <Stat label="Quantity sold" value={qty(d.sales.units)} tone="blue" note={d.sales.average_price !== null ? `Average ${formatKobo(d.sales.average_price)} per ${p.base_unit?.name ?? "unit"}` : "Not sold in this period"} />
+            <Stat label="Quantity sold" value={qty(d.sales.units)} tone="blue" note={d.sales.average_price !== null ? `Average ${formatKobo(d.sales.average_price * (top?.factor ?? 1))} per ${top?.name ?? p.base_unit?.name ?? "unit"}` : "Not sold in this period"} />
             {d.sales.profit !== null
               ? <Stat label="Gross profit" value={formatKobo(d.sales.profit)} tone={d.sales.profit < 0 ? "rose" : "green"} note={d.sales.revenue > 0 ? `${Math.round((d.sales.profit / d.sales.revenue) * 100)}% margin · cost ${formatKobo(d.sales.cost ?? 0)}` : undefined} />
               : <Stat label="Last sold" value={d.sales.last_sold_at ? formatDateTime(d.sales.last_sold_at) : "Never"} tone="green" />}
@@ -72,7 +74,7 @@ function ProductStatsPage() {
               note={d.stock.days_cover !== null ? `About ${d.stock.days_cover} day${d.stock.days_cover === 1 ? "" : "s"} of sales at the recent rate` : d.stock.other ? `${qty(d.stock.other)} damaged or set aside` : undefined} />
           </div>
 
-          <MonthlyChart months={d.months} />
+          <MonthlyChart months={d.months} qty={qty} />
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
@@ -139,7 +141,7 @@ function ProductStatsPage() {
 }
 
 /** Sales per month for the last 12 months, as bars; hover or tap a bar for the figures. */
-function MonthlyChart({ months }: { months: Stats["months"] }) {
+function MonthlyChart({ months, qty }: { months: Stats["months"]; qty: (n: number) => string }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...months.map((m) => m.revenue));
   const W = 720, H = 200, PAD = 28, gap = 8;
@@ -151,7 +153,7 @@ function MonthlyChart({ months }: { months: Stats["months"] }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
         <h3 className="text-sm font-semibold">Sales by month (last 12 months)</h3>
         <p className="text-xs text-ink-soft tabular-nums" aria-live="polite">
-          {shown ? `${new Date(`${shown.month}-01T00:00:00`).toLocaleDateString("en-NG", { month: "long", year: "numeric" })}: ${formatKobo(shown.revenue)} · ${shown.units.toLocaleString("en-NG")} units` : "Hover a bar for details"}
+          {shown ? `${new Date(`${shown.month}-01T00:00:00`).toLocaleDateString("en-NG", { month: "long", year: "numeric" })}: ${formatKobo(shown.revenue)} · ${qty(shown.units)} sold` : "Hover a bar for details"}
         </p>
       </div>
       <div className="px-2 py-3">

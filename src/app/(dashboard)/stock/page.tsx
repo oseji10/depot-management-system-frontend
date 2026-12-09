@@ -110,11 +110,10 @@ export default function StockOnHandPage() {
                     <td className="px-4 py-3">{r.warehouse.name}</td>
                     <td className="px-4 py-3 text-right">
                       <p className="font-medium">{formatQty(r.saleable, r.product.base_unit, r.product.pack, r.product.packs)}</p>
-                      {r.product.pack && r.saleable >= r.product.pack.factor && <p className="text-xs text-ink-soft">{r.saleable} {r.product.base_unit}s</p>}
                     </td>
-                    <td className="px-4 py-3 text-right">{r.damaged || <span className="text-ink-soft">–</span>}</td>
-                    <td className="px-4 py-3 text-right">{r.expired || <span className="text-ink-soft">–</span>}</td>
-                    <td className="px-4 py-3 text-right">{r.reorder_level ?? <span className="text-ink-soft">–</span>}</td>
+                    <td className="px-4 py-3 text-right">{r.damaged ? formatQty(r.damaged, r.product.base_unit, r.product.pack, r.product.packs) : <span className="text-ink-soft">–</span>}</td>
+                    <td className="px-4 py-3 text-right">{r.expired ? formatQty(r.expired, r.product.base_unit, r.product.pack, r.product.packs) : <span className="text-ink-soft">–</span>}</td>
+                    <td className="px-4 py-3 text-right">{r.reorder_level != null ? formatQty(r.reorder_level, r.product.base_unit, r.product.pack, r.product.packs) : <span className="text-ink-soft">–</span>}</td>
                     <td className="px-4 py-3 text-right">
                       {s.can("inventory.adjust") && (
                         <button onClick={() => setEditing(r)} className="font-semibold text-[#f40009] hover:underline">Reorder level</button>
@@ -174,13 +173,16 @@ export default function StockOnHandPage() {
 
 function ReorderModal({ row, onClose }: { row: OnHandRow; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [value, setValue] = useState(row.reorder_level ? String(row.reorder_level) : "");
+  // Entered in the way it is sold (its biggest variation, e.g. Large), stored as a count the system keeps.
+  const per = row.product.pack?.factor ?? 1;
+  const perName = row.product.pack?.name ?? row.product.base_unit ?? "units";
+  const [value, setValue] = useState(row.reorder_level ? String(Math.ceil(row.reorder_level / per)) : "");
 
   const save = useMutation({
     mutationFn: () =>
       api("/stock/reorder-levels", {
         method: "PUT",
-        body: { warehouse_id: row.warehouse.id, product_id: row.product.id, min_quantity: value === "" ? null : Number(value) },
+        body: { warehouse_id: row.warehouse.id, product_id: row.product.id, min_quantity: value === "" ? null : Number(value) * per },
       }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["list", "/stock/on-hand"] }); queryClient.invalidateQueries({ queryKey: ["list", "/stock/low-stock"] }); onClose(); },
   });
@@ -189,7 +191,7 @@ function ReorderModal({ row, onClose }: { row: OnHandRow; onClose: () => void })
     <Modal title={`Reorder level: ${row.product.name}`} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <Field label={`Warn me when saleable stock in ${row.warehouse.name} falls below`} inputMode="numeric" value={value}
-          onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))} hint={`In ${row.product.base_unit ?? "base units"}. Leave empty to turn the alert off.`} />
+          onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))} hint={`In ${perName}s. Leave empty to turn the alert off.`} />
         {save.error && <p role="alert" className="text-sm text-[#c23a3a]">{(save.error as Error).message}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

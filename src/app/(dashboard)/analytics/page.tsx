@@ -41,7 +41,7 @@ type Analytics = {
 
 type Cust = { id: number; name: string; amount: number; orders: number; owes: number };
 type Txn = { id: number; date: string | null; number: string | null; customer: string | null; amount: number; method: string; channel: string | null; status: string; reference: string | null };
-type Catalogue = { total_products: number; stock_units: number; stock_value: number; stock_value_products: number; out_of_stock: number; out_of_stock_names: string[]; categories: number; pack_sizes: number; top_categories: { name: string; units: number }[]; slow_movers: { id: number; name: string; stock: number }[] };
+type Catalogue = { total_products: number; stock_units: number; in_stock?: number; stock_value: number; stock_value_products: number; out_of_stock: number; out_of_stock_names: string[]; categories: number; pack_sizes: number; top_categories: { name: string; units: number }[]; slow_movers: { id: number; name: string; stock: number }[] };
 type Discounts = { sales_with_discount: number; share_of_sales: number; average_discount: number; by_channel: { key: string; amount: number; count: number }[]; top_products: { id: number; name: string; discount: number; units: number }[]; rebates: { count: number; amount: number; by_status: { key: string; amount: number; count: number }[] } };
 
 type Tab = "sales" | "transactions" | "products" | "customers" | "promos" | "profit";
@@ -230,7 +230,7 @@ export default function AnalyticsPage() {
                 <ChartCard title="Basket size" sub="What a typical sale holds">
                   <div className="grid grid-cols-2 gap-4 py-2">
                     <div><p className="text-2xl font-bold">{d.basket.items_per_sale}</p><p className="text-xs text-ink-soft">product lines per sale</p></div>
-                    <div><p className="text-2xl font-bold">{d.basket.units_per_sale}</p><p className="text-xs text-ink-soft">bottles/cans per sale</p></div>
+                    <div><p className="text-2xl font-bold">{d.basket.units_per_sale}</p><p className="text-xs text-ink-soft">items per sale, as sold</p></div>
                   </div>
                 </ChartCard>
               </div>
@@ -269,19 +269,19 @@ export default function AnalyticsPage() {
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-cols-6">
                 <Stat label="Active products" value={String(d.catalogue.total_products)} />
-                <Stat label="Stock on hand" value={d.catalogue.stock_units.toLocaleString("en-NG")} hint="Bottles and cans, saleable" />
+                <Stat label="In stock" value={String(d.catalogue.in_stock ?? d.catalogue.total_products - d.catalogue.out_of_stock)} hint="Products with saleable stock" />
                 <Stat label="Stock value" value={d.catalogue.stock_value > 0 ? formatKobo(d.catalogue.stock_value) : "–"} hint={d.catalogue.stock_value > 0 ? `At cost, from past sales (${d.catalogue.stock_value_products} products)` : "Needs past sales with cost"} />
                 <Stat label="Out of stock" value={String(d.catalogue.out_of_stock)} />
                 <Stat label="Categories" value={String(d.catalogue.categories)} />
                 <Stat label="Pack sizes" value={String(d.catalogue.pack_sizes)} hint="Bottle, crate, pack…" />
               </div>
-              <ChartCard wide title="Bottles and cans sold" value={T.units.toLocaleString("en-NG")} sub={dl("units")} table={{ head: ["Date", "Units sold"], rows: d.series.map((r) => [label(r.date, g), r.units]) }}>
-                <ColumnChart items={cols("units")} kind="count" name="Units sold" />
+              <ChartCard wide title="Items sold" value={T.units.toLocaleString("en-NG")} sub={dl("units")} table={{ head: ["Date", "Items sold"], rows: d.series.map((r) => [label(r.date, g), r.units]) }}>
+                <ColumnChart items={cols("units")} kind="count" name="Items sold" />
               </ChartCard>
-              <ChartCard title="Best sellers by revenue" sub="Top 10" table={{ head: ["Product", "Revenue", "Units"], rows: d.products.map((p) => [p.name, formatKobo(p.revenue), p.units]) }}>
-                <RankBars items={d.products.slice(0, 10).map((p) => ({ label: p.name, value: p.revenue, note: `${p.units.toLocaleString("en-NG")} units sold` }))} />
+              <ChartCard title="Best sellers by revenue" sub="Top 10" table={{ head: ["Product", "Revenue", "Sold"], rows: d.products.map((p) => [p.name, formatKobo(p.revenue), p.units]) }}>
+                <RankBars items={d.products.slice(0, 10).map((p) => ({ label: p.name, value: p.revenue, note: `${p.units.toLocaleString("en-NG")} sold` }))} />
               </ChartCard>
-              <ChartCard title="Best sellers by units" sub="Bottles and cans, whatever pack they were sold in" table={{ head: ["Product", "Units"], rows: [...d.products].sort((a, b) => b.units - a.units).map((p) => [p.name, p.units]) }}>
+              <ChartCard title="Best sellers by quantity" sub="Counted the way they were sold (2 Larges = 2)" table={{ head: ["Product", "Sold"], rows: [...d.products].sort((a, b) => b.units - a.units).map((p) => [p.name, p.units]) }}>
                 <RankBars kind="count" items={[...d.products].sort((a, b) => b.units - a.units).slice(0, 10).map((p) => ({ label: p.name, value: p.units }))} />
               </ChartCard>
               {!d.missing_cost && (
@@ -289,7 +289,7 @@ export default function AnalyticsPage() {
                   <RankBars items={[...d.products].sort((a, b) => b.profit - a.profit).slice(0, 10).map((p) => ({ label: p.name, value: Math.max(0, p.profit), note: `${pctOf(p.profit, p.revenue)} margin` }))} />
                 </ChartCard>
               )}
-              <ChartCard title="Top categories" sub="Bottles and cans sold, by category" table={{ head: ["Category", "Units"], rows: d.catalogue.top_categories.map((c) => [c.name, c.units]) }}>
+              <ChartCard title="Top categories" sub="Items sold, by category" table={{ head: ["Category", "Sold"], rows: d.catalogue.top_categories.map((c) => [c.name, c.units]) }}>
                 <RankBars kind="count" items={d.catalogue.top_categories.map((c) => ({ label: c.name, value: c.units }))} />
               </ChartCard>
               <ChartCard title="Out of stock now" sub={d.catalogue.out_of_stock ? `${d.catalogue.out_of_stock} product${d.catalogue.out_of_stock === 1 ? "" : "s"} with nothing saleable` : undefined}>
@@ -300,7 +300,7 @@ export default function AnalyticsPage() {
               </ChartCard>
               <section className="viz min-w-0 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm lg:col-span-2">
                 <table className="w-full min-w-[34rem] text-left text-sm">
-                  <thead className="border-b border-line bg-[#fff5f5] text-[11px] tracking-wider text-ink-soft uppercase"><tr><th className="px-4 py-2.5 font-medium">Product</th><th className="px-4 py-2.5 text-right font-medium">Units</th><th className="px-4 py-2.5 text-right font-medium">Revenue</th>{!d.missing_cost && <><th className="px-4 py-2.5 text-right font-medium">Profit</th><th className="px-4 py-2.5 text-right font-medium">Margin</th></>}</tr></thead>
+                  <thead className="border-b border-line bg-[#fff5f5] text-[11px] tracking-wider text-ink-soft uppercase"><tr><th className="px-4 py-2.5 font-medium">Product</th><th className="px-4 py-2.5 text-right font-medium">Sold</th><th className="px-4 py-2.5 text-right font-medium">Revenue</th>{!d.missing_cost && <><th className="px-4 py-2.5 text-right font-medium">Profit</th><th className="px-4 py-2.5 text-right font-medium">Margin</th></>}</tr></thead>
                   <tbody className="divide-y divide-line">
                     {d.products.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-ink-soft">No product sales in this period.</td></tr>}
                     {d.products.map((p) => (
@@ -361,8 +361,8 @@ export default function AnalyticsPage() {
                 <ChartCard title="Discount by channel" table={{ head: ["Channel", "Discount", "Sales discounted"], rows: d.discounts.by_channel.map((c) => [CHANNELS[c.key] ?? cap(c.key), formatKobo(c.amount), c.count]) }}>
                   <Donut items={d.discounts.by_channel.map((c) => ({ label: CHANNELS[c.key] ?? cap(c.key), value: c.amount }))} centre="Discount" />
                 </ChartCard>
-                <ChartCard title="Most discounted products" sub="List price minus the price charged" table={{ head: ["Product", "Discount", "Units"], rows: d.discounts.top_products.map((p) => [p.name, formatKobo(p.discount), p.units]) }}>
-                  <RankBars items={d.discounts.top_products.map((p) => ({ label: p.name, value: p.discount, note: `${p.units.toLocaleString("en-NG")} units` }))} empty="No product was sold below its list price." />
+                <ChartCard title="Most discounted products" sub="List price minus the price charged" table={{ head: ["Product", "Discount", "Sold"], rows: d.discounts.top_products.map((p) => [p.name, formatKobo(p.discount), p.units]) }}>
+                  <RankBars items={d.discounts.top_products.map((p) => ({ label: p.name, value: p.discount, note: `${p.units.toLocaleString("en-NG")} sold` }))} empty="No product was sold below its list price." />
                 </ChartCard>
                 <ChartCard wide title="Manufacturer rebates" sub="Rebate calculations whose period ends in this range" table={{ head: ["Status", "Rebate", "Calculations"], rows: d.discounts.rebates.by_status.map((r) => [cap(r.key), formatKobo(r.amount), r.count]) }}>
                   <RankBars items={d.discounts.rebates.by_status.map((r) => ({ label: cap(r.key), value: r.amount, note: `${r.count} calculation${r.count === 1 ? "" : "s"}` }))} empty="No rebate calculations in this period." />

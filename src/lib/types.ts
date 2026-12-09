@@ -269,7 +269,7 @@ export type CountLine = {
   posted_variance: number | null;
   current_quantity: number | null;
   drifted: boolean;
-  product: { id: number; name: string; sku: string; size_label: string | null; units: ProductUnit[] };
+  product: { id: number; name: string; sku: string; size_label: string | null; units: ProductUnit[]; sells_single?: boolean };
 };
 
 export type StockCountDoc = {
@@ -691,6 +691,8 @@ export type Rep = {
   employee: { id: number; staff_no: string; status: string } | null;
   open_trip: { id: number; number: string; opened_at: string; device_pending: number; device_seen_at: string | null } | null;
   units_on_van: number;
+  /** What is on the van, product by product, with the ways each is sold. */
+  van_stock?: { product: string; quantity: number; base_unit: string | null; packs: Pack[] }[];
   sold_today: number;
   orders_today: number;
 };
@@ -716,6 +718,10 @@ export type TripLineRow = {
   base_unit: string | null;
   base_unit_id: number | null;
   pack: Pack | null;
+  /** Every variation, biggest first (with unit_id, to count stock back in them). */
+  packs?: (Pack & { unit_id: number })[];
+  /** False when the single item is only a counting unit nobody buys (e.g. pieces). */
+  base_sold?: boolean;
   issued: number;
   sold: number;
   revenue: number;
@@ -883,15 +889,18 @@ export type ExpiryBatch = {
   quantity: number;
   days_left: number;
   state: ExpiryState;
-  product: { id: number; name: string; sku: string; size_label: string | null };
+  product: { id: number; name: string; sku: string; size_label: string | null } & SoldWays;
   warehouse: { id: number; name: string };
 };
 
 export type ExpiryReport = {
   summary: { expired_units: number; expired_batches: number; soon_units: number; soon_batches: number; untracked_products: number };
   data: ExpiryBatch[];
-  untracked: { product: { id: number; name: string; sku: string }; warehouse: { id: number; name: string }; quantity: number }[];
+  untracked: { product: { id: number; name: string; sku: string } & SoldWays; warehouse: { id: number; name: string }; quantity: number }[];
 };
+
+/** The ways a product is sold, so a quantity reads "3 Larges + 1 Small" and can be entered in them, never as pieces. */
+export type SoldWays = { base_unit?: string | null; base_unit_id?: number | null; base_sold?: boolean; packs?: (Pack & { unit_id: number })[] };
 
 export type Employee = {
   id: number; staff_no: string; name: string; phone: string | null; job_title: string | null; department: string | null;
@@ -1013,6 +1022,7 @@ export type ReorderSuggestion = {
   product: { id: number; name: string; sku: string }; warehouse: { id: number; name: string };
   saleable: number; min_quantity: number; daily: number; days_left: number | null; below_level: boolean; suggested: number;
   pack: { name: string; factor: number } | null; suggested_packs: number | null;
+  base_unit?: string | null; packs?: { name: string; factor: number }[];
 };
 
 export type SubscriptionState = {

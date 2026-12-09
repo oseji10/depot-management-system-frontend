@@ -16,7 +16,7 @@ type Overview = {
     top_products: (Named & { units: number; revenue: number })[]; by_branch: (Named & { total: number; orders: number })[]; top_customers: (Named & { total: number; orders: number })[];
   };
   expenses: null | { total: number; by_category: (Named & { amount: number })[] };
-  stock: null | { saleable_units: number; damaged_units: number; expired_units: number; expiring_units: number; products_in_stock: number };
+  stock: null | { saleable_units: number; damaged_units: number; expired_units: number; expiring_units: number; products_in_stock: number; damaged_products?: number; expired_products?: number; expiring_products?: number };
   accounts: null | {
     revenue: number; cogs: number; gross_profit: number; expenses: number; net_profit: number; cash: number; bank: number; receivables: number;
     payables: number; container_deposits: number; imprest_out: number; fuel_prepaid: number; staff_owe: number;
@@ -127,7 +127,7 @@ export function OverviewReport() {
               )}
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card title="Best-selling products">
-                  <Rows empty="No sales in this period." rows={d.sales.top_products.map((p) => ({ label: p.name, sub: `${n(p.units)} units`, value: formatKobo(p.revenue) }))} />
+                  <Rows empty="No sales in this period." rows={d.sales.top_products.map((p) => ({ label: p.name, sub: `${n(p.units)} sold`, value: formatKobo(p.revenue) }))} />
                 </Card>
                 <Card title="Sales by branch">
                   <Rows empty="No sales in this period." rows={d.sales.by_branch.map((b) => ({ label: b.name, sub: `${n(b.orders)} orders`, value: formatKobo(b.total) }))} />
@@ -153,10 +153,10 @@ export function OverviewReport() {
           {d.stock && (
             <Section title="Stock">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="Saleable units" value={n(d.stock.saleable_units)} note={`${n(d.stock.products_in_stock)} products in stock`} />
-                <Stat label="Damaged units" value={n(d.stock.damaged_units)} tone="rose" />
-                <Stat label="Expiring within 30 days" value={n(d.stock.expiring_units)} tone="amber" href="/stock/expiry" />
-                <Stat label="Expired units" value={n(d.stock.expired_units)} tone="rose" href="/stock/expiry" />
+                <Stat label="Products in stock" value={n(d.stock.products_in_stock)} note="With saleable stock" />
+                <Stat label="Products with damaged stock" value={n(d.stock.damaged_products ?? 0)} tone="rose" />
+                <Stat label="Expiring within 30 days" value={n(d.stock.expiring_products ?? 0)} note="Products" tone="amber" href="/stock/expiry" />
+                <Stat label="Expired" value={n(d.stock.expired_products ?? 0)} note="Products" tone="rose" href="/stock/expiry" />
               </div>
             </Section>
           )}

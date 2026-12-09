@@ -11,6 +11,7 @@ import { useSession } from "../../../hooks/session";
 import { api } from "../../../lib/api";
 import { formatKobo, formatTime, nairaToKobo, relativeDay } from "../../../lib/format";
 import type { Rep } from "../../../lib/types";
+import { formatQty } from "../../../lib/units";
 
 export default function FieldPage() {
   const s = useSession();
@@ -37,7 +38,9 @@ export default function FieldPage() {
   const list = reps.data ?? [];
   const onRoad = list.filter((r) => r.open_trip);
   const soldToday = list.reduce((n, r) => n + r.sold_today, 0);
-  const unitsOut = onRoad.reduce((n, r) => n + r.units_on_van, 0);
+  const productsOut = onRoad.reduce((n, r) => n + (r.van_stock?.length ?? 0), 0);
+  // "20 Larges Coke 50cl, 60 Bottles Eva" — in the ways each product is sold, never pieces.
+  const onVan = (r: Rep) => (r.van_stock ?? []).map((x) => `${formatQty(x.quantity, x.base_unit, null, x.packs.length ? x.packs : null)} ${x.product}`);
   const manage = s.can("trips.manage");
 
   return (
@@ -56,7 +59,7 @@ export default function FieldPage() {
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat label="On the road" value={reps.isLoading ? "…" : onRoad.length} icon={ICON.people} note={list.length ? `of ${list.length} van salesm${list.length === 1 ? "an" : "en"}` : undefined} />
         <Stat label="Sold today" value={reps.isLoading ? "…" : formatKobo(soldToday)} icon={ICON.trend} tone="blue" note="By all van salesmen" />
-        <Stat label="Stock out on vans" value={reps.isLoading ? "…" : unitsOut.toLocaleString("en-NG")} icon={ICON.box} tone="amber" note="Units still to sell or return" />
+        <Stat label="Stock out on vans" value={reps.isLoading ? "…" : `${productsOut} product${productsOut === 1 ? "" : "s"}`} icon={ICON.box} tone="amber" note={`On ${onRoad.length} van${onRoad.length === 1 ? "" : "s"}, still to sell or return`} />
       </div>
 
       <TableCard min="46rem">
@@ -93,7 +96,9 @@ export default function FieldPage() {
                 {r.open_trip && r.open_trip.device_pending > 0 && <span className="mt-1 block text-xs font-medium text-amber-700">{r.open_trip.device_pending} sale{r.open_trip.device_pending === 1 ? "" : "s"} waiting on their phone</span>}
                 {r.open_trip?.device_seen_at && Date.now() - new Date(r.open_trip.device_seen_at).getTime() > 10 * 60_000 && <span className="mt-1 block text-xs text-ink-soft">Phone last heard from at {formatTime(r.open_trip.device_seen_at)}</span>}
               </td>
-              <td className="px-4 py-3.5 text-right tabular-nums">{r.open_trip ? r.units_on_van.toLocaleString("en-NG") : "—"}</td>
+              <td className="px-4 py-3.5 text-right text-sm">{r.open_trip && onVan(r).length ? (
+                <ul className="space-y-0.5">{onVan(r).slice(0, 3).map((t) => <li key={t}>{t}</li>)}{onVan(r).length > 3 && <li className="text-xs text-ink-soft">+{onVan(r).length - 3} more</li>}</ul>
+              ) : "—"}</td>
               <td className="px-4 py-3.5 text-right">
                 <p className="font-semibold tabular-nums">{formatKobo(r.sold_today)}</p>
                 <p className="text-xs text-ink-soft">{r.orders_today} order{r.orders_today === 1 ? "" : "s"}</p>

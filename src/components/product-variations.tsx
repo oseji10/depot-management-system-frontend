@@ -133,7 +133,7 @@ export function ProductModeToggles({ value, onChange, legacyBundle, error }: { v
 }
 
 /** Pick which of your variations this product is sold in (from the Variations list), or create new ones. */
-export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType, priceOf, onPrice }: {
+export function VariationsBox({ rows, onChange, errors, baseError, only, onNewType, priceOf, onPrice, hideAdd = false }: {
   rows: VariationRow[]; onChange: (rows: VariationRow[]) => void; errors: Record<string, string[]>; baseError?: string;
   /** With a variation type chosen: offer only its sub-variations (plus any already on the product). */
   only?: string[];
@@ -142,6 +142,8 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
   /** Selling price of each variation (naira, as typed), when the form takes prices. */
   priceOf?: (name: string) => string;
   onPrice?: (name: string, value: string) => void;
+  /** When the page already shows its own "+ Add variation" next to the type dropdown. */
+  hideAdd?: boolean;
 }) {
   const { data: everything = [], isLoading } = useVariations();
   const all = only ? everything.filter((u) => only.some((n) => n.toLowerCase() === u.name.toLowerCase()) || rows.some((r) => r.name.toLowerCase() === u.name.toLowerCase())) : everything;
@@ -164,7 +166,7 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold">Product variations</h3>
-        <Button type="button" size="sm" variant="secondary" onClick={() => setCreating(true)}>+ Add variation</Button>
+        {!hideAdd && <Button type="button" size="sm" variant="secondary" onClick={() => setCreating(true)}>+ Add variation</Button>}
       </div>
 
       <div className="rounded-2xl border border-line bg-white p-3 shadow-sm">
@@ -237,6 +239,20 @@ export function VariationsBox({ rows, onChange, errors, baseError, only, onNewTy
         document.body,
       )}
     </section>
+  );
+}
+
+/** "+ Add variation" on its own: creates a variation type (general name + sub-variations) and hands it back. */
+export function NewVariationTypeButton({ onNewType }: { onNewType: (t: VariationType) => void }) {
+  const [creating, setCreating] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="secondary" onClick={() => setCreating(true)}>+ Add variation</Button>
+      {creating && typeof document !== "undefined" && createPortal(
+        <VariationTypeModal type={null} onClose={() => setCreating(false)} onSaved={(t) => { setCreating(false); onNewType(t); }} />,
+        document.body,
+      )}
+    </>
   );
 }
 

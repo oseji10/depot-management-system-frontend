@@ -7,6 +7,10 @@ import { Badge, ICON, PageHeader, SelectField, TableCard, TableEmpty, TableError
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import type { ReorderSuggestion } from "../../../../lib/types";
+import { formatQty } from "../../../../lib/units";
+
+/** In the ways the product is sold ("20 Larges"), never pieces. */
+const inSold = (r: ReorderSuggestion, n: number) => formatQty(n, r.base_unit ?? null, r.pack, r.packs?.length ? r.packs : null);
 
 export default function ReorderPage() {
   const s = useSession();
@@ -34,11 +38,11 @@ export default function ReorderPage() {
           {q.data?.data.map((r) => (
             <tr key={`${r.warehouse.id}-${r.product.id}`}>
               <td className="px-5 py-3.5"><span className="font-semibold">{r.product.name}</span><span className="block text-xs text-ink-soft">{r.warehouse.name}</span></td>
-              <td className="px-4 py-3.5 text-right">{r.saleable}{r.below_level && <span className="ml-2"><Badge tone="bad">Low</Badge></span>}</td>
-              <td className="px-4 py-3.5 text-right">{r.min_quantity}</td>
-              <td className="px-4 py-3.5 text-right">{r.daily || "–"}</td>
+              <td className="px-4 py-3.5 text-right">{inSold(r, r.saleable)}{r.below_level && <span className="ml-2"><Badge tone="bad">Low</Badge></span>}</td>
+              <td className="px-4 py-3.5 text-right">{inSold(r, r.min_quantity)}</td>
+              <td className="px-4 py-3.5 text-right">{r.daily ? (r.pack && r.daily >= r.pack.factor / 10 ? `${(r.daily / r.pack.factor).toLocaleString("en-NG", { maximumFractionDigits: 1 })} ${r.pack.name}s` : inSold(r, Math.round(r.daily))) : "–"}</td>
               <td className="px-4 py-3.5 text-right">{r.days_left == null ? "–" : `${r.days_left} days`}</td>
-              <td className="px-4 py-3.5 text-right font-semibold">{r.suggested_packs != null ? `${r.suggested_packs} ${r.pack?.name}` : r.suggested}<span className="block text-xs font-normal text-ink-soft">{r.suggested} units</span></td>
+              <td className="px-4 py-3.5 text-right font-semibold">{r.suggested_packs != null ? `${r.suggested_packs} ${r.pack?.name}${r.suggested_packs === 1 ? "" : "s"}` : inSold(r, r.suggested)}</td>
             </tr>
           ))}
         </tbody>

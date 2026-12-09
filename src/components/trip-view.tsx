@@ -6,7 +6,7 @@ import { useSession } from "../hooks/session";
 import { formatDateTime, formatKobo, formatTime } from "../lib/format";
 import { PAYMENT_LABEL, PAYMENT_TONE } from "../lib/status";
 import type { TripReport } from "../lib/types";
-import { formatQty } from "../lib/units";
+import { tripQty } from "../lib/units";
 import { DispatchNote } from "./dispatch-note";
 import { ImprestModal } from "./imprest-modal";
 import { Badge, Button, Card, ICON, Stat, TableCard, theadClass, thClass } from "./ui";
@@ -19,7 +19,8 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
   const [printing, setPrinting] = useState<TripReport["loads"][number] | null>(null);
   const imp = report.imprest;
   const open = report.trip.status === "open";
-  const q = (n: number, l: TripReport["lines"][number]) => formatQty(n, l.base_unit, l.pack);
+  const q = (n: number, l: TripReport["lines"][number]) => tripQty(n, l);
+  const stillOn = report.lines.filter((l) => l.with_rep > 0).length;
 
   return (
     <div className="space-y-5">
@@ -33,7 +34,7 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
         <Stat label="Sold so far" value={formatKobo(m.sales)} icon={ICON.trend} note={`${m.orders} order${m.orders === 1 ? "" : "s"}`} />
         <Stat label={mine ? "Cash you are holding" : open ? "Cash they should hold" : "Cash expected"} value={formatKobo(m.cash_expected ?? 0)} icon={ICON.cash} tone="blue" note={`Transfers ${formatKobo(m.transfer)} · Card ${formatKobo(m.pos)}`} />
         <Stat label="Sold on credit" value={formatKobo(m.on_credit)} icon={ICON.alert} tone={m.on_credit > 0 ? "amber" : "green"} note="Still to be collected from customers" />
-        <Stat label={open ? "Still on the van" : "Left on the van"} value={t.with_rep.toLocaleString("en-NG")} icon={ICON.box} tone="amber" note={`${t.issued.toLocaleString("en-NG")} loaded · ${t.sold.toLocaleString("en-NG")} sold`} />
+        <Stat label={open ? "Still on the van" : "Left on the van"} value={`${stillOn} product${stillOn === 1 ? "" : "s"}`} icon={ICON.box} tone="amber" note={`${report.lines.length} loaded · see the stock below`} />
       </div>
 
       {!open && (
@@ -155,7 +156,10 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
                 </div>
                 <p className="text-xs text-ink-soft">{l.kind === "issue" ? "From" : "To"} {l.warehouse}{l.by ? ` · by ${l.by}` : ""}</p>
                 <ul className="mt-1 text-ink-soft">
-                  {l.lines.map((x, i) => <li key={i}>{x.quantity.toLocaleString("en-NG")} × {x.product}{x.status !== "saleable" ? ` (${x.status})` : ""}</li>)}
+                  {l.lines.map((x, i) => {
+                    const row = report.lines.find((r) => r.name === x.product);
+                    return <li key={i}>{row ? tripQty(x.quantity, row) : x.quantity.toLocaleString("en-NG")} {x.product}{x.status !== "saleable" ? ` (${x.status})` : ""}</li>;
+                  })}
                 </ul>
                 {l.note && <p className="mt-1 text-xs italic text-ink-soft">“{l.note}”</p>}
               </li>

@@ -8,11 +8,31 @@ import { Badge, Button, PageHeader } from "../../../../components/ui";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import type { CountLine, Product, StockCountDoc } from "../../../../lib/types";
-import { formatQty, largestPack, STATUS_LABEL } from "../../../../lib/units";
+import { formatQty, STATUS_LABEL } from "../../../../lib/units";
 import { useIdParam } from "../../../../hooks/id-param";
 import { withSuspense } from "../../../../components/suspense-page";
 
-type Entry = { packs: string; loose: string };
+/** What was counted, per way the product is sold (keyed by how many single items it holds). */
+type Entry = Record<number, string>;
+type Way = { name: string; factor: number };
+
+/** The ways a product is counted: its variations, biggest first, and its single item only when that is sold too. Never pieces nobody buys. */
+function waysOf(p: Product): Way[] {
+  const packs = p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit).sort((a, b) => b.factor - a.factor).map((u) => ({ name: u.unit!.name, factor: u.factor }));
+  const base = { name: p.units.find((u) => u.is_base)?.unit?.name ?? "Unit", factor: 1 };
+  return packs.length === 0 || p.sells_single !== false ? [...packs, base] : packs;
+}
+/** Split a count into the ways it is sold: 50 → { 24: 2, 1: 2 }. Anything left over goes on the smallest way. */
+function split(qty: number, ways: Way[]): Entry {
+  const out: Entry = {};
+  let left = qty;
+  ways.forEach((w, i) => {
+    const n = i === ways.length - 1 ? left / w.factor : Math.trunc(left / w.factor);
+    out[w.factor] = String(Number.isInteger(n) ? n : Math.round(n * 100) / 100);
+    left -= Math.trunc(n) * w.factor;
+  });
+  return out;
+}
 const keyOf = (l: { product_id: number; status: string }) => `${l.product_id}:${l.status}`;
 const digits = (v: string) => v.replace(/[^\d]/g, "");
 
@@ -37,10 +57,7 @@ function CountSheetPage() {
     const next: Record<string, Entry> = {};
     for (const l of count.lines) {
       if (l.counted_quantity === null) continue;
-      const pack = largestPack(l.product.units);
-      next[keyOf(l)] = pack
-        ? { packs: String(Math.trunc(l.counted_quantity / pack.factor)), loose: String(l.counted_quantity % pack.factor) }
-        : { packs: "", loose: String(l.counted_quantity) };
+      next[keyOf(l)] = split(l.counted_quantity, waysOf(l.product as Product));
     }
     setEntries(next);
     setSeeded(true);
@@ -48,9 +65,8 @@ function CountSheetPage() {
 
   const counted = (l: CountLine): number | null => {
     const e = entries[keyOf(l)];
-    if (!e || (e.packs === "" && e.loose === "")) return null;
-    const pack = largestPack(l.product.units);
-    return Number(e.packs || 0) * (pack?.factor ?? 1) + Number(e.loose || 0);
+    if (!e || Object.values(e).every((v) => v === "")) return null;
+    return Math.round(waysOf(l.product as Product).reduce((n, w) => n + Number(e[w.factor] || 0) * w.factor, 0));
   };
 
   const refresh = () => {
@@ -120,12 +136,14 @@ function CountSheetPage() {
           <tbody className="divide-y divide-line">
             {lines.length === 0 && <tr><td colSpan={4} className="px-4 py-10 text-center text-ink-soft">This warehouse has no recorded stock. Add the products you find below.</td></tr>}
             {lines.map((l) => {
-              const pack = largestPack(l.product.units);
+              const ways = waysOf(l.product as Product);
               const base = l.product.units.find((u) => u.is_base)?.unit?.name ?? "unit";
+              const packs = ways.filter((w) => w.factor > 1);
+              const q = (x: number) => formatQty(x, base, null, packs.length ? packs : null);
               const n = counted(l);
               const diff = count.status === "approved" ? l.posted_variance : n === null ? null : n - l.expected_quantity;
-              const e = entries[keyOf(l)] ?? { packs: "", loose: "" };
-              const set = (patch: Partial<Entry>) => setEntries((cur) => ({ ...cur, [keyOf(l)]: { ...e, ...patch } }));
+              const e: Entry = entries[keyOf(l)] ?? {};
+              const set = (patch: Entry) => setEntries((cur) => ({ ...cur, [keyOf(l)]: { ...e, ...patch } }));
 
               return (
                 <tr key={l.id}>
@@ -133,17 +151,19 @@ function CountSheetPage() {
                     <p className="font-medium">{l.product.name} {l.status !== "saleable" && <Badge tone="warn">{STATUS_LABEL[l.status]}</Badge>} {l.drifted && count.status !== "approved" && <Badge tone="bad">Stock moved</Badge>}</p>
                     <p className="text-xs text-ink-soft">{l.product.sku}</p>
                   </td>
-                  <td className="px-4 py-3 text-right">{formatQty(l.expected_quantity, base, pack)}</td>
+                  <td className="px-4 py-3 text-right">{q(l.expected_quantity)}</td>
                   <td className="px-4 py-3 text-right">
                     {count.status === "counting" ? (
-                      <div className="inline-flex items-center gap-1.5">
-                        {pack && <input inputMode="numeric" aria-label={`${l.product.name} ${pack.name}s counted`} placeholder={pack.name + "s"} disabled={!editable} value={e.packs} onChange={(ev) => set({ packs: digits(ev.target.value) })} className={input} />}
-                        <input inputMode="numeric" aria-label={`${l.product.name} ${base}s counted`} placeholder={pack ? `+ ${base}s` : base + "s"} disabled={!editable} value={e.loose} onChange={(ev) => set({ loose: digits(ev.target.value) })} className={input} />
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {ways.map((w, i) => (
+                          <input key={w.factor} inputMode="numeric" aria-label={`${l.product.name} ${w.name}s counted`} placeholder={`${i ? "+ " : ""}${w.name}s`} disabled={!editable}
+                            value={e[w.factor] ?? ""} onChange={(ev) => set({ [w.factor]: digits(ev.target.value) })} className={input} />
+                        ))}
                       </div>
-                    ) : l.counted_quantity !== null ? formatQty(l.counted_quantity, base, pack) : "–"}
+                    ) : l.counted_quantity !== null ? q(l.counted_quantity) : "–"}
                   </td>
                   <td className={`px-4 py-3 text-right font-medium ${diff ? (diff < 0 ? "text-[#c23a3a]" : "text-[#f40009]") : "text-ink-soft"}`}>
-                    {diff === null ? "–" : diff > 0 ? `+${diff}` : diff}
+                    {diff === null ? "–" : diff === 0 ? "0" : `${diff > 0 ? "+" : "−"}${q(Math.abs(diff))}`}
                   </td>
                 </tr>
               );
