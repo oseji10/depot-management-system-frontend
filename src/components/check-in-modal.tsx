@@ -6,7 +6,7 @@ import { useOptions } from "../hooks/options";
 import { ApiError, api } from "../lib/api";
 import { formatKobo, koboToInput, nairaToKobo } from "../lib/format";
 import type { TripReport } from "../lib/types";
-import { tripQty } from "../lib/units";
+import { isPieceName, tripQty, unitLabel } from "../lib/units";
 import { Button, ErrorNote, Modal, MoneyField, SelectField } from "./ui";
 
 const box = "min-h-10 w-full rounded-lg border border-line bg-surface px-2 text-right text-sm";
@@ -26,9 +26,9 @@ export function CheckInModal({ report, onClose }: { report: TripReport; onClose:
   type Way = { unit_id: number; name: string; factor: number };
   const waysOf = (l: (typeof rows)[number]): Way[] => {
     const packs: Way[] = (l.packs ?? []).map((p) => ({ unit_id: p.unit_id, name: p.name, factor: p.factor }));
-    const base: Way = { unit_id: l.base_unit_id ?? 0, name: l.base_unit ?? "Unit", factor: 1 };
+    const base: Way = { unit_id: l.base_unit_id ?? 0, name: unitLabel(l.base_unit) || "Single", factor: 1 };
     const odd = packs.length > 0 && !packs.some((p) => l.with_rep % p.factor === 0);
-    return l.base_sold !== false || packs.length === 0 || odd ? [...packs, base] : packs;
+    return (l.base_sold !== false && !isPieceName(l.base_unit)) || packs.length === 0 || odd ? [...packs, base] : packs;
   };
   const firstWay = (l: (typeof rows)[number]) => waysOf(l).find((w) => l.with_rep % w.factor === 0) ?? waysOf(l)[waysOf(l).length - 1];
   const [way, setWay] = useState<Record<number, number>>(() => Object.fromEntries(rows.map((l) => [l.product_id, firstWay(l).unit_id])));
@@ -110,7 +110,7 @@ export function CheckInModal({ report, onClose }: { report: TripReport; onClose:
                           {waysOf(l).map((w) => <option key={w.unit_id} value={w.unit_id}>{w.name}</option>)}
                         </select>
                       </label>
-                    ) : <p className="self-center text-xs text-ink-soft sm:text-right">{wayOf(l).name}s</p>}
+                    ) : <p className="self-center text-xs text-ink-soft sm:text-right">{unitLabel(wayOf(l).name) && wayOf(l).name !== "Single" ? `${wayOf(l).name}s` : ""}</p>}
                     <label className="text-xs font-medium text-ink-soft">Good<input inputMode="numeric" value={good[l.product_id] ?? ""} onChange={(e) => setGood((g) => ({ ...g, [l.product_id]: e.target.value.replace(/\D/g, "") }))} className={`${box} mt-1`} /></label>
                     <label className="text-xs font-medium text-ink-soft">Damaged<input inputMode="numeric" value={bad[l.product_id] ?? ""} onChange={(e) => setBad((g) => ({ ...g, [l.product_id]: e.target.value.replace(/\D/g, "") }))} className={`${box} mt-1`} /></label>
                   </div>

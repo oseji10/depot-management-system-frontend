@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabel } from "../../../../lib/units";
 import { useQuery } from "@tanstack/react-query";
 import { PrintSheet } from "../../../../components/print-sheet";
 import { withSuspense } from "../../../../components/suspense-page";
@@ -24,7 +25,7 @@ function CreditNotePage() {
           <table className="w-full">
             <thead><tr className="border-b border-line text-left text-xs text-ink-soft"><th className="py-2">Item</th><th className="text-right">Qty</th><th className="text-right">Price</th><th className="text-right">Amount</th></tr></thead>
             <tbody className="divide-y divide-line">
-              {r.lines?.map((l) => <tr key={l.id}><td className="py-2">{l.product?.name}<span className="block text-xs text-ink-soft">{l.unit?.name}</span></td><td className="text-right">{l.quantity}</td><td className="text-right">{formatAmount(l.unit_price)}</td><td className="text-right">{formatAmount(l.line_total)}</td></tr>)}
+              {r.lines?.map((l) => <tr key={l.id}><td className="py-2">{l.product?.name}<span className="block text-xs text-ink-soft">{unitLabel(l.unit?.name)}</span></td><td className="text-right">{l.quantity}</td><td className="text-right">{formatAmount(l.unit_price)}</td><td className="text-right">{formatAmount(l.line_total)}</td></tr>)}
             </tbody>
           </table>
           <dl className="mt-4 ml-auto w-64 space-y-1">

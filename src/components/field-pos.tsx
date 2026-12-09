@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabel } from "../lib/units";
 import { useInView } from "../hooks/in-view";
 import { TerminalSelect, terminalOf } from "./terminal-select";
 import { ReceiptShareButton } from "./receipt-share-button";
@@ -298,7 +299,7 @@ export function FieldPos() {
                         key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
                         className="flex min-h-11 flex-1 basis-24 flex-col items-start rounded-xl border border-line bg-[#fff5f5] px-3 py-1.5 text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        <span className="text-[11px] font-medium text-ink-soft">{u.name}</span>
+                        <span className="text-[11px] font-medium text-ink-soft">{unitLabel(u.name) || "Price"}</span>
                         <span className="text-sm font-bold text-[#a50006]">{formatKobo(u.price)}</span>
                         {u.is_promo && u.original_price && <span className="text-[10px] text-ink-soft line-through">{formatKobo(u.original_price)}</span>}
                       </button>
@@ -356,7 +357,7 @@ export function FieldPos() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{l.product.name}</p>
-                      <p className="text-xs text-ink-soft">{l.unit.name}</p>
+                      {unitLabel(l.unit.name) && <p className="text-xs text-ink-soft">{l.unit.name}</p>}
                     </div>
                     <button type="button" onClick={() => remove(l.key)} aria-label={`Remove ${l.product.name}`} className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-red-50 hover:text-[#c23a3a]"><Svg d={ICON.x} /></button>
                   </div>

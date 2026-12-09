@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabel } from "../../../../lib/units";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -91,7 +92,7 @@ function SaleDetailPage() {
         <tbody className="divide-y divide-line">
           {sale.lines?.map((l) => (
             <tr key={l.id}>
-              <td className="px-5 py-3.5"><span className="font-semibold">{l.product?.name}</span><span className="block text-xs text-ink-soft">{l.unit?.name}</span></td>
+              <td className="px-5 py-3.5"><span className="font-semibold">{l.product?.name}</span><span className="block text-xs text-ink-soft">{unitLabel(l.unit?.name)}</span></td>
               <td className="px-4 py-3.5 text-right">{l.quantity}</td>
               <td className="px-4 py-3.5 text-right">{l.unit_price < l.list_price && <span className="mr-1.5 text-xs text-ink-soft line-through">{formatKobo(l.list_price)}</span>}{formatKobo(l.unit_price)}</td>
               <td className="px-4 py-3.5 text-right font-semibold">{formatKobo(l.line_total)}</td>

@@ -2,7 +2,7 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import type { Product } from "../lib/types";
-import { STATUS_LABEL } from "../lib/units";
+import { STATUS_LABEL, isPieceName } from "../lib/units";
 import { Button } from "./ui";
 import { ProductPicker } from "./product-picker";
 
@@ -28,7 +28,10 @@ export function lineFactor(line: StockLine): number {
 export function stockUnits(p: Product | null | undefined) {
   const all = (p?.units ?? []).filter((u) => u.is_active && !u.is_group);
   const kind = p?.kind ?? (p?.sells_variations ? "variation" : "regular");
-  return kind === "regular" ? all.filter((u) => u.is_base) : all;
+  if (kind === "regular") return all.filter((u) => u.is_base);
+  // The hidden counting unit (pieces) is never offered: stock moves in the variations.
+  const packs = all.filter((u) => !u.is_base);
+  return packs.length && (p?.sells_single === false || isPieceName(all.find((u) => u.is_base)?.unit?.name)) ? packs : all;
 }
 
 /** The pack a depot usually sells and counts in: the biggest variation (a crate), falling back to the base unit. */

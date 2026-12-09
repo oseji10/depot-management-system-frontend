@@ -8,7 +8,7 @@ import { Badge, Button, PageHeader } from "../../../../components/ui";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import type { CountLine, Product, StockCountDoc } from "../../../../lib/types";
-import { formatQty, STATUS_LABEL } from "../../../../lib/units";
+import { formatQty, isPieceName, STATUS_LABEL, unitLabel } from "../../../../lib/units";
 import { useIdParam } from "../../../../hooks/id-param";
 import { withSuspense } from "../../../../components/suspense-page";
 
@@ -19,8 +19,9 @@ type Way = { name: string; factor: number };
 /** The ways a product is counted: its variations, biggest first, and its single item only when that is sold too. Never pieces nobody buys. */
 function waysOf(p: Product): Way[] {
   const packs = p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit).sort((a, b) => b.factor - a.factor).map((u) => ({ name: u.unit!.name, factor: u.factor }));
-  const base = { name: p.units.find((u) => u.is_base)?.unit?.name ?? "Unit", factor: 1 };
-  return packs.length === 0 || p.sells_single !== false ? [...packs, base] : packs;
+  const baseName = p.units.find((u) => u.is_base)?.unit?.name;
+  const base = { name: unitLabel(baseName) || "Quantity", factor: 1 };
+  return packs.length === 0 || (p.sells_single !== false && !isPieceName(baseName)) ? [...packs, base] : packs;
 }
 /** Split a count into the ways it is sold: 50 → { 24: 2, 1: 2 }. Anything left over goes on the smallest way. */
 function split(qty: number, ways: Way[]): Entry {
@@ -156,7 +157,7 @@ function CountSheetPage() {
                     {count.status === "counting" ? (
                       <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                         {ways.map((w, i) => (
-                          <input key={w.factor} inputMode="numeric" aria-label={`${l.product.name} ${w.name}s counted`} placeholder={`${i ? "+ " : ""}${w.name}s`} disabled={!editable}
+                          <input key={w.factor} inputMode="numeric" aria-label={`${l.product.name} ${w.name}s counted`} placeholder={w.name === "Quantity" ? "Quantity" : `${i ? "+ " : ""}${w.name}s`} disabled={!editable}
                             value={e[w.factor] ?? ""} onChange={(ev) => set({ [w.factor]: digits(ev.target.value) })} className={input} />
                         ))}
                       </div>

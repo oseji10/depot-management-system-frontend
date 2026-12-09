@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabel } from "../../../../lib/units";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -230,7 +231,7 @@ function PriceListEditorPage() {
                     <p className="text-xs text-ink-soft">{r.sku}</p>
                   </td>
                   <td className="px-4 py-2.5">
-                    {r.unit_name}{!r.is_base && <span className="text-ink-soft"> ×{r.factor}</span>}
+                    {unitLabel(r.unit_name) || "Single item"}
                     {c && <p className="text-xs text-ink-soft">{c.auto ? `Pack price ÷ ${c.source.factor}` : "Custom price"}</p>}
                   </td>
                   {isPromo && (

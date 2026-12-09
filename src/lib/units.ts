@@ -1,28 +1,42 @@
 import type { Pack, ProductUnit } from "./types";
 
-const plural = (n: number, name: string) => (Math.abs(n) === 1 ? name : `${name}s`);
+const plural = (n: number, name: string) => (Math.abs(n) === 1 || /s$/i.test(name) ? name : `${name}s`);
 
-/** 63 bottles in a 12-pack crate reads as "5 Crates + 3 Bottles". */
+/**
+ * A name for the hidden counting unit (pieces). Stock is kept in pieces behind the scenes, but nobody using the
+ * system ever sees the word: quantities are written in the variations a product is sold in, or as a plain number.
+ */
+export function isPieceName(name: string | null | undefined): boolean {
+  return !name || /^(pcs?|pcss|pces?|pieces?|pc\.?|units?|each|ea|items?|singles?)$/i.test(name.trim());
+}
+/** A unit's name for showing on screen: empty for pieces. */
+export const unitLabel = (name: string | null | undefined) => (isPieceName(name) ? "" : (name ?? "").trim());
+
+/**
+ * 63 bottles in a 12-pack crate reads as "5 Crates + 3 Bottles"; 480 pieces in a Big of 24 reads as "20 Bigs".
+ * Pieces are never named: anything smaller than every variation is written as part of the smallest one, and a
+ * product with no variations shows a plain number.
+ */
 export function formatQty(qty: number, baseUnit: string | null, pack?: Pack | null, all?: Pack[] | null): string {
-  const base = baseUnit ?? "unit";
+  const base = isPieceName(baseUnit) ? null : baseUnit;
+  const packs = (all && all.length > 0 ? all : pack ? [pack] : []).filter((p) => p.factor > 1);
+  const sign = qty < 0 ? "-" : "";
+  let left = Math.abs(qty);
 
-  // With every variation known, break the quantity down biggest first: 2 Crates + 1 Half crate + 3 Bottles.
-  if (all && all.length > 0) {
-    let left = Math.abs(qty);
-    const parts: string[] = [];
-    for (const p of [...all].sort((a, b) => b.factor - a.factor)) {
-      const n = Math.trunc(left / p.factor);
-      if (n > 0) { parts.push(`${n} ${plural(n, p.name)}`); left -= n * p.factor; }
-    }
-    if (left > 0 || parts.length === 0) parts.push(`${left} ${plural(left, base)}`);
-    return `${qty < 0 ? "-" : ""}${parts.join(" + ")}`;
-  }
+  if (packs.length === 0) return `${sign}${left.toLocaleString("en-NG")}${base ? ` ${plural(left, base)}` : ""}`;
 
-  if (!pack || Math.abs(qty) < pack.factor) return `${qty} ${plural(qty, base)}`;
-
-  const packs = Math.trunc(qty / pack.factor);
-  const rest = qty % pack.factor;
-  return rest === 0 ? `${packs} ${plural(packs, pack.name)}` : `${packs} ${plural(packs, pack.name)} + ${rest} ${plural(rest, base)}`;
+  // Biggest first: 2 Crates + 1 Half crate + 3 Bottles.
+  const sorted = [...packs].sort((a, b) => b.factor - a.factor);
+  const parts: string[] = [];
+  sorted.forEach((p, i) => {
+    let n = Math.trunc(left / p.factor);
+    // What is left over is smaller than every variation: with no named single item, put it on the smallest one.
+    if (i === sorted.length - 1 && !base && left % p.factor !== 0) n = Math.round((left / p.factor) * 100) / 100;
+    if (n > 0) { parts.push(`${n.toLocaleString("en-NG")} ${plural(n, p.name)}`); left -= Math.min(left, Math.round(n * p.factor)); }
+  });
+  if (base && left > 0) parts.push(`${left.toLocaleString("en-NG")} ${plural(left, base)}`);
+  if (parts.length === 0) return `0 ${plural(0, sorted[0].name)}`;
+  return `${sign}${parts.join(" + ")}`;
 }
 
 /** A trip line's quantity in the ways the product is sold: "3 Larges + 1 Small", never pieces. */

@@ -14,7 +14,7 @@ import { useSession } from "../../../hooks/session";
 import { usePackagingTypes } from "../../../hooks/packaging";
 import { useOptions } from "../../../hooks/options";
 import { ApiError, api } from "../../../lib/api";
-import { formatQty } from "../../../lib/units";
+import { formatQty, isPieceName, unitLabel } from "../../../lib/units";
 import type { Paginated, Product, VariationType } from "../../../lib/types";
 
 // Colour-coded avatar per packaging type
@@ -70,7 +70,14 @@ const variationChips = (p: Product) => (kindOf(p) === "variation" ? sellableUnit
 /** Stock in the ways it is sold, e.g. "20 Larges" or "60 Bottles", never as a count of pieces. */
 const stockText = (p: Product) => formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, packsOf(p).map((u) => ({ name: u.unit!.name, factor: u.factor })));
 /** Bigger packs used to write stock as "1 Crate + 6 Bottles": only for Variation products. */
-const packsOf = (p: Product) => (kindOf(p) === "variation" ? p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit) : []);
+const packsOf = (p: Product) => {
+  const packs = p.units.filter((u) => !u.is_base && !u.is_group && u.unit);
+  if (kindOf(p) === "variation") return packs.filter((u) => u.is_active);
+  // A Regular product counted in pieces is written in the pack it came in (e.g. 20 Bigs), never as pieces.
+  if (!isPieceName(p.base_unit?.name)) return [];
+  const live = packs.filter((u) => u.is_active);
+  return live.length ? live : [...packs].sort((a, b) => b.factor - a.factor).slice(0, 1);
+};
 
 /** "₦1,000.00 - ₦6,000.00" across the ways it is sold, from the standard price list. */
 function priceRange(p: Product): string | null {
@@ -722,7 +729,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         )}
         {kind === "regular" && !legacyBundle && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <MoneyField label={`Price per ${baseName.toLowerCase() || "item"}`} value={priceOf(baseName)} onChange={(x) => setPrice(baseName, x)}
+            <MoneyField label={unitLabel(baseName) ? `Price per ${baseName.toLowerCase()}` : "Price"} value={priceOf(baseName)} onChange={(x) => setPrice(baseName, x)}
               error={errors["prices.0.price"]?.[0]} hint="Selling price in your standard price list." />
             {!useRows && <Field label="Barcode" value={v.barcode} onChange={text("barcode")} error={errors.barcode?.[0]} />}
           </div>

@@ -7,12 +7,20 @@ import { useState } from "react";
 import { useOptions } from "../hooks/options";
 import { ApiError, api } from "../lib/api";
 import { formatNaira } from "../lib/format";
+import { isPieceName } from "../lib/units";
 import type { GoodsReceipt, Product } from "../lib/types";
 /** The ways stock can be received: a Regular product only in its single item; otherwise its variations. */
 function receiveUnits(p: Product | null) {
   const all = (p?.units ?? []).filter((u) => u.is_active && !u.is_group);
   const kind = p?.kind ?? (p?.sells_variations ? "variation" : "regular");
-  return kind === "regular" ? all.filter((u) => u.is_base) : all;
+  if (kind === "regular") {
+    // A Regular product counted in pieces is received in the pack it comes in (e.g. Big), never in pieces.
+    const base = all.filter((u) => u.is_base);
+    const packs = (p?.units ?? []).filter((u) => !u.is_base && !u.is_group).sort((a, b) => b.factor - a.factor);
+    return isPieceName(base[0]?.unit?.name) && packs.length ? [packs[0]] : base;
+  }
+  const packs = all.filter((u) => !u.is_base);
+  return packs.length && (p?.sells_single === false || isPieceName(all.find((u) => u.is_base)?.unit?.name)) ? packs : all;
 }
 /** Received in the biggest variation by default (e.g. the Large of 24). */
 const biggestUnit = (p: Product | null) => receiveUnits(p).reduce<Product["units"][number] | undefined>((best, u) => (!best || u.factor > best.factor ? u : best), undefined) ?? p?.units.find((u) => u.is_base);

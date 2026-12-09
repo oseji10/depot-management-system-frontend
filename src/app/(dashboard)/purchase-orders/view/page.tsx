@@ -12,7 +12,7 @@ import { api } from "../../../../lib/api";
 import { formatDate, formatNaira } from "../../../../lib/format";
 import { PO_LABEL, PO_TONE } from "../../../../lib/status";
 import type { PurchaseOrder } from "../../../../lib/types";
-import { formatQty } from "../../../../lib/units";
+import { formatQty, unitLabel } from "../../../../lib/units";
 import { useIdParam } from "../../../../hooks/id-param";
 import { withSuspense } from "../../../../components/suspense-page";
 
@@ -67,7 +67,7 @@ function PurchaseOrderPage() {
               return (
                 <tr key={l.id}>
                   <td className="px-4 py-3"><p className="font-medium">{l.product?.name}</p><p className="text-xs text-ink-soft">{l.product?.sku}</p></td>
-                  <td className="px-4 py-3 text-right">{l.quantity} {l.unit?.name}{l.quantity === 1 ? "" : "s"}</td>
+                  <td className="px-4 py-3 text-right">{l.quantity}{unitLabel(l.unit?.name) ? ` ${l.unit!.name}${l.quantity === 1 ? "" : "s"}` : ""}</td>
                   <td className="px-4 py-3 text-right">{formatNaira(Number(l.unit_cost))}</td>
                   <td className="px-4 py-3 text-right">{po.status === "draft" ? "–" : formatQty(l.received_base ?? 0, base, pack)}</td>
                   <td className="px-4 py-3 text-right">{po.status === "draft" ? "–" : (l.outstanding_base ?? 0) > 0 ? <span className="font-medium">{formatQty(l.outstanding_base ?? 0, base, pack)}</span> : <span className="text-[#f40009]">Complete</span>}</td>

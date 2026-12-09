@@ -1,4 +1,5 @@
 import { formatAmount, formatDateTime } from "./format";
+import { unitLabel } from "./units";
 import { API_URL, authHeaders } from "./auth";
 import { logoJpeg, receiptPdf, type Logo } from "./pdf";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "./status";
@@ -47,7 +48,7 @@ export async function saleReceiptFile(sale: Sale, store: StoreHead, payTo: strin
     meta: [["Customer", sale.customer?.name ?? "Walk-in"], ["Served by", sale.creator?.name ?? "-"], ["Type", CHANNEL_LABEL[sale.channel] ?? sale.channel]],
     items: (sale.lines ?? []).map((l) => ({
       name: l.product?.name ?? "Item", total: formatAmount(l.line_total),
-      detail: `${l.quantity} ${l.unit?.name ?? ""} x ${formatAmount(l.unit_price)}${l.unit_price < l.list_price ? ` (was ${formatAmount(l.list_price)})` : ""}${l.mix_label ? ` - ${l.mix_label}` : ""}`.replace(/\s+/g, " "),
+      detail: `${l.quantity}${unitLabel(l.unit?.name) ? ` ${unitLabel(l.unit?.name)}` : ""} x ${formatAmount(l.unit_price)}${l.unit_price < l.list_price ? ` (was ${formatAmount(l.list_price)})` : ""}${l.mix_label ? ` - ${l.mix_label}` : ""}`.replace(/\s+/g, " "),
     })),
     totals,
     note: invoice && payTo.length ? `Please pay into: ${payTo.join("; ")}` : undefined,

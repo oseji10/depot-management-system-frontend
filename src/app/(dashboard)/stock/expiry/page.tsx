@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, Button, ErrorNote, Field, Modal, PageHeader, SelectField, Stat, TableEmpty, TableError, TableLoading } from "../../../../components/ui";
-import { formatQty } from "../../../../lib/units";
+import { formatQty, isPieceName, unitLabel } from "../../../../lib/units";
 import { useOptions } from "../../../../hooks/options";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
@@ -157,7 +157,7 @@ function AssignModal({ row, onClose }: { row: ExpiryReport["untracked"][number];
   const qc = useQueryClient();
   // Entered in the way it is sold (e.g. Large), never pieces; the single item is offered when it is sold or when needed for what is left.
   const packs = row.product.packs ?? [];
-  const ways = [...packs.map((p) => ({ name: p.name, factor: p.factor })), ...(row.product.base_sold !== false || packs.length === 0 || !packs.some((p) => row.quantity % p.factor === 0) ? [{ name: row.product.base_unit ?? "Unit", factor: 1 }] : [])];
+  const ways = [...packs.map((p) => ({ name: p.name, factor: p.factor })), ...((row.product.base_sold !== false && !isPieceName(row.product.base_unit)) || packs.length === 0 || !packs.some((p) => row.quantity % p.factor === 0) ? [{ name: unitLabel(row.product.base_unit) || "Single", factor: 1 }] : [])];
   const [per, setPer] = useState(() => (ways.find((w) => row.quantity % w.factor === 0) ?? ways[ways.length - 1]).factor);
   const name = ways.find((w) => w.factor === per)?.name ?? "Unit";
   const [qty, setQty] = useState(String(row.quantity / per));
@@ -177,7 +177,7 @@ function AssignModal({ row, onClose }: { row: ExpiryReport["untracked"][number];
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <p className="text-sm text-ink-soft">{soldQty(row.quantity, row.product)} in {row.warehouse.name} {row.quantity === 1 ? "has" : "have"} no date. Enter how many share this date; repeat for other dates.</p>
         <div className={`grid gap-3 ${ways.length > 1 ? "grid-cols-[1fr_9rem]" : ""}`}>
-          <Field label={`${name}s with this date`} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d]/g, ""))} required />
+          <Field label={name === "Single" ? "How many have this date" : `${name}s with this date`} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d]/g, ""))} required />
           {ways.length > 1 && <SelectField label="Counted in" value={String(per)} onChange={(v) => { setPer(Number(v)); setQty(""); }} options={ways.map((w) => ({ value: String(w.factor), label: w.name }))} />}
         </div>
         <Field label="Expiry date" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} required />

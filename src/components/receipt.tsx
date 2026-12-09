@@ -1,4 +1,5 @@
 import { formatAmount, formatDateTime, formatKobo } from "../lib/format";
+import { unitLabel } from "../lib/units";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "../lib/status";
 import type { Sale } from "../lib/types";
 import { BusinessHeader } from "./business-header";
@@ -44,7 +45,7 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
                 <span className="block font-medium">{l.product?.name}</span>
                 {l.mix_label && <span className="block text-[11px] font-semibold text-[#f40009]">Mixed crate · {l.mix_label}</span>}
                 <span className="text-xs text-ink-soft">
-                  {l.quantity} {l.unit?.name} × {formatAmount(l.unit_price)}
+                  {l.quantity} {unitLabel(l.unit?.name)} × {formatAmount(l.unit_price)}
                   {l.unit_price < l.list_price && <> (was {formatAmount(l.list_price)})</>}
                 </span>
               </td>
