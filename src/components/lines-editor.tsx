@@ -28,7 +28,12 @@ export function lineFactor(line: StockLine): number {
 export function stockUnits(p: Product | null | undefined) {
   const all = (p?.units ?? []).filter((u) => u.is_active && !u.is_group);
   const kind = p?.kind ?? (p?.sells_variations ? "variation" : "regular");
-  if (kind === "regular") return all.filter((u) => u.is_base);
+  if (kind === "regular") {
+    // Moved in what it is really sold in: its pack when it is counted in pieces (e.g. Big), never pieces.
+    const base = all.filter((u) => u.is_base);
+    const pack = all.filter((u) => !u.is_base).sort((a, b) => b.factor - a.factor)[0];
+    return pack && (p?.sells_single === false || isPieceName(base[0]?.unit?.name)) ? [pack] : base;
+  }
   // The hidden counting unit (pieces) is never offered: stock moves in the variations.
   const packs = all.filter((u) => !u.is_base);
   return packs.length && (p?.sells_single === false || isPieceName(all.find((u) => u.is_base)?.unit?.name)) ? packs : all;

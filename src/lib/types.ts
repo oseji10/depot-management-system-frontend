@@ -269,7 +269,7 @@ export type CountLine = {
   posted_variance: number | null;
   current_quantity: number | null;
   drifted: boolean;
-  product: { id: number; name: string; sku: string; size_label: string | null; units: ProductUnit[]; sells_single?: boolean };
+  product: { id: number; name: string; sku: string; size_label: string | null; units: ProductUnit[]; sells_single?: boolean; kind?: "regular" | "variation" | "group" };
 };
 
 export type StockCountDoc = {

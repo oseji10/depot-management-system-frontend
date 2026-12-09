@@ -40,9 +40,9 @@ export default function ReorderPage() {
               <td className="px-5 py-3.5"><span className="font-semibold">{r.product.name}</span><span className="block text-xs text-ink-soft">{r.warehouse.name}</span></td>
               <td className="px-4 py-3.5 text-right">{inSold(r, r.saleable)}{r.below_level && <span className="ml-2"><Badge tone="bad">Low</Badge></span>}</td>
               <td className="px-4 py-3.5 text-right">{inSold(r, r.min_quantity)}</td>
-              <td className="px-4 py-3.5 text-right">{r.daily ? (r.pack && r.daily >= r.pack.factor / 10 ? `${(r.daily / r.pack.factor).toLocaleString("en-NG", { maximumFractionDigits: 1 })} ${r.pack.name}s` : inSold(r, Math.round(r.daily))) : "–"}</td>
+              <td className="px-4 py-3.5 text-right">{r.daily ? (r.pack && r.daily >= r.pack.factor / 10 ? `${(r.daily / r.pack.factor).toLocaleString("en-NG", { maximumFractionDigits: 1 })}${r.pack.name ? ` ${r.pack.name}s` : ""}` : inSold(r, Math.round(r.daily))) : "–"}</td>
               <td className="px-4 py-3.5 text-right">{r.days_left == null ? "–" : `${r.days_left} days`}</td>
-              <td className="px-4 py-3.5 text-right font-semibold">{r.suggested_packs != null ? `${r.suggested_packs} ${r.pack?.name}${r.suggested_packs === 1 ? "" : "s"}` : inSold(r, r.suggested)}</td>
+              <td className="px-4 py-3.5 text-right font-semibold">{r.suggested_packs != null ? `${r.suggested_packs}${r.pack?.name ? ` ${r.pack.name}${r.suggested_packs === 1 ? "" : "s"}` : ""}` : inSold(r, r.suggested)}</td>
             </tr>
           ))}
         </tbody>

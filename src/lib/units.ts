@@ -23,6 +23,14 @@ export function formatQty(qty: number, baseUnit: string | null, pack?: Pack | nu
   const sign = qty < 0 ? "-" : "";
   let left = Math.abs(qty);
 
+  // A Regular product counted in packs behind the scenes: a plain number of the product, no names.
+  const nameless = packs.length > 0 && packs.every((p) => !p.name);
+  if (nameless) {
+    const per = Math.max(...packs.map((p) => p.factor));
+    const n = Math.round((left / per) * 100) / 100;
+    return `${sign}${n.toLocaleString("en-NG")}`;
+  }
+
   if (packs.length === 0) return `${sign}${left.toLocaleString("en-NG")}${base ? ` ${plural(left, base)}` : ""}`;
 
   // Biggest first: 2 Crates + 1 Half crate + 3 Bottles.

@@ -64,11 +64,18 @@ function sellableUnits(p: Product) {
     .filter((u) => kind === "group" ? false : kind === "regular" ? u.is_base : u.is_base ? p.sells_single !== false : true)
     .sort((a, b) => a.factor - b.factor);
 }
+/** What a Regular product is really sold in: its single item, or its pack when it is counted in pieces. */
+function regularSoldUnit(p: Product) {
+  const base = p.units.find((u) => u.is_base);
+  if (p.sells_single !== false || !isPieceName(base?.unit?.name)) return base;
+  return p.units.filter((u) => u.is_active && !u.is_base && !u.is_group).sort((a, b) => b.factor - a.factor)[0] ?? base;
+}
 
 /** The variations shown in the table: none for a Regular product (its single item, e.g. Pcs, is not a variation). */
 const variationChips = (p: Product) => (kindOf(p) === "variation" ? sellableUnits(p) : []);
 /** Stock in the ways it is sold, e.g. "20 Larges" or "60 Bottles", never as a count of pieces. */
-const stockText = (p: Product) => formatQty(p.stock_units ?? 0, p.base_unit?.name ?? null, null, packsOf(p).map((u) => ({ name: u.unit!.name, factor: u.factor })));
+// Variation names only for a product with variations; a Regular product shows a plain number.
+const stockText = (p: Product) => formatQty(p.stock_units ?? 0, kindOf(p) === "regular" ? null : p.base_unit?.name ?? null, null, packsOf(p).map((u) => ({ name: kindOf(p) === "regular" ? "" : u.unit!.name, factor: u.factor })));
 /** Bigger packs used to write stock as "1 Crate + 6 Bottles": only for Variation products. */
 const packsOf = (p: Product) => {
   const packs = p.units.filter((u) => !u.is_base && !u.is_group && u.unit);
@@ -81,7 +88,7 @@ const packsOf = (p: Product) => {
 
 /** "₦1,000.00 - ₦6,000.00" across the ways it is sold, from the standard price list. */
 function priceRange(p: Product): string | null {
-  const sold = [...sellableUnits(p), ...p.units.filter((u) => u.is_group && u.is_active && (p.sells_group || p.is_bundle))];
+  const sold = [...(kindOf(p) === "regular" ? [regularSoldUnit(p)].filter((u): u is NonNullable<typeof u> => !!u) : sellableUnits(p)), ...p.units.filter((u) => u.is_group && u.is_active && (p.sells_group || p.is_bundle))];
   const prices = sold.map((u) => u.price).filter((x): x is number => x !== null && x !== undefined).map(Number);
   if (p.is_bundle && prices.length === 0) {
     const base = p.units.find((u) => u.is_base);
@@ -565,6 +572,9 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   // Variations kept on the product even while Variation is switched off, so switching it back on brings them back.
   const useRows = !legacyBundle && kind === "variation" && rows.some((r) => r.name.trim());
   const baseName = (legacyBundle ? (product?.base_unit?.name ?? "Bundle") : useRows ? baseRow?.name ?? "" : regularUnit).trim();
+  // A Regular product counted in pieces is priced on the pack it is really sold in (e.g. Big), never on pieces.
+  const soldAs = product && kind === "regular" ? regularSoldUnit(product) : undefined;
+  const regularPriceName = soldAs && !soldAs.is_base && soldAs.unit ? soldAs.unit.name : baseName;
   const formBlocker = modes.variations && !useRows ? "Choose a variation type, or add a new one."
     : useRows && plan.error ? plan.error
     : modes.group && (bundle.length === 0 || bundle.some((b) => !(Number(b.quantity) > 0))) ? "Add the products that go in the group, with how many of each."
@@ -607,7 +617,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
           kind,
           // The price of each way it is sold, in the standard price list. Empty prices are left as they are.
           prices: (kind === "variation" ? rows.filter((r) => r.name.trim()).map((r) => r.name) : kind === "group" ? [groupName.trim() || "Group"] : [baseName])
-            .map((name) => ({ name, price: priceOf(name) === "" ? null : Number(priceOf(name)) })).filter((x) => x.price !== null),
+            .map((name) => (kind === "regular" ? regularPriceName : name)).map((name) => ({ name, price: priceOf(name) === "" ? null : Number(priceOf(name)) })).filter((x) => x.price !== null),
           variation_type_id: variationTypeId ? Number(variationTypeId) : null,
           ...(modes.group ? {
             group_name: groupName.trim() || "Group",
@@ -729,7 +739,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         )}
         {kind === "regular" && !legacyBundle && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <MoneyField label={unitLabel(baseName) ? `Price per ${baseName.toLowerCase()}` : "Price"} value={priceOf(baseName)} onChange={(x) => setPrice(baseName, x)}
+            <MoneyField label="Price" value={priceOf(regularPriceName)} onChange={(x) => setPrice(regularPriceName, x)}
               error={errors["prices.0.price"]?.[0]} hint="Selling price in your standard price list." />
             {!useRows && <Field label="Barcode" value={v.barcode} onChange={text("barcode")} error={errors.barcode?.[0]} />}
           </div>

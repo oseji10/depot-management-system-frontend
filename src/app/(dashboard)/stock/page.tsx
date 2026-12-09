@@ -7,7 +7,7 @@ import { useSession } from "../../../hooks/session";
 import { useOptions } from "../../../hooks/options";
 import { api } from "../../../lib/api";
 import type { LowStockRow, OnHandRow, Paginated } from "../../../lib/types";
-import { formatQty } from "../../../lib/units";
+import { formatQty, unitLabel } from "../../../lib/units";
 
 const selectClass = "min-h-11 rounded-xl border border-line bg-white px-3.5 text-sm shadow-sm transition hover:border-[#ff3b3f]/40 focus:border-[#ff3b3f] focus:outline-none focus:ring-4 focus:ring-[#ff3b3f]/15";
 
@@ -175,7 +175,7 @@ function ReorderModal({ row, onClose }: { row: OnHandRow; onClose: () => void })
   const queryClient = useQueryClient();
   // Entered in the way it is sold (its biggest variation, e.g. Large), stored as a count the system keeps.
   const per = row.product.pack?.factor ?? 1;
-  const perName = row.product.pack?.name ?? row.product.base_unit ?? "units";
+  const perName = row.product.pack?.name || unitLabel(row.product.base_unit);
   const [value, setValue] = useState(row.reorder_level ? String(Math.ceil(row.reorder_level / per)) : "");
 
   const save = useMutation({
@@ -191,7 +191,7 @@ function ReorderModal({ row, onClose }: { row: OnHandRow; onClose: () => void })
     <Modal title={`Reorder level: ${row.product.name}`} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <Field label={`Warn me when saleable stock in ${row.warehouse.name} falls below`} inputMode="numeric" value={value}
-          onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))} hint={`In ${perName}s. Leave empty to turn the alert off.`} />
+          onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))} hint={`${perName ? `In ${perName}s. ` : ""}Leave empty to turn the alert off.`} />
         {save.error && <p role="alert" className="text-sm text-[#c23a3a]">{(save.error as Error).message}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

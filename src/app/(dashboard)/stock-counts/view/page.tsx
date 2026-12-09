@@ -18,6 +18,11 @@ type Way = { name: string; factor: number };
 
 /** The ways a product is counted: its variations, biggest first, and its single item only when that is sold too. Never pieces nobody buys. */
 function waysOf(p: Product): Way[] {
+  // A Regular product is counted as a plain number of it (in its pack when it is counted in pieces).
+  if (p.kind === "regular") {
+    const pack = p.units.filter((u) => u.is_active && !u.is_base && !u.is_group).sort((a, b) => b.factor - a.factor)[0];
+    return [{ name: "Quantity", factor: pack && (p.sells_single === false || isPieceName(p.units.find((u) => u.is_base)?.unit?.name)) ? pack.factor : 1 }];
+  }
   const packs = p.units.filter((u) => u.is_active && !u.is_base && !u.is_group && u.unit).sort((a, b) => b.factor - a.factor).map((u) => ({ name: u.unit!.name, factor: u.factor }));
   const baseName = p.units.find((u) => u.is_base)?.unit?.name;
   const base = { name: unitLabel(baseName) || "Quantity", factor: 1 };
@@ -139,8 +144,8 @@ function CountSheetPage() {
             {lines.map((l) => {
               const ways = waysOf(l.product as Product);
               const base = l.product.units.find((u) => u.is_base)?.unit?.name ?? "unit";
-              const packs = ways.filter((w) => w.factor > 1);
-              const q = (x: number) => formatQty(x, base, null, packs.length ? packs : null);
+              const packs = ways.filter((w) => w.factor > 1).map((w) => (w.name === "Quantity" ? { ...w, name: "" } : w));
+              const q = (x: number) => formatQty(x, l.product.kind === "regular" ? null : base, null, packs.length ? packs : null);
               const n = counted(l);
               const diff = count.status === "approved" ? l.posted_variance : n === null ? null : n - l.expected_quantity;
               const e: Entry = entries[keyOf(l)] ?? {};
