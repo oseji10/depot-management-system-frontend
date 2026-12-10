@@ -304,7 +304,7 @@ function CounterPos() {
           </p>
         )}
         {catalogue.isLoading || warehouses.isLoading ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(11.75rem,1fr))] gap-2.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-2.5">
             {Array.from({ length: 12 }, (_, i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-line" />)}
           </div>
         ) : catalogue.error ? (
@@ -324,23 +324,31 @@ function CounterPos() {
             {!catalogue.data?.products.length && <p className="mt-1 text-sm text-ink-soft">Set prices in <Link href="/price-lists" className="font-semibold text-[#f40009] hover:underline">Price lists</Link> so products can be sold.</p>}
           </div>
         ) : (
-          <div className={view === "list" ? "overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" : "grid grid-cols-[repeat(auto-fill,minmax(11.75rem,1fr))] gap-2.5"}>
+          <div className={view === "list" ? "overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" : "grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-2.5"}>
             {products.map((p) => {
               const inCart = cart.filter((l) => l.product.id === p.id && !l.unit.is_group).reduce((n, l) => n + l.qty * l.unit.factor, 0);
               const left = p.stock - inCart;
               const low = left <= 0;
               const count = cart.filter((l) => l.product.id === p.id).reduce((n, l) => n + l.qty, 0);
-              const prices = p.units.map((u) => (
-                <button
-                  key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
-                  title={`Add ${p.units.length > 1 ? `one ${u.name}` : "one"} of ${p.name}`}
-                  className={`flex flex-col items-start rounded-lg border border-line bg-[#fff5f5] px-2 py-1 text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-[#fff5f5] ${view === "list" ? "min-h-10 min-w-[5.5rem]" : "min-h-10 min-w-0 flex-1 basis-[3.75rem]"}`}
-                >
-                  <span className="text-[10.5px] leading-tight font-medium text-ink-soft">{p.units.length > 1 ? unitLabel(u.name) || "Price" : "Price"}</span>
-                  <span className="text-[12.5px] leading-tight font-bold whitespace-nowrap text-[#a50006] tabular-nums">{formatKobo(u.price)}</span>
-                  {u.is_promo && u.original_price && <span className="text-[10px] leading-tight text-ink-soft line-through">{formatKobo(u.original_price)}</span>}
-                </button>
-              ));
+              // Cards: one row per way it is sold (name left, price right), so 3 or more variations never squeeze.
+              // List: compact chips side by side.
+              const prices = p.units.map((u) => {
+                const label = p.units.length > 1 ? unitLabel(u.name) || "Price" : "Price";
+                return (
+                  <button
+                    key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
+                    title={`Add ${p.units.length > 1 ? `one ${u.name}` : "one"} of ${p.name}`}
+                    className={`rounded-lg border border-line bg-[#fff5f5] text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-[#fff5f5] ${
+                      view === "list" ? "flex min-h-10 min-w-[6rem] flex-col items-start px-2 py-1" : "flex min-h-9 w-full items-center justify-between gap-2 px-2.5"}`}
+                  >
+                    <span className={`truncate font-medium text-ink-soft capitalize ${view === "list" ? "text-[10.5px] leading-tight" : "text-xs"}`}>{label.toLowerCase()}</span>
+                    <span className="flex shrink-0 items-baseline gap-1.5">
+                      {u.is_promo && u.original_price && <span className="text-[10px] leading-tight text-ink-soft line-through">{formatKobo(u.original_price)}</span>}
+                      <span className="text-[13px] leading-tight font-bold whitespace-nowrap text-[#a50006] tabular-nums">{formatKobo(u.price)}</span>
+                    </span>
+                  </button>
+                );
+              });
               const badge = count > 0 && <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#f40009] text-xs font-bold text-white" title="In this sale">{count}</span>;
               return view === "list" ? (
                 <div key={p.id} className={`flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0 ${low ? "opacity-60" : "hover:bg-[#fff8f8]"}`}>
@@ -362,7 +370,7 @@ function CounterPos() {
                     {badge}
                   </div>
                   {p.stock <= 0 && <p className="mt-1 text-[11px] font-medium text-[#c23a3a]">Out of stock</p>}
-                  <div className="mt-auto flex flex-wrap gap-1.5 pt-2">{prices}</div>
+                  <div className="mt-auto flex flex-col gap-1 pt-2">{prices}</div>
                 </div>
               );
             })}
@@ -416,7 +424,7 @@ function CounterPos() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] leading-tight font-semibold" title={l.product.name}>{l.product.name}</p>
                       <p className="truncate text-[11px] leading-tight text-ink-soft">
-                        {l.product.units.length > 1 && unitLabel(l.unit.name) ? `${l.unit.name} · ` : ""}
+                        {l.product.units.length > 1 && unitLabel(l.unit.name) ? <span className="capitalize">{l.unit.name.toLowerCase()} · </span> : ""}
                         {l.price < l.unit.price && <span className="mr-1 line-through">{formatKobo(l.unit.price)}</span>}{formatKobo(l.price)} each
                       </p>
                     </div>

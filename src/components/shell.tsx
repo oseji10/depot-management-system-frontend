@@ -90,7 +90,8 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const wide = pathname === "/pos"; // the till wants every pixel
+  // Pages are served with a trailing slash (/pos/), so compare without it.
+  const wide = pathname.replace(/\/+$/, "") === "/pos"; // the till wants every pixel
   // On the till the menu is tucked away on computers too (the menu button brings it back), so products and the sale get the room.
   const tuck = wide;
   const offline = useOffline();
@@ -259,7 +260,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
       {!isRep && <ScopeSwitcher />}
     </>
   );
-  const newSale = s.can("sales.create") && pathname !== "/pos";
+  const newSale = s.can("sales.create") && !wide;
 
   return (
     <div className={`min-h-dvh print:block ${tuck ? "" : "lg:grid lg:grid-cols-[16rem_1fr]"}`}>
