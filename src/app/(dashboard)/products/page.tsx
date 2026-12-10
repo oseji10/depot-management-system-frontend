@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { ImportProductsButton } from "../../../components/import-buttons";
 import { ProductThumb, shrinkImage, useProductImage } from "../../../components/product-image";
-import { Badge, Button, Field, Modal, MoneyField, PageHeader, SelectField, Stat, StatusBadge } from "../../../components/ui";
+import { Badge, Button, Field, Modal, MoneyField, PageHeader, SelectField, StatusBadge } from "../../../components/ui";
 import { formatKobo, formatNaira } from "../../../lib/format";
 import { downloadTemplate } from "../../../lib/spreadsheet";
 import { useSession } from "../../../hooks/session";
@@ -53,7 +53,78 @@ const I = {
 const filterClass =
   "min-h-11 rounded-xl border border-line bg-white px-3.5 text-sm shadow-sm transition hover:border-[#ff3b3f]/40 focus:border-[#ff3b3f] focus:outline-none focus:ring-4 focus:ring-[#ff3b3f]/15";
 
-type ProductSummary = { retail_value: number; inventory_value: number; units_sold: number; out_of_stock: number; products: number };
+type ProductSummary = {
+  retail_value: number; inventory_value: number; units_sold: number; out_of_stock: number; products: number;
+  in_stock?: number; in_stock_without_price?: number; in_stock_without_cost?: number;
+  /** Each product in stock and what it adds to the two values (kobo), biggest first. */
+  breakdown?: { id: number; name: string; stock: string; retail: number; inventory: number; has_price: boolean; has_cost: boolean }[];
+};
+
+/** ₦217.73m / ₦21.4k: short enough for a card at any width; the exact figure is shown under it. */
+const shortNaira = (kobo: number) => {
+  const n = kobo / 100;
+  const abs = Math.abs(n);
+  const [v, unit] = abs >= 1e9 ? [n / 1e9, "bn"] : abs >= 1e6 ? [n / 1e6, "m"] : abs >= 1e3 ? [n / 1e3, "k"] : [n, ""];
+  return `₦${v.toLocaleString("en-NG", { maximumFractionDigits: unit ? 2 : 0 })}${unit}`;
+};
+
+const CARD_TONE = {
+  red: "from-[#fff1f1] to-white text-[#c40008] ring-[#ffd6d8]",
+  blue: "from-[#eef4ff] to-white text-[#244a8f] ring-[#d6e2fb]",
+  amber: "from-[#fff7e8] to-white text-[#8a5a00] ring-[#f6e2b8]",
+  rose: "from-[#fdf0f3] to-white text-[#a3243f] ring-[#f5d3dc]",
+} as const;
+
+/** A figure at the top of the Products page. Clickable when it can explain itself. */
+function SummaryCard({ label, value, exact, note, tone, onClick }: { label: string; value: string; exact?: string; note?: ReactNode; tone: keyof typeof CARD_TONE; onClick?: () => void }) {
+  const body = (
+    <>
+      <p className="text-[11px] font-semibold tracking-wider text-ink-soft uppercase">{label}</p>
+      <p className={`mt-1.5 truncate text-2xl leading-tight font-bold tracking-tight tabular-nums sm:text-[1.7rem] ${CARD_TONE[tone].split(" ").find((c) => c.startsWith("text-"))}`} title={exact ?? value}>{value}</p>
+      {exact && <p className="truncate text-xs font-medium text-ink tabular-nums" title={exact}>{exact}</p>}
+      {note && <p className="mt-1 text-xs leading-snug text-ink-soft">{note}</p>}
+      {onClick && <p className="mt-2 text-xs font-semibold text-[#f40009]">See how it adds up →</p>}
+    </>
+  );
+  const cls = `min-w-0 rounded-2xl bg-gradient-to-b p-4 text-left ring-1 shadow-sm transition ${CARD_TONE[tone]}`;
+  return onClick
+    ? <button type="button" onClick={onClick} className={`${cls} hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-[#f40009]`}>{body}</button>
+    : <div className={cls}>{body}</div>;
+}
+
+/** Every product in stock with what it adds to the retail and inventory values, so the totals can be checked. */
+function ValueBreakdown({ data, onClose }: { data: ProductSummary; onClose: () => void }) {
+  const rows = data.breakdown ?? [];
+  return (
+    <Modal title="How the stock values add up" onClose={onClose} wide>
+      <p className="mb-3 text-sm text-ink-soft">
+        Each product in stock: what it would sell for at today&apos;s selling price, and what it cost (its average cost from deliveries, or the cost price on the product).
+        {(data.in_stock_without_price ?? 0) > 0 && <> <strong className="text-amber-800">{data.in_stock_without_price} with no selling price</strong> add nothing to the retail value.</>}
+        {(data.in_stock_without_cost ?? 0) > 0 && <> <strong className="text-amber-800">{data.in_stock_without_cost} with no cost</strong> add nothing to the inventory value.</>}
+      </p>
+      <div className="overflow-x-auto rounded-2xl border border-line">
+        <table className="w-full min-w-[36rem] text-left text-sm">
+          <thead className="bg-[#fff5f5] text-[11px] tracking-wider text-ink-soft uppercase">
+            <tr><th className="px-3 py-2 font-medium">Product</th><th className="px-3 py-2 text-right font-medium">In stock</th><th className="px-3 py-2 text-right font-medium">Retail value</th><th className="px-3 py-2 text-right font-medium">Inventory value</th></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td className="px-3 py-2 font-medium">{r.name}</td>
+                <td className="px-3 py-2 text-right whitespace-nowrap">{r.stock}</td>
+                <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{r.has_price ? formatKobo(r.retail) : <span className="text-amber-800">No price</span>}</td>
+                <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{r.has_cost ? formatKobo(r.inventory) : <span className="text-amber-800">No cost</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="border-t-2 border-line bg-paper font-semibold">
+            <tr><td className="px-3 py-2">Total ({rows.length} products)</td><td /><td className="px-3 py-2 text-right tabular-nums">{formatKobo(data.retail_value)}</td><td className="px-3 py-2 text-right tabular-nums">{formatKobo(data.inventory_value)}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </Modal>
+  );
+}
 
 const kindOf = (p: Product) => p.is_bundle ? "group" : p.kind ?? (p.sells_group && !p.sells_single ? "group" : p.sells_variations ? "variation" : "regular");
 
@@ -150,6 +221,7 @@ export default function ProductsPage() {
 
   const categories = useOptions("/product-categories");
   const summary = useQuery({ queryKey: ["products-summary"], queryFn: () => api<ProductSummary>("/products/summary") });
+  const [showValues, setShowValues] = useState(false);
   const [exporting, setExporting] = useState(false);
   const exportProducts = async () => {
     setExporting(true);
@@ -235,11 +307,16 @@ export default function ProductsPage() {
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Total retail value" value={summary.data ? formatKobo(summary.data.retail_value) : "…"} note="Stock on hand at selling price" />
-        <Stat label="Total inventory value" value={summary.data ? formatKobo(summary.data.inventory_value) : "…"} note="Stock on hand at cost" tone="blue" />
-        <Stat label="Products sold" value={summary.data ? summary.data.units_sold.toLocaleString("en-NG") : "…"} note="All time, counted the way they were sold" tone="amber" />
-        <Stat label="Out of stock" value={summary.data ? summary.data.out_of_stock.toLocaleString("en-NG") : "…"} note={summary.data ? `of ${summary.data.products.toLocaleString("en-NG")} active products` : undefined} tone="rose" />
+        <SummaryCard tone="red" label="Retail value" value={summary.data ? shortNaira(summary.data.retail_value) : "…"} exact={summary.data ? formatKobo(summary.data.retail_value) : undefined}
+          note={summary.data && (summary.data.in_stock_without_price ?? 0) > 0 ? <>Stock at selling price · <span className="text-amber-800">{summary.data.in_stock_without_price} unpriced</span></> : "Stock on hand at selling price"}
+          onClick={summary.data?.breakdown ? () => setShowValues(true) : undefined} />
+        <SummaryCard tone="blue" label="Inventory value" value={summary.data ? shortNaira(summary.data.inventory_value) : "…"} exact={summary.data ? formatKobo(summary.data.inventory_value) : undefined}
+          note={summary.data && (summary.data.in_stock_without_cost ?? 0) > 0 ? <>Stock at cost · <span className="text-amber-800">{summary.data.in_stock_without_cost} without a cost</span></> : "Stock on hand at cost"}
+          onClick={summary.data?.breakdown ? () => setShowValues(true) : undefined} />
+        <SummaryCard tone="amber" label="Products sold" value={summary.data ? summary.data.units_sold.toLocaleString("en-NG") : "…"} note="All time, counted the way they were sold" />
+        <SummaryCard tone="rose" label="Out of stock" value={summary.data ? summary.data.out_of_stock.toLocaleString("en-NG") : "…"} note={summary.data ? `of ${summary.data.products.toLocaleString("en-NG")} active products` : undefined} />
       </div>
+      {showValues && summary.data && <ValueBreakdown data={summary.data} onClose={() => setShowValues(false)} />}
 
       {/* Toolbar */}
       <div className="mb-4 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-surface p-3 shadow-sm">

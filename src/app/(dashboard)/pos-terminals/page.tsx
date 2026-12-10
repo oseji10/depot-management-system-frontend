@@ -26,6 +26,8 @@ export default function PosTerminalsPage() {
   const summary = useQuery({ queryKey: ["terminals", "summary", from, to], queryFn: () => api<TerminalSummary>(`/pos-terminals/summary?from=${from}&to=${to}`) });
   const list = useQuery({ queryKey: ["terminals", "list"], queryFn: () => api<{ data: PosTerminal[] }>("/pos-terminals") });
   const byId = new Map((list.data?.data ?? []).map((t) => [t.id, t]));
+  // The same terminal ID on two machines is almost always a typing mistake; payments could be matched to the wrong one.
+  const tidCount = (list.data?.data ?? []).reduce<Record<string, number>>((m, t) => (t.terminal_id ? { ...m, [t.terminal_id.trim().toUpperCase()]: (m[t.terminal_id.trim().toUpperCase()] ?? 0) + 1 } : m), {});
 
   return (
     <>
@@ -59,6 +61,12 @@ export default function PosTerminalsPage() {
               <td className="px-4 py-3.5">
                 <Link href={`/pos-terminals/view?id=${t.id}`} className="font-semibold text-[#f40009] hover:underline">{t.name}</Link>
                 <p className="text-xs text-ink-soft">{[t.provider, t.terminal_id && `TID ${t.terminal_id}`].filter(Boolean).join(" · ") || "–"}{!t.is_active && " · inactive"}</p>
+                {byId.get(t.id)?.assignee && (
+                  <p className="mt-1 text-xs font-medium text-amber-800">Carried by {byId.get(t.id)!.assignee!.name}: only they can take payments on it, so the till does not list it.</p>
+                )}
+                {t.terminal_id && (tidCount[t.terminal_id.trim().toUpperCase()] ?? 0) > 1 && (
+                  <p className="mt-1 text-xs font-medium text-[#c23a3a]">Another terminal has the same TID. Check the number on the machine.</p>
+                )}
               </td>
               <td className="px-4 py-3.5">{t.branch ?? <span className="text-ink-soft">Any branch</span>}</td>
               <td className="px-4 py-3.5 text-right">{t.payments}</td>
