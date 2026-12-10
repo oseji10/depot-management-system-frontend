@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { Card, ICON, PageHeader, SearchBox, SelectField, TableCard, TableEmpty, TableError, TableLoading, Toolbar, theadClass, thClass } from "../../../../components/ui";
+import { ICON, Stat, PageHeader, SearchBox, SelectField, TableCard, TableEmpty, TableError, TableLoading, Toolbar, theadClass, thClass } from "../../../../components/ui";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import { whatsappNumber } from "../../../../lib/customer-insights";
@@ -35,9 +35,10 @@ export default function AgingPage() {
       <PageHeader title="Who owes us" description="Unpaid sales grouped by how long they have been open. Send a WhatsApp reminder in one tap." />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Card><p className="text-sm text-ink-soft">Total owed</p><p className="mt-0.5 text-2xl font-bold">{formatKobo(d?.summary.total ?? 0)}</p><p className="text-xs text-ink-soft">{d?.summary.customers ?? 0} customers</p></Card>
-        {COLS.map((c) => (
-          <Card key={c.key}><p className="text-sm text-ink-soft">{c.label}</p><p className={`mt-0.5 text-xl font-bold ${c.key === "d90_plus" && (d?.summary.d90_plus ?? 0) > 0 ? "text-[#c23a3a]" : ""}`}>{formatKobo(d?.summary[c.key] ?? 0)}</p></Card>
+        <Stat label="Total owed" value={formatKobo(d?.summary.total ?? 0)} note={`${d?.summary.customers ?? 0} customers`} tone="red" />
+        {COLS.map((c, i) => (
+          <Stat key={c.key} label={c.label} value={formatKobo(d?.summary[c.key] ?? 0)}
+            tone={c.key === "d90_plus" && (d?.summary.d90_plus ?? 0) > 0 ? "rose" : (["good", "blue", "amber", "rose"] as const)[i % 4]} />
         ))}
       </div>
 

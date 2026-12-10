@@ -384,28 +384,61 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   return <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-[#c23a3a]">{children}</p>;
 }
 
-/** A headline figure: label, big value, optional note. `tone` tints the icon chip. */
+/** Colours of the headline cards: a soft tinted background, a matching ring and the colour of the big figure. */
+export const STAT_TONE = {
+  green: { card: "from-[#fff1f1] to-white ring-[#ffd6d8]", value: "text-[#c40008]", chip: "bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" },
+  red: { card: "from-[#fff1f1] to-white ring-[#ffd6d8]", value: "text-[#c40008]", chip: "bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" },
+  blue: { card: "from-[#eef4ff] to-white ring-[#d6e2fb]", value: "text-[#244a8f]", chip: "bg-sky-50 text-sky-700 ring-sky-200" },
+  amber: { card: "from-[#fff7e8] to-white ring-[#f6e2b8]", value: "text-[#8a5a00]", chip: "bg-amber-50 text-amber-700 ring-amber-200" },
+  rose: { card: "from-[#fdf0f3] to-white ring-[#f5d3dc]", value: "text-[#a3243f]", chip: "bg-rose-50 text-rose-700 ring-rose-200" },
+  good: { card: "from-[#ecf8f1] to-white ring-[#c9ead7]", value: "text-[#17663a]", chip: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  neutral: { card: "from-[#f6f6f8] to-white ring-line", value: "text-ink", chip: "bg-paper text-ink-soft ring-line" },
+} as const;
+export type StatTone = keyof typeof STAT_TONE;
+
+/**
+ * "₦217,727,150.00" → "₦217.73m", so a big amount fits a card on any screen. The exact figure is shown under it.
+ * Anything that is not a long naira amount is left as it is.
+ */
+export function shortMoney(text: string): string | null {
+  const m = /^(-?)₦\s?([\d,]+(?:\.\d+)?)$/.exec(text.trim());
+  if (!m || text.trim().length < 13) return null;
+  const n = Number(m[2].replace(/,/g, ""));
+  const [v, unit] = n >= 1e9 ? [n / 1e9, "bn"] : n >= 1e6 ? [n / 1e6, "m"] : [n / 1e3, "k"];
+  return `${m[1]}₦${v.toLocaleString("en-NG", { maximumFractionDigits: 2 })}${unit}`;
+}
+
+/**
+ * A headline figure card: small capital label, big coloured value, optional note and icon. A long naira amount is
+ * shortened (₦217.73m) with the exact amount under it. With `href` or `onClick` the card is a link or button and shows
+ * `action` (e.g. "See how it adds up →").
+ */
 export function Stat({
-  label, value, note, icon, tone = "green", href,
-}: { label: string; value: ReactNode; note?: ReactNode; icon?: string; tone?: "green" | "amber" | "blue" | "rose"; href?: string }) {
-  const chip = {
-    green: "bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20",
-    amber: "bg-amber-50 text-amber-700 ring-amber-200",
-    blue: "bg-sky-50 text-sky-700 ring-sky-200",
-    rose: "bg-rose-50 text-rose-700 ring-rose-200",
-  }[tone];
+  label, value, exact, note, icon, tone = "green", href, onClick, action,
+}: {
+  label: string; value: ReactNode; exact?: string; note?: ReactNode; icon?: string; tone?: StatTone;
+  href?: string; onClick?: () => void; action?: string;
+}) {
+  const t = STAT_TONE[tone] ?? STAT_TONE.green;
+  const short = typeof value === "string" ? shortMoney(value) : null;
+  const full = exact ?? (short ? (value as string) : undefined);
   const body = (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-ink-soft">{label}</p>
-        {icon && <span className={`grid size-8 shrink-0 place-items-center rounded-xl ring-1 sm:size-9 ${chip}`}><Svg d={icon} className="size-[18px]" /></span>}
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-[11px] leading-snug font-semibold tracking-wider text-ink-soft uppercase">{label}</p>
+        {icon && <span className={`grid size-8 shrink-0 place-items-center rounded-xl ring-1 ${t.chip}`}><Svg d={icon} className="size-[17px]" /></span>}
       </div>
-      <p className="mt-2 text-lg leading-tight font-bold tracking-tight break-words sm:text-[1.65rem] sm:leading-none">{value}</p>
-      {note && <p className="mt-2 text-xs text-ink-soft">{note}</p>}
+      <p className={`mt-1.5 line-clamp-2 text-2xl leading-tight font-bold tracking-tight break-words tabular-nums sm:text-[1.7rem] ${t.value}`} title={typeof value === "string" ? full ?? value : undefined}>{short ?? value}</p>
+      {full && <p className="truncate text-xs font-medium text-ink tabular-nums" title={full}>{full}</p>}
+      {note && <div className="mt-1 text-xs leading-snug text-ink-soft">{note}</div>}
+      {action && (href || onClick) && <p className="mt-2 text-xs font-semibold text-[#f40009]">{action}</p>}
     </>
   );
-  const cls = "block min-w-0 rounded-2xl border border-line bg-surface p-3.5 shadow-sm transition sm:p-5";
-  return href ? <a href={href} className={`${cls} hover:border-[#ff3b3f]/40 hover:shadow-md`}>{body}</a> : <div className={cls}>{body}</div>;
+  const cls = `block min-w-0 rounded-2xl bg-gradient-to-b p-4 text-left shadow-sm ring-1 transition ${t.card}`;
+  const hover = "hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-[#f40009]";
+  if (href) return <a href={href} className={`${cls} ${hover}`}>{body}</a>;
+  if (onClick) return <button type="button" onClick={onClick} className={`${cls} ${hover}`}>{body}</button>;
+  return <div className={cls}>{body}</div>;
 }
 
 /** Pill filters, e.g. Paid / Part paid / Unpaid. */

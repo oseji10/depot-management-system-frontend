@@ -7,7 +7,7 @@ import { api } from "../lib/api";
 import { formatDate, formatDateTime, formatNaira } from "../lib/format";
 import type { Pack } from "../lib/types";
 import { MOVEMENT_LABEL, STATUS_LABEL, formatQty } from "../lib/units";
-import { Badge, Modal } from "./ui";
+import { Badge, Modal, Stat } from "./ui";
 
 type Detail = {
   product: { id: number; name: string; sku: string; size_label: string | null; category: string | null; base_unit: string | null; pack: Pack | null; packs: Pack[] };
@@ -35,9 +35,9 @@ export function StockProductPanel({ productId, name, onClose }: { productId: num
           <p className="-mt-2 text-sm text-ink-soft">{[d.product.sku, d.product.size_label, d.product.category].filter(Boolean).join(" · ")}</p>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Saleable now" value={qty(total)} note={d.where.length > 1 ? `in ${d.where.length} warehouses` : d.where[0]?.warehouse ?? "Nothing in stock"} />
-            <Stat label="Deliveries" value={d.supply_summary.deliveries.toLocaleString("en-NG")} note={d.supply_summary.last_received_on ? `Last on ${formatDate(d.supply_summary.last_received_on)}` : "None yet"} />
-            <Stat label="Received in all" value={qty(d.supply_summary.received_base)} note={d.supply_summary.value !== null ? `Worth ${formatNaira(d.supply_summary.value)}` : d.supply_summary.suppliers.join(", ") || "–"} />
+            <Stat tone="red" label="Saleable now" value={qty(total)} note={d.where.length > 1 ? `in ${d.where.length} warehouses` : d.where[0]?.warehouse ?? "Nothing in stock"} />
+            <Stat tone="blue" label="Deliveries" value={d.supply_summary.deliveries.toLocaleString("en-NG")} note={d.supply_summary.last_received_on ? `Last on ${formatDate(d.supply_summary.last_received_on)}` : "None yet"} />
+            <Stat tone="good" label="Received in all" value={qty(d.supply_summary.received_base)} note={d.supply_summary.value !== null ? `Worth ${formatNaira(d.supply_summary.value)}` : d.supply_summary.suppliers.join(", ") || "–"} />
           </div>
 
           {d.where.length > 0 && (
@@ -133,15 +133,5 @@ export function StockProductPanel({ productId, name, onClose }: { productId: num
         </div>
       )}
     </Modal>
-  );
-}
-
-function Stat({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-white p-4">
-      <p className="text-xs font-medium text-ink-soft">{label}</p>
-      <p className="mt-1 text-xl font-bold tracking-tight break-words">{value}</p>
-      <p className="mt-0.5 truncate text-xs text-ink-soft">{note}</p>
-    </div>
   );
 }

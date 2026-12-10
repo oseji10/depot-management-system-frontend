@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Badge, Button, ErrorNote, Field, Modal, MoneyField, PageHeader, SelectField, TableEmpty, TableError, TableLoading } from "../../../components/ui";
+import { Badge, Button, ErrorNote, Stat, Field, Modal, MoneyField, PageHeader, SelectField, TableEmpty, TableError, TableLoading } from "../../../components/ui";
 import { useSession } from "../../../hooks/session";
 import { api } from "../../../lib/api";
 import { formatDate, formatKobo, koboToInput, nairaToKobo } from "../../../lib/format";
@@ -62,12 +62,11 @@ export default function OvertimePage() {
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         {(["pending", "approved", "paid"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setStatus(status === k ? "" : k)}
-            className={`rounded-2xl border bg-surface p-4 text-left shadow-sm transition ${status === k ? "border-[#f40009]" : "border-line hover:border-ink-soft/40"}`}>
-            <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">{LABEL[k]}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums">{formatKobo(t[k]?.amount ?? 0)}</p>
-            <p className="text-sm text-ink-soft">{t[k]?.count ?? 0} entr{(t[k]?.count ?? 0) === 1 ? "y" : "ies"}{(t[k]?.sundays ?? 0) > 0 ? ` · ${t[k]?.sundays} Sunday${t[k]?.sundays === 1 ? "" : "s"}` : ""}</p>
-          </button>
+          <div key={k} className={`rounded-2xl ${status === k ? "ring-2 ring-[#f40009]" : ""}`}>
+            <Stat label={LABEL[k]} value={formatKobo(t[k]?.amount ?? 0)} tone={k === "pending" ? "amber" : k === "approved" ? "blue" : "good"}
+              onClick={() => setStatus(status === k ? "" : k)} action={status === k ? "Showing these · show all" : "Show these →"}
+              note={`${t[k]?.count ?? 0} entr${(t[k]?.count ?? 0) === 1 ? "y" : "ies"}${(t[k]?.sundays ?? 0) > 0 ? ` · ${t[k]?.sundays} Sunday${t[k]?.sundays === 1 ? "" : "s"}` : ""}`} />
+          </div>
         ))}
       </div>
 

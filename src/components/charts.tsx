@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatKobo } from "../lib/format";
+import { Stat as UiStat, type StatTone } from "./ui";
 
 /* Chart colours are tokens so light and dark swap in one place. The categorical order is fixed and never cycled; the
    single-measure charts use the brand red. */
@@ -77,15 +78,9 @@ export function Delta({ now, before, upIsGood = true }: { now: number; before: n
   );
 }
 
-export function Stat({ label, value, delta, hint }: { label: string; value: string; delta?: ReactNode; hint?: string }) {
-  return (
-    <div className="viz min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <p className="text-[13px] font-medium text-ink-soft">{label}</p>
-      <p className="mt-1 text-lg font-bold tracking-tight break-words sm:text-2xl" title={value}>{value}</p>
-      {delta && <p className="mt-1 text-xs">{delta}</p>}
-      {hint && <p className="mt-1 text-xs text-ink-soft">{hint}</p>}
-    </div>
-  );
+export function Stat({ label, value, delta, hint, tone = "neutral" }: { label: string; value: string; delta?: ReactNode; hint?: string; tone?: StatTone }) {
+  // The same card as everywhere else (components/ui Stat), with the change against the previous period under it.
+  return <UiStat label={label} value={value} tone={tone} note={(delta || hint) && <>{delta && <span className="block">{delta}</span>}{hint && <span className="block">{hint}</span>}</>} />;
 }
 
 

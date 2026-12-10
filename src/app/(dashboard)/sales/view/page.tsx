@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, Card, ErrorNote, Field, ICON, Modal, MoneyField, PageHeader, SelectField, Svg, TableCard, theadClass, thClass } from "../../../../components/ui";
+import { Badge, Button, Stat, ErrorNote, Field, ICON, Modal, MoneyField, PageHeader, SelectField, Svg, TableCard, theadClass, thClass } from "../../../../components/ui";
 import { useSession } from "../../../../hooks/session";
 import { ApiError, api } from "../../../../lib/api";
 import { formatDateTime, formatKobo, koboToInput, nairaToKobo } from "../../../../lib/format";
@@ -75,9 +75,10 @@ function SaleDetailPage() {
       )}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Card><p className="text-sm text-ink-soft">Total</p><p className="mt-0.5 text-2xl font-bold">{formatKobo(sale.total + (sale.deposit_total ?? 0))}</p>{(sale.deposit_total ?? 0) > 0 && <p className="mt-1 text-xs text-ink-soft">includes {formatKobo(sale.deposit_total ?? 0)} container deposit</p>}{sale.discount_total > 0 && <p className="mt-1 text-xs text-ink-soft">after {formatKobo(sale.discount_total)} discount</p>}</Card>
-        <Card><p className="text-sm text-ink-soft">Paid</p><p className="mt-0.5 text-2xl font-bold text-[#f40009]">{formatKobo(live ? sale.amount_paid : 0)}</p></Card>
-        <Card><p className="text-sm text-ink-soft">Still owed</p><p className={`mt-0.5 text-2xl font-bold ${sale.balance_due > 0 ? "text-amber-700" : ""}`}>{formatKobo(sale.balance_due)}</p></Card>
+        <Stat label="Total" value={formatKobo(sale.total + (sale.deposit_total ?? 0))} tone="neutral"
+          note={((sale.deposit_total ?? 0) > 0 || sale.discount_total > 0) && <>{(sale.deposit_total ?? 0) > 0 && <span className="block">includes {formatKobo(sale.deposit_total ?? 0)} container deposit</span>}{sale.discount_total > 0 && <span className="block">after {formatKobo(sale.discount_total)} discount</span>}</>} />
+        <Stat label="Paid" value={formatKobo(live ? sale.amount_paid : 0)} tone="red" />
+        <Stat label="Still owed" value={formatKobo(sale.balance_due)} tone={sale.balance_due > 0 ? "amber" : "good"} />
       </div>
 
       <TableCard min="36rem">
