@@ -22,6 +22,7 @@ import { usePayTo } from "../../../hooks/pay-to";
 import { EmptiesPanel } from "../../../components/empties-panel";
 import { emptiesPayload, emptiesPlan } from "../../../lib/empties";
 import { ProductThumb } from "../../../components/product-image";
+import { printInPlace } from "../../../lib/print-frame";
 import type { Customer, MyVan, Paginated, PosCatalogue, PosProduct, PosUnit, Sale, Warehouse, MixLayoutChoice } from "../../../lib/types";
 
 type CartLine = { key: string; product: PosProduct; unit: PosUnit; qty: number; price: number; mix?: { layoutId: number; group: string; label: string } };
@@ -65,6 +66,13 @@ function CounterPos() {
   const [returned, setReturned] = useState<Record<number, number>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [done, setDone] = useState<{ sale: Sale; change: number } | null>(null);
+  const [printing, setPrinting] = useState(false);
+  // Print the receipt over this tab (no new tab): the receipt loads in a hidden frame and opens the print dialog here.
+  const printReceipt = (id: number) => {
+    setPrinting(true);
+    printInPlace(`/sales/receipt/?id=${id}`, () => setTimeout(() => setPrinting(false), 1500));
+    setTimeout(() => setPrinting(false), 8000);
+  };
   const [errors, setErrors] = useState<Record<string, string[]>>({});
 
   // Van Salesmen sell from their own van only; everyone else picks a warehouse.
@@ -352,6 +360,7 @@ function CounterPos() {
               const badge = count > 0 && <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#f40009] text-xs font-bold text-white" title="In this sale">{count}</span>;
               return view === "list" ? (
                 <div key={p.id} className={`flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0 ${low ? "opacity-60" : "hover:bg-[#fff8f8]"}`}>
+                  <ProductThumb url={p.image_url} name={p.name} className="size-10 shrink-0 rounded-lg" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{p.name}</p>
                     <p className="truncate text-xs text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}{p.stock <= 0 && <span className="ml-1 font-medium text-[#c23a3a]">· Out of stock</span>}</p>
@@ -362,7 +371,7 @@ function CounterPos() {
               ) : (
                 <div key={p.id} className={`flex flex-col rounded-2xl border bg-surface p-3 shadow-sm transition ${low ? "border-line opacity-70" : "border-line hover:border-[#ff3b3f]/40 hover:shadow-md"}`}>
                   <div className="flex items-start gap-2">
-                    <ProductThumb url={p.image_url} name={p.name} className="size-9 rounded-lg" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
+                    <ProductThumb url={p.image_url} name={p.name} className="size-14 shrink-0 rounded-xl" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-[13.5px] leading-snug font-semibold">{p.name}</p>
                       <p className="truncate text-[11px] text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}</p>
@@ -563,7 +572,7 @@ function CounterPos() {
             {done.sale.balance_due > 0 && <p className="mx-auto mt-4 max-w-xs rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">{formatKobo(done.sale.balance_due)} put on {done.sale.customer?.name}&apos;s account</p>}
           </div>
           <div className="mt-6 grid gap-2 sm:grid-cols-2">
-            <a href={`/sales/receipt?id=${done.sale.id}&print=1`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold shadow-sm transition hover:border-[#ff3b3f]/40 hover:bg-[#fff5f5]"><Svg d={ICON.print} /> Print receipt</a>
+            <button type="button" onClick={() => printReceipt(done.sale.id)} disabled={printing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold shadow-sm transition hover:border-[#ff3b3f]/40 hover:bg-[#fff5f5] disabled:opacity-60"><Svg d={ICON.print} /> {printing ? "Preparing…" : "Print receipt"}</button>
             <Button onClick={() => { setDone(null); focusIfDesktop(searchRef.current); }}>New sale</Button>
           </div>
           <ReceiptShareButton className="mt-2 w-full" sale={done.sale} store={s.store} payTo={payTo} />
