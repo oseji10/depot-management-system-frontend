@@ -211,7 +211,7 @@ export type OnHandRow = {
 
 export type LowStockRow = {
   warehouse: { id: number; name: string };
-  product: { id: number; name: string; sku: string };
+  product: { id: number; name: string; sku: string; base_unit?: string | null; pack?: Pack | null; packs?: Pack[] };
   saleable: number;
   min_quantity: number;
   shortfall: number;
@@ -628,6 +628,8 @@ export type PosUnit = {
 export type PosProduct = {
   id: number;
   name: string;
+  /** An older bundle: its stock is what its products can make. */
+  is_bundle?: boolean;
   sku: string;
   brand: string | null;
   size_label: string | null;

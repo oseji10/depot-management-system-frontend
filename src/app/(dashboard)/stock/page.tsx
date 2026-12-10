@@ -8,6 +8,7 @@ import { useOptions } from "../../../hooks/options";
 import { api } from "../../../lib/api";
 import type { LowStockRow, OnHandRow, Paginated } from "../../../lib/types";
 import { formatQty, unitLabel } from "../../../lib/units";
+import { StockProductPanel } from "../../../components/stock-product-panel";
 
 const selectClass = "min-h-11 rounded-xl border border-line bg-white px-3.5 text-sm shadow-sm transition hover:border-[#ff3b3f]/40 focus:border-[#ff3b3f] focus:outline-none focus:ring-4 focus:ring-[#ff3b3f]/15";
 
@@ -20,6 +21,8 @@ export default function StockOnHandPage() {
   const deferred = useDeferredValue(search);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<OnHandRow | null>(null);
+  // The product whose details (where it is, supply history, movements) are open.
+  const [viewing, setViewing] = useState<{ id: number; name: string } | null>(null);
 
   const warehouses = useOptions("/warehouses");
   const categories = useOptions("/product-categories");
@@ -104,7 +107,10 @@ export default function StockOnHandPage() {
                 {all.data?.data.map((r) => (
                   <tr key={`${r.warehouse.id}:${r.product.id}`}>
                     <td className="px-4 py-3">
-                      <p className="font-medium">{r.product.name} {r.is_low && <Badge tone="bad">Low</Badge>}</p>
+                      <p className="font-medium">
+                        <button type="button" onClick={() => setViewing({ id: r.product.id, name: r.product.name })} className="text-left hover:text-[#f40009] hover:underline" title="See where it is, its supply history and movements">{r.product.name}</button>
+                        {r.is_low && <> <Badge tone="bad">Low</Badge></>}
+                      </p>
                       <p className="text-xs text-ink-soft">{[r.product.sku, r.product.size_label, r.product.category].filter(Boolean).join(" · ")}</p>
                     </td>
                     <td className="px-4 py-3">{r.warehouse.name}</td>
@@ -154,11 +160,11 @@ export default function StockOnHandPage() {
               )}
               {low.data?.data.map((r) => (
                 <tr key={`${r.warehouse.id}:${r.product.id}`}>
-                  <td className="px-4 py-3"><p className="font-medium">{r.product.name}</p><p className="text-xs text-ink-soft">{r.product.sku}</p></td>
+                  <td className="px-4 py-3"><button type="button" onClick={() => setViewing({ id: r.product.id, name: r.product.name })} className="text-left font-medium hover:text-[#f40009] hover:underline">{r.product.name}</button><p className="text-xs text-ink-soft">{r.product.sku}</p></td>
                   <td className="px-4 py-3">{r.warehouse.name}</td>
-                  <td className="px-4 py-3 text-right">{r.saleable}</td>
-                  <td className="px-4 py-3 text-right">{r.min_quantity}</td>
-                  <td className="px-4 py-3 text-right font-medium text-[#c23a3a]">{r.shortfall}</td>
+                  <td className="px-4 py-3 text-right">{formatQty(r.saleable, r.product.base_unit ?? null, r.product.pack, r.product.packs)}</td>
+                  <td className="px-4 py-3 text-right">{formatQty(r.min_quantity, r.product.base_unit ?? null, r.product.pack, r.product.packs)}</td>
+                  <td className="px-4 py-3 text-right font-medium text-[#c23a3a]">{formatQty(r.shortfall, r.product.base_unit ?? null, r.product.pack, r.product.packs)}</td>
                 </tr>
               ))}
             </tbody>
@@ -167,6 +173,7 @@ export default function StockOnHandPage() {
       )}
 
       {editing && <ReorderModal row={editing} onClose={() => setEditing(null)} />}
+      {viewing && <StockProductPanel productId={viewing.id} name={viewing.name} onClose={() => setViewing(null)} />}
     </>
   );
 }

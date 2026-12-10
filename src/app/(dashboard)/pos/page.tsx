@@ -1,6 +1,6 @@
 "use client";
 
-import { unitLabel } from "../../../lib/units";
+import { formatQty, unitLabel } from "../../../lib/units";
 import { useInView } from "../../../hooks/in-view";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -24,6 +24,22 @@ import { emptiesPayload, emptiesPlan } from "../../../lib/empties";
 import { ProductThumb } from "../../../components/product-image";
 import { printInPlace } from "../../../lib/print-frame";
 import type { Customer, MyVan, Paginated, PosCatalogue, PosProduct, PosUnit, Sale, Warehouse, MixLayoutChoice } from "../../../lib/types";
+
+/**
+ * What is left of a product here, after what is already in the sale, in the ways it is sold ("12 full packs + 1 half
+ * pack"), never in pieces. A product sold one way shows a plain number. Null for bundles (their stock is their parts').
+ */
+function leftText(p: PosProduct, left: number): string | null {
+  if (p.is_bundle) return null;
+  const ways = p.units.filter((u) => !u.is_group);
+  if (ways.length === 0) return null;
+  if (ways.length === 1) {
+    const n = Math.floor((left / Math.max(1, ways[0].factor)) * 100) / 100;
+    return n.toLocaleString("en-NG");
+  }
+  const single = ways.find((u) => u.factor === 1);
+  return formatQty(left, single ? single.name : null, null, ways.filter((u) => u.factor > 1).map((u) => ({ name: u.name, factor: u.factor }))).toLowerCase();
+}
 
 type CartLine = { key: string; product: PosProduct; unit: PosUnit; qty: number; price: number; mix?: { layoutId: number; group: string; label: string } };
 type Method = keyof typeof METHOD_PAY_LABEL;
@@ -344,6 +360,7 @@ function CounterPos() {
               const inCart = cart.filter((l) => l.product.id === p.id && !l.unit.is_group).reduce((n, l) => n + l.qty * l.unit.factor, 0);
               const left = p.stock - inCart;
               const low = left <= 0;
+              const remaining = low ? null : leftText(p, left);
               const count = cart.filter((l) => l.product.id === p.id).reduce((n, l) => n + l.qty, 0);
               // Cards: one row per way it is sold (name left, price right), so 3 or more variations never squeeze.
               // List: compact chips side by side.
@@ -370,7 +387,8 @@ function CounterPos() {
                   <ProductThumb url={p.image_url} name={p.name} fit="contain" className="size-14 shrink-0 rounded-lg" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{p.name}</p>
-                    <p className="truncate text-xs text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}{p.stock <= 0 && <span className="ml-1 font-medium text-[#c23a3a]">· Out of stock</span>}</p>
+                    <p className="truncate text-xs text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}{low && <span className="ml-1 font-medium text-[#c23a3a]">· Out of stock</span>}</p>
+                    {remaining && <p className="truncate text-xs font-medium text-emerald-700" title={`${remaining} left`}>{remaining} left</p>}
                   </div>
                   {badge}
                   <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{prices}</div>
@@ -386,7 +404,8 @@ function CounterPos() {
                     <p className="line-clamp-2 text-[13.5px] leading-snug font-semibold">{p.name}</p>
                     <p className="truncate text-[11px] text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}</p>
                   </div>
-                  {p.stock <= 0 && <p className="mt-1 text-[11px] font-medium text-[#c23a3a]">Out of stock</p>}
+                  {low ? <p className="mt-1 text-[11px] font-medium text-[#c23a3a]">Out of stock</p>
+                    : remaining && <p className="mt-1 truncate text-[11px] font-medium text-emerald-700" title={`${remaining} left`}>{remaining} left</p>}
                   <div className="mt-auto flex flex-col gap-1 pt-2">{prices}</div>
                 </div>
               );
