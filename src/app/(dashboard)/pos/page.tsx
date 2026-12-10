@@ -224,9 +224,16 @@ function CounterPos() {
       (p) => (!category || p.category_id === category) && (!term || `${p.name} ${p.sku} ${p.size_label ?? ""} ${p.brand ?? ""}`.toLowerCase().includes(term)),
     );
   }, [catalogue.data, search, category]);
+  // In stock but with no selling price: shown (greyed out) so the cashier can find them and knows why they can't be sold.
+  const unpriced = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (catalogue.data?.unpriced ?? []).filter(
+      (p) => (!category || p.category_id === category) && (!term || `${p.name} ${p.sku ?? ""} ${p.size_label ?? ""}`.toLowerCase().includes(term)),
+    );
+  }, [catalogue.data, search, category]);
 
   const categories = useMemo(() => {
-    const used = new Set(catalogue.data?.products.map((p) => p.category_id));
+    const used = new Set([...(catalogue.data?.products ?? []), ...(catalogue.data?.unpriced ?? [])].map((p) => p.category_id));
     return (catalogue.data?.categories ?? []).filter((c) => used.has(c.id));
   }, [catalogue.data]);
 
@@ -325,7 +332,7 @@ function CounterPos() {
           </div>
         ) : !warehouseList.length ? (
           <ErrorNote>No warehouse is available to sell from. Ask an administrator to set one up.</ErrorNote>
-        ) : products.length === 0 ? (
+        ) : products.length === 0 && unpriced.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line bg-surface py-16 text-center">
             <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#ffe9ea] text-[#f40009]"><Svg d={ICON.search} className="size-7" /></span>
             <p className="mt-4 font-semibold">{catalogue.data?.products.length ? "Nothing matches your search" : "No products have a price yet"}</p>
@@ -384,6 +391,24 @@ function CounterPos() {
                 </div>
               );
             })}
+            {unpriced.map((p) => view === "list" ? (
+              <div key={`np-${p.id}`} className="flex items-center gap-3 border-b border-line bg-paper/60 px-3 py-2 last:border-b-0" title={p.why}>
+                <ProductThumb url={p.image_url} name={p.name} fit="contain" className="size-14 shrink-0 rounded-lg opacity-60" fallbackClass="bg-paper text-ink-soft ring-line" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-ink-soft">{p.name}</p>
+                  <p className="truncate text-xs text-amber-800">No selling price yet{p.why ? ` · ${p.why}` : ""}</p>
+                </div>
+                {s.can("products.manage") && <Link href="/products" className="shrink-0 text-xs font-semibold text-[#f40009] hover:underline">Set price</Link>}
+              </div>
+            ) : (
+              <div key={`np-${p.id}`} className="flex flex-col rounded-2xl border border-dashed border-amber-300 bg-paper/60 p-3" title={p.why}>
+                <ProductThumb url={p.image_url} name={p.name} fit="contain" className="h-32 w-full rounded-xl text-4xl opacity-60" fallbackClass="bg-paper text-ink-soft ring-line" />
+                <p className="mt-2 line-clamp-2 text-[13.5px] leading-snug font-semibold text-ink-soft">{p.name}</p>
+                <p className="truncate text-[11px] text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}</p>
+                <p className="mt-auto pt-2 text-xs font-semibold text-amber-800">No selling price yet, so it can&apos;t be sold.</p>
+                {s.can("products.manage") && <Link href="/products" className="mt-1 text-xs font-semibold text-[#f40009] hover:underline">Set its price on the Products page →</Link>}
+              </div>
+            ))}
           </div>
         )}
       </section>

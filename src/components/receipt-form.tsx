@@ -176,6 +176,10 @@ export function ReceiptForm({ initial }: { initial: ReceiptInitial }) {
           const err = errors[`lines.${i}.delivered`]?.[0] ?? errors[`lines.${i}.reason`]?.[0] ?? errors[`lines.${i}.unit_id`]?.[0] ?? errors[`lines.${i}.product_id`]?.[0] ?? errors[`lines.${i}.unit_cost`]?.[0] ?? errors[`lines.${i}.purchase_order_line_id`]?.[0] ?? errors[`lines.${i}.expiry_date`]?.[0];
           const units = receiveUnits(l.product as Product | null);
           const flagged = int(l.damaged) + int(l.rejected) > 0;
+          // What one "Delivered" means for this line. A product with no variations yet is counted in single items (its
+          // hidden piece): say so plainly, so 377 crates are never entered as 377 bottles.
+          const single = !!l.product && !l.poLineId && (isPieceName(l.unitName) || units.every((u) => u.is_base && isPieceName(u.unit?.name)));
+          const countedIn = single ? "single items" : l.unitName ? (/s$/i.test(l.unitName) ? l.unitName : `${l.unitName}s`) : "";
 
           return (
             <div key={i} className="rounded-2xl border border-line bg-surface shadow-sm p-4">
@@ -196,8 +200,14 @@ export function ReceiptForm({ initial }: { initial: ReceiptInitial }) {
                 </div>
               )}
 
+              {single && (
+                <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <strong>{l.product?.name}</strong> has no variations yet, so these numbers are <strong>single items</strong> (e.g. bottles), not crates or packs, and Cost is per single item.
+                  If you are receiving crates or packs, add its variations first on the <a href="/products" target="_blank" rel="noreferrer" className="font-semibold underline">Products page</a> (e.g. Full crate = 24), then choose the product again here.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <label className="text-sm font-medium">Delivered<input inputMode="numeric" value={l.delivered} onChange={(e) => patch(i, { delivered: digits(e.target.value) })} className={`${num} mt-1 font-normal`} /></label>
+                <label className="text-sm font-medium">Delivered{countedIn && <span className="font-normal text-ink-soft"> · {countedIn.toLowerCase()}</span>}<input inputMode="numeric" value={l.delivered} onChange={(e) => patch(i, { delivered: digits(e.target.value) })} className={`${num} mt-1 font-normal`} /></label>
                 <label className="text-sm font-medium">Damaged<input inputMode="numeric" value={l.damaged} onChange={(e) => patch(i, { damaged: digits(e.target.value) })} className={`${num} mt-1 font-normal`} /></label>
                 <label className="text-sm font-medium">Rejected<input inputMode="numeric" value={l.rejected} onChange={(e) => patch(i, { rejected: digits(e.target.value) })} className={`${num} mt-1 font-normal`} /></label>
                 <div className="text-sm font-medium">Accepted<p className={`mt-1 flex min-h-11 items-center justify-end rounded-xl bg-paper px-2 font-semibold ${acc < 0 ? "text-[#c23a3a]" : "text-[#f40009]"}`}>{l.delivered === "" ? "–" : acc}</p></div>

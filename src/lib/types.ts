@@ -649,7 +649,7 @@ export type PosCatalogue = {
   containers?: ContainerType[];
   terminals?: TerminalChoice[];
   transfer_accounts?: TransferAccount[];
-  unpriced?: { id: number; name: string; why?: string }[];
+  unpriced?: { id: number; name: string; why?: string; sku?: string | null; size_label?: string | null; category_id?: number; image_url?: string | null }[];
   mix_layouts?: MixLayoutChoice[];
 };
 
