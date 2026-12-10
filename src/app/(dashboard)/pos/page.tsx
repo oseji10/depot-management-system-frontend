@@ -50,6 +50,11 @@ function CounterPos() {
   const [chosen, setChosen] = useState(false); // the person has said where they sell from, this visit
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(0);
+  // Products as cards (with pictures) or as a compact list (many more on screen). Remembered on this computer.
+  const [view, setView] = useState<"grid" | "list">("grid");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after the page loads (the saved choice is not known while pre-rendering)
+  useEffect(() => { try { if (localStorage.getItem("pos-view") === "list") setView("list"); } catch { /* private mode */ } }, []);
+  const pickView = (v: "grid" | "list") => { setView(v); try { localStorage.setItem("pos-view", v); } catch { /* private mode */ } };
   const [cart, setCart] = useState<CartLine[]>([]);
   const cartInView = useInView("cart");
   const [mixing, setMixing] = useState(false);
@@ -234,12 +239,13 @@ function CounterPos() {
   const items = cart.reduce((n, l) => n + l.qty, 0);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_23rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
       {!s.van && !chosen && !dismissed && activeWarehouses.length !== 1 && <WarehouseGate warehouses={activeWarehouses} preferred={preferred} loading={warehouses.isLoading} onChoose={choose} onClose={() => setDismissed(true)} canAddWarehouse={s.can("warehouses.create")} canAddBranch={s.can("branches.create")} />}
       {mixing && <MixBuilder layouts={catalogue.data?.mix_layouts ?? []} products={catalogue.data?.products ?? []} used={need} onAdd={addMix} onClose={() => setMixing(false)} />}
       {/* ---------- Products ---------- */}
-      <section aria-label="Products" className="min-w-0 pb-24 xl:pb-0">
-        <div className="sticky top-[3.25rem] z-20 -mx-4 mb-4 space-y-3 bg-paper/90 px-4 pt-1 pb-3 backdrop-blur sm:-mx-8 sm:px-8 lg:top-0 lg:-mx-5 lg:px-5">
+      {/* On wide screens the till fills the screen: the products scroll on their own, so the sale never scrolls away. */}
+      <section aria-label="Products" className="min-w-0 pb-24 xl:sticky xl:top-[4.5rem] xl:h-[calc(100dvh-5.25rem)] xl:overflow-y-auto xl:overscroll-contain xl:pb-4 xl:[scrollbar-width:thin]">
+        <div className="sticky top-[3.25rem] z-20 -mx-4 mb-3 space-y-2.5 bg-paper/90 px-4 pt-1 pb-2.5 backdrop-blur sm:-mx-8 sm:px-8 lg:top-0 lg:-mx-5 lg:px-5 xl:mx-0 xl:px-0">
           {!s.van && !warehouseId && (
             <button type="button" onClick={() => setDismissed(false)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-[#f40009]/30 bg-[#fff5f5] px-4 text-left text-sm font-semibold text-[#c40008]">
               <span>Choose where you are selling from to start</span><span>Choose →</span>
@@ -255,6 +261,14 @@ function CounterPos() {
               />
               <Svg d={ICON.barcode} className="pointer-events-none absolute top-1/2 right-3.5 size-[18px] -translate-y-1/2 text-ink-soft/60" />
             </div>
+            <div className="flex rounded-xl border border-line bg-white p-0.5" role="group" aria-label="Show products as">
+              {(["grid", "list"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => pickView(v)} title={v === "grid" ? "Cards" : "Compact list"}
+                  className={`min-h-10 rounded-lg px-3 text-sm font-semibold transition ${view === v ? "bg-[#f40009] text-white" : "text-ink-soft hover:text-ink"}`}>
+                  {v === "grid" ? "Cards" : "List"}
+                </button>
+              ))}
+            </div>
             {warehouseList.length > 1 && (
               <select
                 aria-label="Selling from" value={warehouseId ?? ""} className={`${filterClass} min-h-12`}
@@ -267,12 +281,10 @@ function CounterPos() {
             {warehouseList.length === 1 && <span className="inline-flex items-center rounded-full border border-line bg-white px-3 py-1 text-[13px] font-medium whitespace-nowrap text-ink-soft">{warehouseList[0].name}</span>}
           </div>
 
-          {(catalogue.data?.mix_layouts ?? []).length > 0 && (
-            <div>
-              <Button type="button" variant="secondary" onClick={() => setMixing(true)}>Mixed crate</Button>
-            </div>
-          )}
           <div className="-mx-1 flex gap-2 relative overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Categories">
+            {(catalogue.data?.mix_layouts ?? []).length > 0 && (
+              <button type="button" onClick={() => setMixing(true)} className="min-h-9 shrink-0 rounded-full border border-[#f40009]/40 bg-[#fff5f5] px-4 text-sm font-semibold text-[#c40008] transition hover:bg-[#ffe9ea]">+ Mixed crate</button>
+            )}
             {[{ id: 0, name: "All" }, ...categories].map((c) => (
               <button
                 key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
@@ -292,8 +304,8 @@ function CounterPos() {
           </p>
         )}
         {catalogue.isLoading || warehouses.isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {Array.from({ length: 8 }, (_, i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-line" />)}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11.75rem,1fr))] gap-2.5">
+            {Array.from({ length: 12 }, (_, i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-line" />)}
           </div>
         ) : catalogue.error ? (
           <ErrorNote>{(catalogue.error as Error).message}</ErrorNote>
@@ -312,34 +324,45 @@ function CounterPos() {
             {!catalogue.data?.products.length && <p className="mt-1 text-sm text-ink-soft">Set prices in <Link href="/price-lists" className="font-semibold text-[#f40009] hover:underline">Price lists</Link> so products can be sold.</p>}
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className={view === "list" ? "overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" : "grid grid-cols-[repeat(auto-fill,minmax(11.75rem,1fr))] gap-2.5"}>
             {products.map((p) => {
               const inCart = cart.filter((l) => l.product.id === p.id && !l.unit.is_group).reduce((n, l) => n + l.qty * l.unit.factor, 0);
               const left = p.stock - inCart;
               const low = left <= 0;
-              return (
-                <div key={p.id} className={`flex flex-col rounded-2xl border bg-surface p-4 shadow-sm transition ${low ? "border-line opacity-70" : "border-line hover:border-[#ff3b3f]/40 hover:shadow-md"}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <ProductThumb url={p.image_url} name={p.name} className="size-12 rounded-xl" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
+              const count = cart.filter((l) => l.product.id === p.id).reduce((n, l) => n + l.qty, 0);
+              const prices = p.units.map((u) => (
+                <button
+                  key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
+                  title={`Add ${p.units.length > 1 ? `one ${u.name}` : "one"} of ${p.name}`}
+                  className={`flex flex-col items-start rounded-lg border border-line bg-[#fff5f5] px-2 py-1 text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-[#fff5f5] ${view === "list" ? "min-h-10 min-w-[5.5rem]" : "min-h-10 min-w-0 flex-1 basis-[3.75rem]"}`}
+                >
+                  <span className="text-[10.5px] leading-tight font-medium text-ink-soft">{p.units.length > 1 ? unitLabel(u.name) || "Price" : "Price"}</span>
+                  <span className="text-[12.5px] leading-tight font-bold whitespace-nowrap text-[#a50006] tabular-nums">{formatKobo(u.price)}</span>
+                  {u.is_promo && u.original_price && <span className="text-[10px] leading-tight text-ink-soft line-through">{formatKobo(u.original_price)}</span>}
+                </button>
+              ));
+              const badge = count > 0 && <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#f40009] text-xs font-bold text-white" title="In this sale">{count}</span>;
+              return view === "list" ? (
+                <div key={p.id} className={`flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0 ${low ? "opacity-60" : "hover:bg-[#fff8f8]"}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{p.name}</p>
+                    <p className="truncate text-xs text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}{p.stock <= 0 && <span className="ml-1 font-medium text-[#c23a3a]">· Out of stock</span>}</p>
+                  </div>
+                  {badge}
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{prices}</div>
+                </div>
+              ) : (
+                <div key={p.id} className={`flex flex-col rounded-2xl border bg-surface p-3 shadow-sm transition ${low ? "border-line opacity-70" : "border-line hover:border-[#ff3b3f]/40 hover:shadow-md"}`}>
+                  <div className="flex items-start gap-2">
+                    <ProductThumb url={p.image_url} name={p.name} className="size-9 rounded-lg" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
                     <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 leading-snug font-semibold">{p.name}</p>
-                      <p className="mt-0.5 text-xs text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}</p>
+                      <p className="line-clamp-2 text-[13.5px] leading-snug font-semibold">{p.name}</p>
+                      <p className="truncate text-[11px] text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}</p>
                     </div>
-                    {inCart > 0 && <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#f40009] text-xs font-bold text-white" title="In this sale">{cart.filter((l) => l.product.id === p.id).reduce((n, l) => n + l.qty, 0)}</span>}
+                    {badge}
                   </div>
-                  {p.stock <= 0 && <p className="mt-2 text-xs font-medium text-[#c23a3a]">Out of stock</p>}
-                  <div className="mt-3 flex flex-wrap gap-2 pt-1">
-                    {p.units.map((u) => (
-                      <button
-                        key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
-                        className="group flex min-h-11 flex-1 basis-24 flex-col items-start rounded-xl border border-line bg-[#fff5f5] px-3 py-1.5 text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-[#fff5f5]"
-                      >
-                        <span className="text-[11px] font-medium text-ink-soft">{p.units.length > 1 ? unitLabel(u.name) || "Price" : "Price"}</span>
-                        <span className="text-sm font-bold text-[#a50006]">{formatKobo(u.price)}</span>
-                        {u.is_promo && u.original_price && <span className="text-[10px] text-ink-soft line-through">{formatKobo(u.original_price)}</span>}
-                      </button>
-                    ))}
-                  </div>
+                  {p.stock <= 0 && <p className="mt-1 text-[11px] font-medium text-[#c23a3a]">Out of stock</p>}
+                  <div className="mt-auto flex flex-wrap gap-1.5 pt-2">{prices}</div>
                 </div>
               );
             })}
@@ -349,33 +372,32 @@ function CounterPos() {
 
       {/* ---------- Cart ---------- */}
       <aside id="cart" aria-label="Current sale" className="mb-20 flex flex-col rounded-3xl border border-line bg-surface shadow-lg shadow-black/5 xl:sticky xl:top-[4.5rem] xl:mb-0 xl:h-[calc(100dvh-5.25rem)] xl:overflow-hidden">
-        <div className="space-y-3 border-b border-line p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold tracking-tight">Current sale {items > 0 && <span className="ml-1 text-sm font-medium text-ink-soft">· {items} item{items === 1 ? "" : "s"}</span>}</h2>
-            {cart.length > 0 && <button type="button" onClick={reset} className="text-sm font-semibold text-[#c23a3a] hover:underline">Clear</button>}
+        <div className="space-y-2.5 border-b border-line p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight whitespace-nowrap">Current sale {items > 0 && <span className="ml-1 text-sm font-medium text-ink-soft">· {items}</span>}</h2>
+            <div className="flex items-center gap-2">
+              <FilterSelect id="channel" label="Order type" value={channel} onChange={(v) => setChannel(v as keyof typeof CHANNEL_LABEL)}>
+                {Object.entries(CHANNEL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </FilterSelect>
+              {cart.length > 0 && <button type="button" onClick={reset} className="text-sm font-semibold text-[#c23a3a] hover:underline">Clear</button>}
+            </div>
           </div>
           <CustomerPicker value={customer} onChange={(c) => { setCustomer(c); setErrors({}); }} />
-          <div className="flex items-center gap-2 text-sm">
-            <label htmlFor="channel" className="text-ink-soft">Order type</label>
-            <FilterSelect id="channel" label="Order type" value={channel} onChange={(v) => setChannel(v as keyof typeof CHANNEL_LABEL)}>
-              {Object.entries(CHANNEL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </FilterSelect>
-          </div>
         </div>
 
-        <div className="min-h-40 flex-1 p-2 xl:min-h-24 xl:overflow-y-auto">
+        <div className="min-h-40 flex-1 p-1.5 xl:min-h-32 xl:overflow-y-auto">
           {cart.length === 0 ? (
             <div className="grid h-full place-items-center px-6 py-10 text-center">
               <div>
                 <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#ffe9ea] text-[#f40009]"><Svg d={ICON.cart} className="size-7" /></span>
                 <p className="mt-4 font-semibold">The cart is empty</p>
-                <p className="mt-1 text-sm text-ink-soft">Tap a price on any product to add it.</p>
+                <p className="mt-1 text-sm text-ink-soft">Click a price on any product to add it.</p>
               </div>
             </div>
           ) : (
-            <ul className="space-y-1">
+            <ul className="divide-y divide-line/70">
               {cart.map((l) => l.mix ? (
-                <li key={l.key} className="rounded-2xl p-3 hover:bg-[#fff5f5]">
+                <li key={l.key} className="rounded-xl px-2 py-2 hover:bg-[#fff5f5]">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{l.product.name}</p>
@@ -389,38 +411,36 @@ function CounterPos() {
                   </div>
                 </li>
               ) : (
-                <li key={l.key} className={`rounded-2xl p-3 ${short(l) ? "bg-red-50" : "hover:bg-[#fff5f5]"}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{l.product.name}</p>
-                      {l.product.units.length > 1 && unitLabel(l.unit.name) && <p className="text-xs text-ink-soft">{l.unit.name}</p>}
+                <li key={l.key} className={`rounded-xl px-2 py-1.5 ${short(l) ? "bg-red-50" : "hover:bg-[#fff5f5]"}`}>
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] leading-tight font-semibold" title={l.product.name}>{l.product.name}</p>
+                      <p className="truncate text-[11px] leading-tight text-ink-soft">
+                        {l.product.units.length > 1 && unitLabel(l.unit.name) ? `${l.unit.name} · ` : ""}
+                        {l.price < l.unit.price && <span className="mr-1 line-through">{formatKobo(l.unit.price)}</span>}{formatKobo(l.price)} each
+                      </p>
                     </div>
-                    <button type="button" onClick={() => remove(l.key)} aria-label={`Remove ${l.product.name}`} className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-red-50 hover:text-[#c23a3a]"><Svg d={ICON.x} /></button>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <div className="flex items-center rounded-xl border border-line bg-white">
-                      <button type="button" aria-label="One less" onClick={() => (l.qty > 1 ? setQty(l.key, l.qty - 1) : remove(l.key))} className="grid size-9 place-items-center text-ink-soft hover:text-ink"><Svg d={ICON.minus} /></button>
-                      <input aria-label={`Quantity of ${l.product.name}`} inputMode="numeric" value={l.qty} onChange={(e) => setQty(l.key, parseInt(e.target.value.replace(/\D/g, ""), 10))} className="h-9 w-12 border-x border-line bg-transparent text-center text-sm font-semibold focus:outline-none" />
-                      <button type="button" aria-label="One more" onClick={() => setQty(l.key, l.qty + 1)} className="grid size-9 place-items-center text-ink-soft hover:text-ink"><Svg d={ICON.plus} /></button>
+                    <div className="flex shrink-0 items-center rounded-lg border border-line bg-white">
+                      <button type="button" aria-label="One less" onClick={() => (l.qty > 1 ? setQty(l.key, l.qty - 1) : remove(l.key))} className="grid size-7 place-items-center text-ink-soft hover:text-ink"><Svg d={ICON.minus} className="size-3.5" /></button>
+                      <input aria-label={`Quantity of ${l.product.name}`} inputMode="numeric" value={l.qty} onChange={(e) => setQty(l.key, parseInt(e.target.value.replace(/\D/g, ""), 10))} className="h-7 w-9 border-x border-line bg-transparent text-center text-[13px] font-semibold focus:outline-none" />
+                      <button type="button" aria-label="One more" onClick={() => setQty(l.key, l.qty + 1)} className="grid size-7 place-items-center text-ink-soft hover:text-ink"><Svg d={ICON.plus} className="size-3.5" /></button>
                     </div>
-                    <div className="text-right">
+                    <div className="w-[5.5rem] shrink-0 text-right">
                       {editing === l.key ? (
                         <input
-                          autoFocus aria-label="Price per unit" inputMode="decimal" defaultValue={koboToInput(l.price)} className={`${inputClass} min-h-9 w-28 text-right`}
+                          autoFocus aria-label="Price per unit" inputMode="decimal" defaultValue={koboToInput(l.price)} className={`${inputClass} min-h-8 w-full px-2 text-right text-sm`}
                           onBlur={(e) => { const k = nairaToKobo(e.target.value); setCart((c) => c.map((x) => (x.key === l.key ? { ...x, price: k > 0 && k <= x.unit.price ? k : x.unit.price } : x))); setEditing(null); }}
                           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                         />
                       ) : (
-                        <button type="button" disabled={!canDiscount} onClick={() => setEditing(l.key)} title={canDiscount ? "Change the price" : undefined} className={`text-sm font-bold ${canDiscount ? "hover:text-[#f40009] hover:underline" : "cursor-default"}`}>
+                        <button type="button" disabled={!canDiscount} onClick={() => setEditing(l.key)} title={canDiscount ? "Change the price" : undefined} className={`text-[13px] font-bold tabular-nums ${canDiscount ? "hover:text-[#f40009] hover:underline" : "cursor-default"}`}>
                           {formatKobo(l.price * l.qty)}
                         </button>
                       )}
-                      <p className="text-[11px] text-ink-soft">
-                        {l.price < l.unit.price && <span className="mr-1 line-through">{formatKobo(l.unit.price)}</span>}{formatKobo(l.price)} each
-                      </p>
                     </div>
+                    <button type="button" onClick={() => remove(l.key)} aria-label={`Remove ${l.product.name}`} className="grid size-7 shrink-0 place-items-center rounded-lg text-ink-soft transition hover:bg-red-50 hover:text-[#c23a3a]"><Svg d={ICON.x} className="size-3.5" /></button>
                   </div>
-                  {short(l) && <p className="mt-2 text-xs font-semibold text-[#c23a3a]">Not enough in stock</p>}
+                  {short(l) && <p className="mt-1 text-xs font-semibold text-[#c23a3a]">Not enough in stock</p>}
                 </li>
               ))}
             </ul>
@@ -428,15 +448,15 @@ function CounterPos() {
         </div>
 
         {/* Totals and payment */}
-        <div className="space-y-3 border-t border-line bg-[#fbfdfc] p-4 xl:max-h-[62%] xl:shrink-0 xl:overflow-y-auto xl:overscroll-contain">
+        <div className="space-y-2.5 border-t border-line bg-[#fbfdfc] px-3 py-2.5 xl:max-h-[55%] xl:shrink-0 xl:overflow-y-auto xl:overscroll-contain">
           <EmptiesPanel rows={plan.rows} mode={mode} onChange={(id, q) => setReturned((r) => ({ ...r, [id]: Math.max(0, q) }))} />
           {listTotal > total && <div className="flex justify-between text-sm text-ink-soft"><span>Discount</span><span>−{formatKobo(listTotal - total)}</span></div>}
           {plan.deposit > 0 && <div className="flex justify-between text-sm text-ink-soft"><span>Goods</span><span>{formatKobo(goods)}</span></div>}
           {plan.deposit > 0 && <div className="flex justify-between text-sm text-ink-soft"><span>Container deposit</span><span>{formatKobo(plan.deposit)}</span></div>}
-          <div className="flex items-baseline justify-between"><span className="text-sm font-medium text-ink-soft">Total</span><span className="text-3xl font-bold tracking-tight">{formatKobo(total)}</span></div>
+          <div className="flex items-baseline justify-between"><span className="text-sm font-medium text-ink-soft">Total</span><span className="text-2xl font-bold tracking-tight tabular-nums">{formatKobo(total)}</span></div>
 
           {cart.length > 0 && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">How is the customer paying?</p>
                 {rows.length === 1 && remaining === 0 && change === 0 && (
@@ -483,17 +503,18 @@ function CounterPos() {
 
               {remaining > 0 && !credit && (
                 <div>
-                  <p className="mb-1.5 text-xs text-ink-soft">{rows.length ? "Pay the rest with:" : "Tap how it is paid. To pay part one way and part another, tap one, then Split payment."}</p>
-                  <div className="grid grid-cols-2 gap-2">
+                  {rows.length > 0 && <p className="mb-1.5 text-xs text-ink-soft">Pay the rest with:</p>}
+                  <div className="grid grid-cols-4 gap-1.5">
                     {(Object.keys(METHOD_PAY_LABEL) as Method[]).map((m) => (
-                      <button key={m} type="button" onClick={() => addPayment(m)} className="min-h-11 rounded-xl border border-line bg-white px-2 text-[13px] font-semibold shadow-sm transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97]">
+                      <button key={m} type="button" onClick={() => addPayment(m)} className="min-h-10 rounded-xl border border-line bg-white px-1 text-[12.5px] leading-tight font-semibold shadow-sm transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.97]">
                         {rows.length ? "+ " : ""}{METHOD_PAY_LABEL[m]}
                       </button>
                     ))}
-                    <button type="button" onClick={() => setCredit(true)} className="min-h-11 rounded-xl border border-amber-200 bg-amber-50 px-2 text-[13px] font-semibold text-amber-800 shadow-sm transition hover:bg-amber-100 active:scale-[0.97]">
+                    <button type="button" onClick={() => setCredit(true)} className="min-h-10 rounded-xl border border-amber-200 bg-amber-50 px-1 text-[12.5px] leading-tight font-semibold text-amber-800 shadow-sm transition hover:bg-amber-100 active:scale-[0.97]">
                       {rows.length ? "+ " : ""}{rows.length ? "Rest on credit" : "On credit"}
                     </button>
                   </div>
+                  {rows.length === 0 && <p className="mt-1.5 text-[11px] text-ink-soft">Paying two ways? Pick one, then Split payment.</p>}
                 </div>
               )}
 
@@ -508,7 +529,7 @@ function CounterPos() {
         </div>
 
         {/* The charge bar never scrolls away: it sticks to the bottom of the screen on phones and tablets, and to the bottom of the panel on wide screens. */}
-        <div className="sticky bottom-0 z-10 shrink-0 rounded-b-3xl border-t border-line bg-[#fbfdfc] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] xl:static">
+        <div className="sticky bottom-0 z-10 shrink-0 rounded-b-3xl border-t border-line bg-[#fbfdfc] px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] xl:static">
           <Button className="w-full text-base" disabled={!!blocker} busy={sell.isPending} onClick={() => { setErrors({}); sell.mutate(); }}>
             {paid === 0 && cart.length ? `Sell on credit · ${formatKobo(total)}` : `Charge ${formatKobo(total)}`}
           </Button>
@@ -517,7 +538,7 @@ function CounterPos() {
 
       {/* Mobile bar */}
       {cart.length > 0 && !cartInView && (
-        <a href="#cart" className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-2xl bg-[#f40009] px-5 py-4 font-semibold text-white shadow-2xl shadow-black/30 lg:left-[20rem] xl:hidden">
+        <a href="#cart" className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-2xl bg-[#f40009] px-5 py-4 font-semibold text-white shadow-2xl shadow-black/30 xl:hidden">
           <span className="flex items-center gap-2"><Svg d={ICON.cart} className="size-5" /> {items} item{items === 1 ? "" : "s"}</span>
           <span>{formatKobo(total)} · Review</span>
         </a>

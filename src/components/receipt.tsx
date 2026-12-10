@@ -32,6 +32,8 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
 
       <dl className="mt-4 space-y-0.5 border-t border-dashed border-line pt-3 text-xs text-ink-soft">
         <div className="flex justify-between"><dt>Customer</dt><dd className="font-medium text-ink">{sale.customer?.name ?? "Walk-in"}</dd></div>
+        {sale.customer?.phone && <div className="flex justify-between gap-3"><dt>Phone</dt><dd className="font-medium text-ink">{sale.customer.phone}</dd></div>}
+        {sale.customer?.address && <div className="flex justify-between gap-3"><dt className="shrink-0">Address</dt><dd className="text-right font-medium text-ink">{sale.customer.address}</dd></div>}
         <div className="flex justify-between"><dt>Served by</dt><dd className="font-medium text-ink">{sale.creator?.name ?? "–"}</dd></div>
         <div className="flex justify-between"><dt>Type</dt><dd className="font-medium text-ink">{CHANNEL_LABEL[sale.channel]}</dd></div>
       </dl>

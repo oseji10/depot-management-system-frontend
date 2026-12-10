@@ -91,6 +91,8 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const wide = pathname === "/pos"; // the till wants every pixel
+  // On the till the menu is tucked away on computers too (the menu button brings it back), so products and the sale get the room.
+  const tuck = wide;
   const offline = useOffline();
   const logo = useProductImage(s.store?.logo_url);
   // Someone who is only a van salesman gets a short menu: their van, the till, their sales and customers.
@@ -260,7 +262,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
   const newSale = s.can("sales.create") && pathname !== "/pos";
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr] print:block">
+    <div className={`min-h-dvh print:block ${tuck ? "" : "lg:grid lg:grid-cols-[16rem_1fr]"}`}>
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-[#c40008]/95 px-4 py-3 text-white backdrop-blur lg:hidden print:hidden">
         <button
@@ -288,14 +290,14 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
 
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] lg:hidden"
+          className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] ${tuck ? "" : "lg:hidden"}`}
           onClick={() => setOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-[19rem] max-w-[85vw] flex-col overflow-hidden bg-gradient-to-b from-[#ff3b3f] to-[#a50006] text-white shadow-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shadow-none ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-[19rem] max-w-[85vw] flex-col overflow-hidden bg-gradient-to-b from-[#ff3b3f] to-[#a50006] text-white shadow-2xl transition-transform duration-300 ${tuck ? "" : "lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shadow-none"} ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -372,6 +374,12 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
       <div className="min-w-0">
         {/* Computer: top bar with the business, pickers, New sale, alerts and the signed-in person */}
         <header className="sticky top-0 z-30 hidden items-center gap-3 bg-gradient-to-r from-[#c40008] to-[#ff3b3f] px-5 py-2.5 text-white shadow-md lg:flex print:hidden">
+          {tuck && (
+            <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} title="Menu"
+              className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/10 transition hover:bg-white/20">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+            </button>
+          )}
           <div className="flex min-w-0 shrink items-center gap-2.5">
             {logo && <BrandMark logo={logo} className="size-9 shrink-0 rounded-lg text-sm ring-1 ring-white/40" />}
             <div className="min-w-0">

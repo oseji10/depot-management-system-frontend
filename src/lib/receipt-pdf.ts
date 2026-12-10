@@ -45,7 +45,11 @@ export async function saleReceiptFile(sale: Sale, store: StoreHead, payTo: strin
     business: { name: store?.name ?? "", lines: [store?.address, store?.phone && `Tel: ${store.phone}`, store?.email && `Email: ${store.email}`].filter(Boolean) as string[] },
     title: sale.status === "void" ? "VOID RECEIPT" : invoice ? "INVOICE" : "RECEIPT",
     number: sale.number, when: formatDateTime(sale.sold_at),
-    meta: [["Customer", sale.customer?.name ?? "Walk-in"], ["Served by", sale.creator?.name ?? "-"], ["Type", CHANNEL_LABEL[sale.channel] ?? sale.channel]],
+    meta: [["Customer", sale.customer?.name ?? "Walk-in"],
+      ...(sale.customer?.phone ? [["Phone", sale.customer.phone] as [string, string]] : []),
+      // A long address wraps on the left (values on the right do not wrap).
+      ...(sale.customer?.address ? [[`Address: ${sale.customer.address}`, ""] as [string, string]] : []),
+      ["Served by", sale.creator?.name ?? "-"], ["Type", CHANNEL_LABEL[sale.channel] ?? sale.channel]],
     items: (sale.lines ?? []).map((l) => ({
       name: l.product?.name ?? "Item", total: formatAmount(l.line_total),
       detail: `${l.quantity}${unitLabel(l.unit?.name) ? ` ${unitLabel(l.unit?.name)}` : ""} x ${formatAmount(l.unit_price)}${l.unit_price < l.list_price ? ` (was ${formatAmount(l.list_price)})` : ""}${l.mix_label ? ` - ${l.mix_label}` : ""}`.replace(/\s+/g, " "),

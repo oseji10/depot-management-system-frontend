@@ -588,7 +588,7 @@ export type Sale = {
   note: string | null;
   void_reason: string | null;
   voided_at: string | null;
-  customer: { id: number; name: string; phone: string | null } | null;
+  customer: { id: number; name: string; phone: string | null; address?: string | null } | null;
   warehouse?: { id: number; name: string };
   branch?: { id: number; name: string };
   creator?: { id: number; name: string };
