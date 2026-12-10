@@ -360,7 +360,7 @@ function CounterPos() {
               const badge = count > 0 && <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#f40009] text-xs font-bold text-white" title="In this sale">{count}</span>;
               return view === "list" ? (
                 <div key={p.id} className={`flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0 ${low ? "opacity-60" : "hover:bg-[#fff8f8]"}`}>
-                  <ProductThumb url={p.image_url} name={p.name} className="size-10 shrink-0 rounded-lg" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
+                  <ProductThumb url={p.image_url} name={p.name} fit="contain" className="size-14 shrink-0 rounded-lg" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{p.name}</p>
                     <p className="truncate text-xs text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}{p.stock <= 0 && <span className="ml-1 font-medium text-[#c23a3a]">· Out of stock</span>}</p>
@@ -370,13 +370,14 @@ function CounterPos() {
                 </div>
               ) : (
                 <div key={p.id} className={`flex flex-col rounded-2xl border bg-surface p-3 shadow-sm transition ${low ? "border-line opacity-70" : "border-line hover:border-[#ff3b3f]/40 hover:shadow-md"}`}>
-                  <div className="flex items-start gap-2">
-                    <ProductThumb url={p.image_url} name={p.name} className="size-14 shrink-0 rounded-xl" fallbackClass="bg-[#ffe9ea] text-[#f40009] ring-[#ff3b3f]/20" />
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[13.5px] leading-snug font-semibold">{p.name}</p>
-                      <p className="truncate text-[11px] text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}</p>
-                    </div>
-                    {badge}
+                  {/* A large picture across the top of the card, so products are easy to tell apart at a glance. */}
+                  <div className="relative">
+                    <ProductThumb url={p.image_url} name={p.name} fit="contain" className="h-32 w-full rounded-xl text-4xl" fallbackClass="bg-[#fff1f1] text-[#f40009]/70 ring-[#ff3b3f]/15" />
+                    {badge && <span className="absolute top-1.5 right-1.5">{badge}</span>}
+                  </div>
+                  <div className="mt-2 min-w-0">
+                    <p className="line-clamp-2 text-[13.5px] leading-snug font-semibold">{p.name}</p>
+                    <p className="truncate text-[11px] text-ink-soft">{[p.size_label, p.sku].filter(Boolean).join(" · ")}</p>
                   </div>
                   {p.stock <= 0 && <p className="mt-1 text-[11px] font-medium text-[#c23a3a]">Out of stock</p>}
                   <div className="mt-auto flex flex-col gap-1 pt-2">{prices}</div>

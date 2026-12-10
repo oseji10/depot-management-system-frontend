@@ -33,18 +33,18 @@ export function useProductImage(url?: string | null): string | null {
 }
 
 /** Product picture from the API; falls back to the first letter when there is none or it fails to load. */
-export function ProductThumb({ url, name, className = "size-11 rounded-xl", fallbackClass = "" }: { url?: string | null; name: string; className?: string; fallbackClass?: string }) {
+export function ProductThumb({ url, name, className = "size-11 rounded-xl", fallbackClass = "", fit = "cover" }: { url?: string | null; name: string; className?: string; fallbackClass?: string; /** contain: show the whole picture (e.g. a tall bottle) instead of filling the box. */ fit?: "cover" | "contain" }) {
   const src = useProductImage(url);
 
   if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt="" className={`${className} shrink-0 bg-white object-cover ring-1 ring-line`} />
+      <img src={src} alt="" className={`${className} shrink-0 bg-white ring-1 ring-line ${fit === "contain" ? "object-contain p-1.5" : "object-cover"}`} />
     );
   }
 
   return (
-    <span className={`${className} grid shrink-0 place-items-center text-base font-bold ring-1 ${fallbackClass}`} aria-hidden="true">
+    <span className={`${className} grid shrink-0 place-items-center font-bold ring-1 ${/\btext-(xs|sm|base|lg|[2-9]?xl)\b/.test(className) ? "" : "text-base"} ${fallbackClass}`} aria-hidden="true">
       {name.charAt(0).toUpperCase()}
     </span>
   );
