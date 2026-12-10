@@ -422,13 +422,15 @@ export function Stat({
   const t = STAT_TONE[tone] ?? STAT_TONE.green;
   const short = typeof value === "string" ? shortMoney(value) : null;
   const full = exact ?? (short ? (value as string) : undefined);
+  // A longer figure (₦450,000.00) gets a step smaller on a phone so it never breaks in the middle of the number.
+  const shown = short ?? (typeof value === "string" ? value : "");
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-[11px] leading-snug font-semibold tracking-wider text-ink-soft uppercase">{label}</p>
         {icon && <span className={`grid size-8 shrink-0 place-items-center rounded-xl ring-1 ${t.chip}`}><Svg d={icon} className="size-[17px]" /></span>}
       </div>
-      <p className={`mt-1.5 line-clamp-2 text-2xl leading-tight font-bold tracking-tight break-words tabular-nums sm:text-[1.7rem] ${t.value}`} title={typeof value === "string" ? full ?? value : undefined}>{short ?? value}</p>
+      <p className={`mt-1.5 line-clamp-2 leading-tight font-bold tracking-tight tabular-nums sm:text-[1.7rem] ${shown.length > 9 ? "text-xl" : "text-2xl"} ${t.value}`} title={typeof value === "string" ? full ?? value : undefined}>{short ?? value}</p>
       {full && <p className="truncate text-xs font-medium text-ink tabular-nums" title={full}>{full}</p>}
       {note && <div className="mt-1 text-xs leading-snug text-ink-soft">{note}</div>}
       {action && (href || onClick) && <p className="mt-2 text-xs font-semibold text-[#f40009]">{action}</p>}

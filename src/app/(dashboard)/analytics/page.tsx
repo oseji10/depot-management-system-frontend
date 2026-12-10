@@ -34,6 +34,7 @@ type Analytics = {
   basket: { items_per_sale: number; units_per_sale: number };
   receivables: { amount: number; sales: number; customers: number };
   missing_cost: boolean;
+  cost_gaps?: { lines: number; sales_value: number };
   transactions: { total: number; rows: Txn[] };
   catalogue: Catalogue;
   discounts: Discounts;
@@ -41,7 +42,7 @@ type Analytics = {
 
 type Cust = { id: number; name: string; amount: number; orders: number; owes: number };
 type Txn = { id: number; date: string | null; number: string | null; customer: string | null; amount: number; method: string; channel: string | null; status: string; reference: string | null };
-type Catalogue = { total_products: number; stock_units: number; in_stock?: number; stock_value: number; stock_value_products: number; out_of_stock: number; out_of_stock_names: string[]; categories: number; pack_sizes: number; top_categories: { name: string; units: number }[]; slow_movers: { id: number; name: string; stock: number }[] };
+type Catalogue = { total_products: number; in_stock?: number; stock_value: number; stock_value_products: number; stock_without_cost?: number; retail_value?: number; out_of_stock: number; out_of_stock_names: string[]; categories: number; pack_sizes: number; top_categories: { name: string; units: number }[]; slow_movers: { id: number; name: string; stock: string | number; value?: number }[] };
 type Discounts = { sales_with_discount: number; share_of_sales: number; average_discount: number; by_channel: { key: string; amount: number; count: number }[]; top_products: { id: number; name: string; discount: number; units: number }[]; rebates: { count: number; amount: number; by_status: { key: string; amount: number; count: number }[] } };
 
 type Tab = "sales" | "transactions" | "products" | "customers" | "promos" | "profit";
@@ -107,6 +108,8 @@ export default function AnalyticsPage() {
   const pts = (key: keyof SeriesRow) => (d?.series ?? []).map((r, i) => ({ label: label(r.date, g), value: r[key] as number, prev: compare ? (d?.previous.series[i]?.[key] as number | undefined) : undefined }));
   const cols = (key: keyof SeriesRow) => (d?.series ?? []).map((r) => ({ label: label(r.date, g), value: r[key] as number }));
   const T = d?.totals; const P = d?.previous.totals;
+  // Items sold with no cost recorded count their whole price as profit; say so next to the profit figure.
+  const gap = d?.cost_gaps?.lines ? `${d.cost_gaps.lines} item line${d.cost_gaps.lines === 1 ? "" : "s"} sold without a cost` : "";
   const dl = (k: keyof Totals, upIsGood = true) => (compare && T && P ? <Delta now={T[k]} before={P[k]} upIsGood={upIsGood} /> : undefined);
 
   const txRows = useMemo(() => {
@@ -150,7 +153,7 @@ export default function AnalyticsPage() {
 
       {!valid && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm">Pick a start date that is on or before the end date.</p>}
       {q.error && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a]">{(q.error as Error).message}</p>}
-      {d && compare && <p className="mb-3 text-xs text-ink-soft">Comparing {label(d.range.from, "day")} – {label(d.range.to, "day")} with the {d.range.days} days before it.</p>}
+      {d && compare && <p className="mb-3 text-xs text-ink-soft">Comparing {label(d.range.from, "day")} – {label(d.range.to, "day")} with the {Math.round(d.range.days)} day{Math.round(d.range.days) === 1 ? "" : "s"} before it.</p>}
 
       <div role="tablist" aria-label="Analytics sections" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map((t) => (
@@ -173,10 +176,10 @@ export default function AnalyticsPage() {
           {tab === "sales" && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="Total sales" value={formatKobo(T.sales)} delta={dl("sales")} />
-                <Stat label="Orders" value={String(T.orders)} delta={dl("orders")} />
-                <Stat label="Average order" value={formatKobo(T.average_order)} delta={dl("average_order")} />
-                <Stat label="Discount given" value={formatKobo(T.discount)} delta={dl("discount", false)} hint={pctOf(T.discount, T.sales + T.discount) + " of list value"} />
+                <Stat label="Total sales" value={formatKobo(T.sales)} delta={dl("sales")} tone="green" />
+                <Stat label="Orders" value={String(T.orders)} delta={dl("orders")} tone="blue" />
+                <Stat label="Average order" value={formatKobo(T.average_order)} delta={dl("average_order")} tone="good" />
+                <Stat label="Discount given" value={formatKobo(T.discount)} delta={dl("discount", false)} tone="amber" hint={pctOf(T.discount, T.sales + T.discount) + " of list value"} />
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <ChartCard wide title="Total sales" value={formatKobo(T.sales)} sub={dl("sales")} table={{ head: ["Date", "Sales", "Orders"], rows: d.series.map((r) => [label(r.date, g), formatKobo(r.sales), r.orders]) }}>
@@ -209,10 +212,10 @@ export default function AnalyticsPage() {
           {tab === "transactions" && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="Money collected" value={formatKobo(T.collected)} delta={dl("collected")} hint={`${d.transactions.total} payment${d.transactions.total === 1 ? "" : "s"} received`} />
-                <Stat label="Still owed from these sales" value={formatKobo(T.owed)} delta={dl("owed", false)} />
-                <Stat label="Owed to you, all time" value={formatKobo(d.receivables.amount)} hint={`${d.receivables.customers} customers · ${d.receivables.sales} sales`} />
-                <Stat label="Returns" value={formatKobo(T.returns)} delta={dl("returns", false)} hint={`${T.return_count} return${T.return_count === 1 ? "" : "s"}`} />
+                <Stat label="Money collected" value={formatKobo(T.collected)} delta={dl("collected")} tone="good" hint={`${d.transactions.total} payment${d.transactions.total === 1 ? "" : "s"} received`} />
+                <Stat label="Still owed from these sales" value={formatKobo(T.owed)} delta={dl("owed", false)} tone="amber" />
+                <Stat label="Owed to you, all time" value={formatKobo(d.receivables.amount)} tone="rose" hint={`${d.receivables.customers} customers · ${d.receivables.sales} sales`} />
+                <Stat label="Returns" value={formatKobo(T.returns)} delta={dl("returns", false)} tone="blue" hint={`${T.return_count} return${T.return_count === 1 ? "" : "s"}`} />
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <ChartCard wide title="Money collected" value={formatKobo(T.collected)} sub={dl("collected")} table={{ head: ["Date", "Collected"], rows: d.series.map((r) => [label(r.date, g), formatKobo(r.collected)]) }}>
@@ -268,12 +271,12 @@ export default function AnalyticsPage() {
           {tab === "products" && (
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-cols-6">
-                <Stat label="Active products" value={String(d.catalogue.total_products)} />
-                <Stat label="In stock" value={String(d.catalogue.in_stock ?? d.catalogue.total_products - d.catalogue.out_of_stock)} hint="Products with saleable stock" />
-                <Stat label="Stock value" value={d.catalogue.stock_value > 0 ? formatKobo(d.catalogue.stock_value) : "–"} hint={d.catalogue.stock_value > 0 ? `At cost, from past sales (${d.catalogue.stock_value_products} products)` : "Needs past sales with cost"} />
-                <Stat label="Out of stock" value={String(d.catalogue.out_of_stock)} />
-                <Stat label="Categories" value={String(d.catalogue.categories)} />
-                <Stat label="Pack sizes" value={String(d.catalogue.pack_sizes)} hint="Bottle, crate, pack…" />
+                <Stat label="Active products" value={String(d.catalogue.total_products)} hint={`In ${d.catalogue.categories} categor${d.catalogue.categories === 1 ? "y" : "ies"}`} tone="neutral" />
+                <Stat label="In stock" value={String(d.catalogue.in_stock ?? d.catalogue.total_products - d.catalogue.out_of_stock)} hint="Products with saleable stock" tone="good" />
+                <Stat label="Out of stock" value={String(d.catalogue.out_of_stock)} hint="Nothing left to sell" tone={d.catalogue.out_of_stock ? "rose" : "good"} />
+                <Stat label="Stock value at cost" value={d.catalogue.stock_value > 0 ? formatKobo(d.catalogue.stock_value) : "–"} hint={d.catalogue.stock_without_cost ? `${d.catalogue.stock_without_cost} product${d.catalogue.stock_without_cost === 1 ? " has" : "s have"} no cost yet, not counted` : "What the stock on hand cost you"} tone="blue" />
+                <Stat label="Stock value at selling price" value={(d.catalogue.retail_value ?? 0) > 0 ? formatKobo(d.catalogue.retail_value ?? 0) : "–"} hint="What it sells for at today's prices" tone="green" />
+                <Stat label="Ways products are sold" value={String(d.catalogue.pack_sizes)} hint="Full crate, Half crate, Pack…" tone="amber" />
               </div>
               <ChartCard wide title="Items sold" value={T.units.toLocaleString("en-NG")} sub={dl("units")} table={{ head: ["Date", "Items sold"], rows: d.series.map((r) => [label(r.date, g), r.units]) }}>
                 <ColumnChart items={cols("units")} kind="count" name="Items sold" />
@@ -295,8 +298,8 @@ export default function AnalyticsPage() {
               <ChartCard title="Out of stock now" sub={d.catalogue.out_of_stock ? `${d.catalogue.out_of_stock} product${d.catalogue.out_of_stock === 1 ? "" : "s"} with nothing saleable` : undefined}>
                 {d.catalogue.out_of_stock_names.length ? <ul className="space-y-1.5 text-sm">{d.catalogue.out_of_stock_names.map((n) => <li key={n} className="flex justify-between"><span>{n}</span><span className="text-ink-soft">0 left</span></li>)}{d.catalogue.out_of_stock > d.catalogue.out_of_stock_names.length && <li className="text-xs text-ink-soft">and {d.catalogue.out_of_stock - d.catalogue.out_of_stock_names.length} more</li>}</ul> : <p className="py-6 text-sm text-ink-soft">Everything is in stock.</p>}
               </ChartCard>
-              <ChartCard wide title="Slow movers" sub="In stock but not sold at all in this period" table={{ head: ["Product", "In stock"], rows: d.catalogue.slow_movers.map((p) => [p.name, p.stock]) }}>
-                <RankBars kind="count" items={d.catalogue.slow_movers.map((p) => ({ label: p.name, value: p.stock }))} empty="Every product in stock sold something." />
+              <ChartCard wide title="Slow movers" sub="In stock but not sold at all in this period, by what the stock is worth" table={{ head: ["Product", "In stock", "Worth"], rows: d.catalogue.slow_movers.map((p) => [p.name, p.stock, formatKobo(p.value ?? 0)]) }}>
+                <RankBars items={d.catalogue.slow_movers.map((p) => ({ label: p.name, value: p.value ?? 0, note: `${p.stock} in stock` }))} empty="Every product in stock sold something." />
               </ChartCard>
               <section className="viz min-w-0 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm lg:col-span-2">
                 <table className="w-full min-w-[34rem] text-left text-sm">
@@ -315,12 +318,12 @@ export default function AnalyticsPage() {
           {tab === "customers" && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="Customers on file" value={String(d.customers.on_file)} />
-                <Stat label="Customers who bought" value={String(d.customers.buyers)} delta={dl("customers")} />
-                <Stat label="Average spend per customer" value={formatKobo(T.avg_spend)} delta={dl("avg_spend")} />
-                <Stat label="New buyers" value={String(d.customers.new_buyers)} hint="First purchase in this period" />
-                <Stat label="Returning buyers" value={String(d.customers.returning)} hint={pctOf(d.customers.returning, d.customers.buyers) + " of buyers"} />
-                <Stat label="Added to your list" value={String(d.customers.new_on_file)} hint="New customer records" />
+                <Stat label="Customers on file" value={String(d.customers.on_file)} tone="neutral" />
+                <Stat label="Customers who bought" value={String(d.customers.buyers)} delta={dl("customers")} tone="green" />
+                <Stat label="Average spend per customer" value={formatKobo(T.avg_spend)} delta={dl("avg_spend")} tone="good" />
+                <Stat label="New buyers" value={String(d.customers.new_buyers)} hint="First purchase in this period" tone="blue" />
+                <Stat label="Returning buyers" value={String(d.customers.returning)} tone="amber" hint={pctOf(d.customers.returning, d.customers.buyers) + " of buyers"} />
+                <Stat label="Added to your list" value={String(d.customers.new_on_file)} hint="New customer records" tone="neutral" />
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <ChartCard title="Top customers" sub="By amount bought" table={{ head: ["Customer", "Bought", "Orders", "Owes"], rows: d.customers.top.map((c) => [c.name, formatKobo(c.amount), c.orders, formatKobo(c.owes)]) }}>
@@ -349,10 +352,10 @@ export default function AnalyticsPage() {
           {tab === "promos" && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="Discount given" value={formatKobo(T.discount)} delta={dl("discount", false)} hint={pctOf(T.discount, T.sales + T.discount) + " of list value"} />
-                <Stat label="Sales with a discount" value={String(d.discounts.sales_with_discount)} hint={`${d.discounts.share_of_sales}% of sales`} />
-                <Stat label="Average discount" value={formatKobo(d.discounts.average_discount)} hint="On sales that had one" />
-                <Stat label="Rebates earned" value={formatKobo(d.discounts.rebates.amount)} hint={`${d.discounts.rebates.count} calculation${d.discounts.rebates.count === 1 ? "" : "s"} ending in this period`} />
+                <Stat label="Discount given" value={formatKobo(T.discount)} delta={dl("discount", false)} hint={pctOf(T.discount, T.sales + T.discount) + " of list value"} tone="amber" />
+                <Stat tone="blue" label="Sales with a discount" value={String(d.discounts.sales_with_discount)} hint={`${d.discounts.share_of_sales}% of sales`} />
+                <Stat tone="rose" label="Average discount" value={formatKobo(d.discounts.average_discount)} hint="On sales that had one" />
+                <Stat tone="good" label="Rebates earned" value={formatKobo(d.discounts.rebates.amount)} hint={`${d.discounts.rebates.count} calculation${d.discounts.rebates.count === 1 ? "" : "s"} ending in this period`} />
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <ChartCard wide title="Discount given over time" value={formatKobo(T.discount)} sub={dl("discount", false)} table={{ head: ["Date", "Discount"], rows: d.series.map((r) => [label(r.date, g), formatKobo(r.discount)]) }}>
@@ -375,10 +378,10 @@ export default function AnalyticsPage() {
           {tab === "profit" && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="Sales" value={formatKobo(T.sales)} delta={dl("sales")} />
-                <Stat label="Gross profit" value={d.missing_cost ? "–" : formatKobo(T.gross_profit)} delta={d.missing_cost ? undefined : dl("gross_profit")} hint={d.missing_cost ? "Cost not recorded" : pctOf(T.gross_profit, T.sales) + " margin"} />
-                <Stat label="Expenses" value={formatKobo(T.expenses)} delta={dl("expenses", false)} />
-                <Stat label="Net profit" value={d.missing_cost ? "–" : formatKobo(T.net_profit)} delta={d.missing_cost ? undefined : dl("net_profit")} hint="Gross profit minus expenses" />
+                <Stat label="Sales" value={formatKobo(T.sales)} delta={dl("sales")} tone="green" />
+                <Stat label="Gross profit" value={d.missing_cost ? "–" : formatKobo(T.gross_profit)} delta={d.missing_cost ? undefined : dl("gross_profit")} hint={d.missing_cost ? "Cost not recorded" : pctOf(T.gross_profit, T.sales - T.returns) + " margin" + (T.returns ? ` · after ${formatKobo(T.returns)} returns` : "") + (gap ? ` · overstated: ${gap}` : "")} tone="blue" />
+                <Stat label="Expenses" value={formatKobo(T.expenses)} delta={dl("expenses", false)} tone="amber" />
+                <Stat label="Net profit" value={d.missing_cost ? "–" : formatKobo(T.net_profit)} delta={d.missing_cost ? undefined : dl("net_profit")} hint="Gross profit minus expenses" tone={!d.missing_cost && T.net_profit < 0 ? "rose" : "good"} />
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <ChartCard wide title="Expenses" value={formatKobo(T.expenses)} sub={dl("expenses", false)} table={{ head: ["Date", "Expenses"], rows: d.series.map((r) => [label(r.date, g), formatKobo(r.expenses)]) }}>
