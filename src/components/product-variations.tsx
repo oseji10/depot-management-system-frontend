@@ -20,23 +20,33 @@ export type VariationRow = { name: string; qty: string; barcode: string };
 
 /**
  * How the rows become what the server stores. Stock is kept as one count, in the variation with the smallest quantity,
- * so with two or more variations each needs a quantity, and each must be a whole multiple of the smallest one.
+ * so with two or more variations each needs a quantity (in single items). Any sizes are allowed.
  */
-export function planVariations(rows: VariationRow[]): { error: string | null; base?: VariationRow; baseQty: number | null; others: { name: string; factor: number; quantity: number; barcode: string | null }[] } {
+/**
+ * How the variations relate. Quantities are in single items (e.g. bottles). When every variation is a whole number of
+ * the smallest, stock is counted in the smallest (as before). Otherwise (e.g. 4, 6, 12 and 24 bottles) stock is counted in
+ * single items, which are never sold or shown on their own (`singles`), so any sizes work.
+ */
+export function planVariations(rows: VariationRow[]): { error: string | null; base?: VariationRow; singles?: boolean; baseQty: number | null; others: { name: string; factor: number; quantity: number; barcode: string | null }[] } {
   const list = rows.filter((r) => r.name.trim());
   if (list.length === 0) return { error: "Choose at least one variation.", baseQty: null, others: [] };
   if (list.length === 1) return { error: null, base: list[0], baseQty: Number(list[0].qty) || null, others: [] };
 
   const missing = list.find((r) => !(Number(r.qty) > 0));
-  if (missing) return { error: `Enter the quantity in ${missing.name}. With more than one variation, the quantities say how they relate (e.g. Crate 24, Half crate 12).`, baseQty: null, others: [] };
+  if (missing) return { error: `Enter how many single items are in ${missing.name} (e.g. 24 bottles in a crate).`, baseQty: null, others: [] };
 
   const sorted = [...list].sort((a, b) => Number(a.qty) - Number(b.qty));
   const base = sorted[0];
   const min = Number(base.qty);
-  const same = sorted.find((r, i) => i > 0 && Number(r.qty) === min);
-  if (same) return { error: `${same.name} and ${base.name} have the same quantity. Give each variation a different one.`, baseQty: null, others: [] };
-  const odd = sorted.find((r) => Number(r.qty) % min !== 0);
-  if (odd) return { error: `${odd.name} (${odd.qty}) must be a whole number of ${base.name} (${min}), so stock can be split between them.`, baseQty: null, others: [] };
+  const dup = sorted.find((r, i) => i > 0 && Number(r.qty) === Number(sorted[i - 1].qty));
+  if (dup) return { error: `Two variations have the same quantity (${dup.qty}). Give each variation a different one.`, baseQty: null, others: [] };
+
+  if (sorted.some((r) => Number(r.qty) % min !== 0)) {
+    return {
+      error: null, singles: true, baseQty: 1,
+      others: sorted.map((r) => ({ name: r.name.trim(), factor: Number(r.qty), quantity: Number(r.qty), barcode: r.barcode || null })),
+    };
+  }
 
   return {
     error: null, base, baseQty: min,

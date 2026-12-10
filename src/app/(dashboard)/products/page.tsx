@@ -592,7 +592,10 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   const regularUnit = v.base_unit_name.trim() || packagingTypes.byCode(v.packaging)?.usual_unit || "Unit";
   // Variations kept on the product even while Variation is switched off, so switching it back on brings them back.
   const useRows = !legacyBundle && kind === "variation" && rows.some((r) => r.name.trim());
-  const baseName = (legacyBundle ? (product?.base_unit?.name ?? "Bundle") : useRows ? baseRow?.name ?? "" : regularUnit).trim();
+  // Variations of sizes that are not whole numbers of the smallest (4, 6, 12, 24): stock is counted in single items,
+  // a hidden unit (Pcs) that is never sold or shown.
+  const singlesName = product && isPieceName(product.base_unit?.name) ? product.base_unit!.name : "Pcs";
+  const baseName = (legacyBundle ? (product?.base_unit?.name ?? "Bundle") : useRows ? (plan.singles ? singlesName : baseRow?.name ?? "") : regularUnit).trim();
   // A Regular product counted in pieces is priced on the pack it is really sold in (e.g. Big), never on pieces.
   const soldAs = product && kind === "regular" ? regularSoldUnit(product) : undefined;
   const regularPriceName = soldAs && !soldAs.is_base && soldAs.unit ? soldAs.unit.name : baseName;
@@ -631,7 +634,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
         packaging: v.packaging,
         category_id: Number(v.category_id),
         rebate_category_id: v.rebate_category_id ? Number(v.rebate_category_id) : null,
-        barcode: (useRows ? baseRow?.barcode : v.barcode) || null,
+        barcode: (useRows ? (plan.singles ? null : baseRow?.barcode) : v.barcode) || null,
         units_per_case: v.units_per_case ? Number(v.units_per_case) : null,
         is_returnable: !legacyBundle && v.is_returnable,
         tracks_expiry: !legacyBundle && v.tracks_expiry,
@@ -654,7 +657,7 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
             group_name: groupName.trim() || "Group",
             bundle_items: bundle.map((b) => ({ product_id: b.product_id, unit_id: b.unit_id, quantity: Number(b.quantity) })),
           } : {}),
-          ...(useRows ? { base_quantity: plan.baseQty } : {}),
+          ...(useRows ? { base_quantity: plan.baseQty, count_in_singles: !!plan.singles } : {}),
           units: useRows ? plan.others : [],
         }),
       };

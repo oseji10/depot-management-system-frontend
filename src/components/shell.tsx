@@ -129,6 +129,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
         { href: "/field", label: "Van Salesmen", icon: "van", show: s.can("trips.view") },
         { href: "/field/trips", label: "Trips", icon: "route", show: s.can("trips.view") },
         { href: "/field/issues", label: "Sync issues", icon: "sync", show: s.can("trips.view") },
+        { href: "/van-app", label: "Van app", icon: "van", show: s.can("trips.manage") },
         { href: "/targets", label: "Sales targets", icon: "reports", show: !isRep && s.can("targets.view") },
         { href: "/vehicles", label: "Vehicles", icon: "van", show: !isRep && s.can("vehicles.view") },
         { href: "/fuel", label: "Fuel stations & vouchers", icon: "van", show: !isRep && s.can("fuel.view") },
