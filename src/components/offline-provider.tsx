@@ -107,6 +107,18 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
     setQ([...queueRef.current.filter((q) => q.ref !== item.ref), item].sort((a, b) => a.seq - b.seq));
   }, [setQ]);
 
+  /**
+   * Auto sync: items the office turned down are tried again on the server by themselves. Those that have since gone
+   * through come back in `resolved`; mark them sent here so they stop showing as turned down (and holding stock).
+   * `at` is the server time they count from: a fresh download already includes them, a ping's does not yet.
+   */
+  const markResolved = useCallback(async (resolved: { client_ref: string; number: string | null }[] | undefined, at: string) => {
+    for (const r of resolved ?? []) {
+      const item = queueRef.current.find((q) => q.ref === r.client_ref && q.status === "rejected");
+      if (item) await save({ ...item, status: "synced", synced_at: at, number: r.number ?? item.number, error: undefined });
+    }
+  }, [save]);
+
   // ---- download ----
   const refresh = useCallback(async () => {
     try {
@@ -121,12 +133,13 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
       snapRef.current = snap;
       setSnapshot(snap);
       await db.current?.setMeta("snapshot", snap);
+      await markResolved(data.resolved, data.snapshot_at);
       return true;
     } catch {
       setOnline(false);
       return false;
     }
-  }, []);
+  }, [markResolved]);
 
   const loadCustomers = useCallback(async (route: string) => {
     const { status, data } = await call<{ customers: OfflineCustomer[] }>(`/field/customers?route_id=${encodeURIComponent(route)}`);
@@ -155,7 +168,7 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
           const batch = pending.slice(0, BATCH);
           let res;
           try {
-            res = await call<{ results: SyncResult[]; server_time: string }>("/field/sync", {
+            res = await call<{ results: SyncResult[]; server_time: string; resolved?: { client_ref: string; number: string | null }[] }>("/field/sync", {
               method: "POST",
               body: {
                 snapshot_at: snapRef.current?.snapshot_at ?? null,
@@ -189,6 +202,7 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
           }
 
           setLastSyncedAt(res.data.server_time);
+          await markResolved(res.data.resolved, res.data.server_time);
           if (stalled) return;
         }
 
@@ -214,7 +228,8 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
       // Let the depot know the phone is alive and how much it is still holding.
       if (Date.now() - lastPing.current > 45_000) {
         lastPing.current = Date.now();
-        call("/field/ping", { method: "POST", body: { pending: queueRef.current.filter((q) => q.status === "pending").length } }).then(() => setOnline(true)).catch(() => setOnline(false));
+        call<{ server_time: string; resolved?: { client_ref: string; number: string | null }[] }>("/field/ping", { method: "POST", body: { pending: queueRef.current.filter((q) => q.status === "pending").length } })
+          .then(async (r) => { setOnline(true); if (r.status === 200 && r.data) await markResolved(r.data.resolved, r.data.server_time); }).catch(() => setOnline(false));
       }
     };
 
@@ -224,7 +239,7 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
     } else {
       await run();
     }
-  }, [queryClient, refresh, save, setQ]);
+  }, [queryClient, refresh, save, setQ, markResolved]);
 
   // ---- start up ----
   useEffect(() => {

@@ -14,6 +14,8 @@ export type Snapshot = {
   other_routes?: { id: number; name: string; customers: number }[]; // routes they can load on request
   expense_categories: { id: number; name: string }[];
   can_discount: boolean;
+  /** Turned-down items that have since gone through on the server (auto sync). */
+  resolved?: { client_ref: string; kind: string; number: string | null }[];
 };
 
 export type OfflineCustomer = {
