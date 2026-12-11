@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { emptyLine, LinesEditor, lineFactor, toBaseQty, type StockLine } from "../../../components/lines-editor";
+import { emptyLine, LinesEditor, toBaseQty, type StockLine } from "../../../components/lines-editor";
 import { Badge, Button, Field, Modal, PageHeader, SelectField, TableLoading } from "../../../components/ui";
 import { useOptions } from "../../../hooks/options";
 import { useSession } from "../../../hooks/session";
@@ -201,9 +201,8 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
     setLines((cur) => cur.map((l) => (k === "reclassify" && def ? { ...l, status: def.from ?? "saleable", toStatus: def.to ?? "damaged" } : l)));
   };
 
-  const adding = kind === "adjustment" && (current.dir === "+" || (current.dir === "±" && direction === "1"));
-  const needsCost = kind === "adjustment" && reason === "opening_balance";
-  const complete = !!warehouseId && lines.every((l) => l.product && toBaseQty(l) > 0 && (!needsCost || Number(l.cost) > 0));
+  // No cost is asked: stock added is valued at its average cost, else the product's cost price.
+  const complete = !!warehouseId && lines.every((l) => l.product && toBaseQty(l) > 0);
 
   const save = useMutation({
     mutationFn: () => {
@@ -214,8 +213,6 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
           warehouse_id: Number(warehouseId), kind, reason, note: note || null,
           lines: lines.map((l) => ({
             product_id: l.product!.id, status: l.status, to_status: kind === "reclassify" ? l.toStatus : null, quantity: sign * toBaseQty(l),
-            // the form asks for cost per chosen unit (a crate); the books keep cost per bottle
-            unit_cost: adding && l.cost !== "" ? Number(l.cost) / lineFactor(l) : null,
           })),
         },
       });
@@ -243,13 +240,8 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
             options={[{ value: "-1", label: "Remove stock" }, { value: "1", label: "Add stock" }]} />
         )}
 
-        <LinesEditor lines={lines} setLines={setLines} showStatus showToStatus={kind === "reclassify"} showCost={adding} errors={errors}
+        <LinesEditor lines={lines} setLines={setLines} showStatus showToStatus={kind === "reclassify"} errors={errors}
           stockIn={warehouseId} sign={kind === "reclassify" ? -1 : current.dir === "+" ? 1 : current.dir === "-" ? -1 : Number(direction)} />
-        {adding && (
-          <p className="text-xs text-ink-soft">
-            {needsCost ? "Enter what each unit cost you, so the opening stock can be valued in the books." : "Optional. Leave the cost empty to use the current average cost."}
-          </p>
-        )}
 
         <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
 
