@@ -18,6 +18,7 @@ import { TransferTarget, transferPayload, transferReady, type TransferValue } fr
 import { useIdParam } from "../../../../hooks/id-param";
 import { withSuspense } from "../../../../components/suspense-page";
 import { CustomerPicker } from "../../../../components/customer-picker";
+import { AddItemsModal } from "../../../../components/amend-sale";
 import type { Customer } from "../../../../lib/types";
 
 function SaleDetailPage() {
@@ -25,7 +26,7 @@ function SaleDetailPage() {
   const s = useSession();
   const payTo = usePayTo();
   const queryClient = useQueryClient();
-  const [dialog, setDialog] = useState<"pay" | "void" | "return" | "customer" | null>(null);
+  const [dialog, setDialog] = useState<"pay" | "void" | "return" | "customer" | "add" | null>(null);
 
   const doc = useQuery({ queryKey: ["sale", id], queryFn: () => api<Sale>(`/sales/${id}`) });
 
@@ -50,6 +51,7 @@ function SaleDetailPage() {
             <Link href={`/sales/receipt?id=${sale.id}`}><Button variant="secondary"><Svg d={ICON.print} /> Receipt</Button></Link>
             <ReceiptShareButton sale={sale} store={s.store} payTo={payTo} />
             {live && sale.balance_due > 0 && s.can("sales.create") && <Button onClick={() => setDialog("pay")}><Svg d={ICON.cash} /> {sale.payment_status === "unpaid" ? "Confirm payment received" : "Record payment"}</Button>}
+            {live && s.can("sales.amend") && <Button variant="secondary" onClick={() => setDialog("add")}><Svg d={ICON.plus} /> Add items</Button>}
             {live && s.can("sales.refund") && !!sale.lines?.length && <Button variant="secondary" onClick={() => setDialog("return")}>Return items</Button>}
             {live && s.can("sales.refund") && <Button variant="danger" onClick={() => setDialog("void")}>Void sale</Button>}
           </div>
@@ -146,6 +148,7 @@ function SaleDetailPage() {
       {dialog === "pay" && <PayModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "return" && <ReturnModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "void" && <VoidModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog === "add" && <AddItemsModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "customer" && <CustomerChangeModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
     </div>
   );

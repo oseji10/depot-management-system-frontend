@@ -6,6 +6,7 @@ import { useState } from "react";
 import { CheckInModal } from "../../../../../components/check-in-modal";
 import { IssueStockModal } from "../../../../../components/issue-stock-modal";
 import { UnloadModal } from "../../../../../components/unload-modal";
+import { VanSaleModal } from "../../../../../components/amend-sale";
 import { TripView } from "../../../../../components/trip-view";
 import { Badge, Button, ICON, PageHeader, Svg } from "../../../../../components/ui";
 import { useSession } from "../../../../../hooks/session";
@@ -18,7 +19,7 @@ import { withSuspense } from "../../../../../components/suspense-page";
 function TripDetailPage() {
   const id = useIdParam();
   const s = useSession();
-  const [dialog, setDialog] = useState<"issue" | "checkin" | "unload" | null>(null);
+  const [dialog, setDialog] = useState<"issue" | "checkin" | "unload" | "sale" | null>(null);
 
   // While the trip is open the page keeps itself fresh, so sales show up as the van salesman makes them.
   const doc = useQuery({
@@ -37,11 +38,14 @@ function TripDetailPage() {
         crumb={<Link href="/field/trips" className="hover:underline">← All trips</Link>}
         title={`${r.trip.number} · ${r.rep.name}`}
         description={`${r.vehicle ? `${r.vehicle.reg_no} · ` : ""}${r.van.name} · started ${formatDateTime(r.trip.opened_at)}${r.trip.closed_at ? ` · checked in ${formatDateTime(r.trip.closed_at)}` : ""}`}
-        action={open && s.can("trips.manage") && (
+        action={open && (s.can("trips.manage") || s.can("sales.amend")) && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setDialog("issue")}><Svg d={ICON.plus} /> Top up stock</Button>
-            <Button variant="secondary" onClick={() => setDialog("unload")}>Remove items loaded by mistake</Button>
-            <Button onClick={() => setDialog("checkin")}><Svg d={ICON.check} /> Check in</Button>
+            {s.can("sales.amend") && <Button variant="secondary" onClick={() => setDialog("sale")}>Record a forgotten sale</Button>}
+            {s.can("trips.manage") && <>
+              <Button variant="secondary" onClick={() => setDialog("issue")}><Svg d={ICON.plus} /> Top up stock</Button>
+              <Button variant="secondary" onClick={() => setDialog("unload")}>Remove items loaded by mistake</Button>
+              <Button onClick={() => setDialog("checkin")}><Svg d={ICON.check} /> Check in</Button>
+            </>}
           </div>
         )}
       />
@@ -59,6 +63,7 @@ function TripDetailPage() {
       {dialog === "issue" && <IssueStockModal rep={{ id: r.rep.id, name: r.rep.name }} reps={[{ id: r.rep.id, name: r.rep.name }]} onClose={() => setDialog(null)} />}
       {dialog === "checkin" && <CheckInModal report={r} onClose={() => setDialog(null)} />}
       {dialog === "unload" && <UnloadModal report={r} onClose={() => setDialog(null)} />}
+      {dialog === "sale" && <VanSaleModal tripId={r.trip.id} onClose={() => setDialog(null)} />}
     </>
   );
 }

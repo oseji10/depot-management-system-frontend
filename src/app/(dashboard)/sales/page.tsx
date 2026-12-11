@@ -13,12 +13,14 @@ import { formatDateTime, formatKobo } from "../../../lib/format";
 import { PAYMENT_LABEL, PAYMENT_TONE } from "../../../lib/status";
 import type { Paginated, Sale, SalesSummary } from "../../../lib/types";
 import { DateInput } from "../../../components/date-input";
+import { VanSaleModal } from "../../../components/amend-sale";
 
 type Filter = "all" | "paid" | "partial" | "unpaid" | "void";
 
 export default function SalesPage() {
   const s = useSession();
   const [page, setPage] = useState(1);
+  const [vanSale, setVanSale] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [from, setFrom] = useState("");
@@ -53,7 +55,7 @@ export default function SalesPage() {
       <PageHeader
         title="Sales"
         description="Every sale made at the counter, by phone or for delivery."
-        action={<div className="flex gap-2">{s.can("sales.import") && <ImportOrdersButton />}{s.can("sales.create") && <Link href="/pos"><Button><Svg d={ICON.plus} /> New sale</Button></Link>}</div>}
+        action={<div className="flex flex-wrap gap-2">{s.can("sales.import") && <ImportOrdersButton />}{s.can("sales.amend") && <Button variant="secondary" onClick={() => setVanSale(true)}>Record a van sale</Button>}{s.can("sales.create") && <Link href="/pos"><Button><Svg d={ICON.plus} /> New sale</Button></Link>}</div>}
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -116,6 +118,7 @@ export default function SalesPage() {
         </tbody>
       </TableCard>
       {list.data && <Pager page={page} last={list.data.last_page} total={list.data.total} current={list.data.current_page} setPage={setPage} />}
+      {vanSale && <VanSaleModal onClose={() => setVanSale(false)} />}
     </>
   );
 }
