@@ -8,7 +8,7 @@ import { Badge, PageHeader, Stat, theadClass, thClass } from "../../../../compon
 import { useIdParam } from "../../../../hooks/id-param";
 import { api } from "../../../../lib/api";
 import { formatDateTime, formatKobo } from "../../../../lib/format";
-import { formatQty } from "../../../../lib/units";
+import { formatQty, unitLabel } from "../../../../lib/units";
 import type { Product } from "../../../../lib/types";
 
 type Stats = {
@@ -84,7 +84,7 @@ function ProductStatsPage() {
                 <tbody className="divide-y divide-line">
                   {d.by_unit.length === 0 ? <tr><td colSpan={3} className="px-4 py-6 text-center text-ink-soft">No sales in this period.</td></tr>
                     : d.by_unit.map((u) => (
-                      <tr key={u.unit}><td className="px-4 py-2.5">{u.unit}</td><td className="px-4 py-2.5 text-right tabular-nums">{u.quantity.toLocaleString("en-NG")}</td><td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(u.revenue)}</td></tr>
+                      <tr key={u.unit}><td className="px-4 py-2.5">{unitLabel(u.unit) || "Single"}</td><td className="px-4 py-2.5 text-right tabular-nums">{u.quantity.toLocaleString("en-NG")}</td><td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(u.revenue)}</td></tr>
                     ))}
                 </tbody>
               </table>

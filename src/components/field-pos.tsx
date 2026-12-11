@@ -1,6 +1,6 @@
 "use client";
 
-import { unitLabel } from "../lib/units";
+import { countIn, unitLabel } from "../lib/units";
 import { useInView } from "../hooks/in-view";
 import { TerminalSelect, terminalOf } from "./terminal-select";
 import { ReceiptShareButton } from "./receipt-share-button";
@@ -344,7 +344,7 @@ export function FieldPos() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{l.product.name}</p>
                       <p className="text-xs font-semibold text-[#f40009]">Mixed crate · {l.mix.label}</p>
-                      <p className="text-xs text-ink-soft">{l.qty} {l.unit.name.toLowerCase()}s × {formatKobo(l.price)}</p>
+                      <p className="text-xs text-ink-soft">{countIn(l.qty, l.unit.name).toLowerCase()} × {formatKobo(l.price)}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-bold">{formatKobo(l.price * l.qty)}</p>

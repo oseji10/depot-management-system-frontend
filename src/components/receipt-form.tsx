@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useOptions } from "../hooks/options";
 import { ApiError, api } from "../lib/api";
 import { formatNaira } from "../lib/format";
-import { isPieceName } from "../lib/units";
+import { isPieceName, unitLabel } from "../lib/units";
 import type { GoodsReceipt, Product } from "../lib/types";
 /** The ways stock can be received: a Regular product only in its single item; otherwise its variations. */
 function receiveUnits(p: Product | null) {
@@ -194,7 +194,7 @@ export function ReceiptForm({ initial }: { initial: ReceiptInitial }) {
                       const u = units.find((x) => String(x.unit_id) === e.target.value);
                       patch(i, { unitId: e.target.value, unitName: u?.unit?.name ?? "", factor: u?.factor ?? 1, ...(costFor(u) !== null ? { cost: costFor(u)! } : {}) });
                     }} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-2 text-sm font-normal">
-                      {[...units].sort((a, b) => b.factor - a.factor).map((u) => <option key={u.id} value={u.unit_id}>{u.unit?.name}</option>)}
+                      {[...units].sort((a, b) => b.factor - a.factor).map((u) => <option key={u.id} value={u.unit_id}>{unitLabel(u.unit?.name) || "Single"}</option>)}
                     </select>
                   </label>}
                 </div>

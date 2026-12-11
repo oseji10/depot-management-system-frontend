@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ApiError, api } from "../lib/api";
 import { formatKobo, koboToInput, nairaToKobo } from "../lib/format";
 import type { Customer, PosCatalogue, PosProduct, PosUnit, Sale } from "../lib/types";
-import { formatQty, isPieceName } from "../lib/units";
+import { formatQty, isPieceName, unitLabel } from "../lib/units";
 import { CustomerPicker } from "./customer-picker";
 import { TerminalSelect, terminalOf } from "./terminal-select";
 import { TransferTarget, transferPayload, transferReady, type TransferValue } from "./transfer-target";
@@ -74,7 +74,7 @@ function ItemsPicker({ catalogue, lines, setLines }: { catalogue?: PosCatalogue;
         <ul className="divide-y divide-line rounded-xl border border-line">
           {lines.map((l) => (
             <li key={l.key} className="flex items-center gap-2 px-3 py-2">
-              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{l.product.name}</p><p className="text-xs text-ink-soft">{l.unit.name} · {formatKobo(l.unit.price)} each</p></div>
+              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{l.product.name}</p><p className="text-xs text-ink-soft">{unitLabel(l.unit.name) ? `${l.unit.name} · ` : ""}{formatKobo(l.unit.price)} each</p></div>
               <div className="flex items-center rounded-lg border border-line bg-white">
                 <button type="button" aria-label="One less" onClick={() => change(l.key, -1)} className="grid size-8 place-items-center text-ink-soft"><Svg d={ICON.minus} className="size-3.5" /></button>
                 <span className="w-8 text-center text-sm font-semibold">{l.qty}</span>

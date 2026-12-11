@@ -228,7 +228,7 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
         <div className="space-y-2">
           {rows.map((l) => (
             <div key={l.sale_line_id} className="flex items-center justify-between gap-3 text-sm">
-              <div><span className="font-semibold">{l.product}</span><span className="block text-xs text-ink-soft">{l.unit} · {l.left} left of {l.sold} · {formatKobo(l.unit_price)} each</span></div>
+              <div><span className="font-semibold">{l.product}</span><span className="block text-xs text-ink-soft">{unitLabel(l.unit) ? `${l.unit} · ` : ""}{l.left} left of {l.sold} · {formatKobo(l.unit_price)} each</span></div>
               <input aria-label={`Quantity of ${l.product} to return`} type="number" min={0} max={l.left} disabled={l.left === 0} value={qty[l.sale_line_id] ?? ""} onChange={(e) => setQty({ ...qty, [l.sale_line_id]: e.target.value })} className="w-20 rounded-xl border border-line px-3 py-2 text-right" placeholder="0" />
             </div>
           ))}

@@ -4,6 +4,7 @@ export type NavRule = { href: string; label: string; perm: string | null; platfo
 export const NAV_RULES: NavRule[] = [
   { href: "/pos", label: "Point of sale", perm: "sales.create" },
   { href: "/sales", label: "Sales", perm: "sales.view" },
+  { href: "/staff-performance", label: "Staff performance", perm: "reports.view", notRep: true },
   { href: "/proformas", label: "Proforma invoices", perm: "proformas.view", notRep: true },
   { href: "/customers", label: "Customers", perm: "customers.view" },
   { href: "/customers/insights", label: "Customer insights", perm: "customers.view", notRep: true },

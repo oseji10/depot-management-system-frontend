@@ -1,6 +1,6 @@
 "use client";
 
-import { formatQty, unitLabel } from "../../../lib/units";
+import { countIn, formatQty, unitLabel } from "../../../lib/units";
 import { useInView } from "../../../hooks/in-view";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -369,7 +369,7 @@ function CounterPos() {
                 return (
                   <button
                     key={u.product_unit_id} type="button" onClick={() => add(p, u)} disabled={u.is_group ? (u.stock ?? 0) - groupsInCart(p.id) < 1 : left < u.factor}
-                    title={`Add ${p.units.length > 1 ? `one ${u.name}` : "one"} of ${p.name}`}
+                    title={`Add ${p.units.length > 1 && unitLabel(u.name) ? `one ${u.name}` : "one"} of ${p.name}`}
                     className={`rounded-lg border border-line bg-[#fff5f5] text-left transition hover:border-[#ff3b3f] hover:bg-[#ffe9ea] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-[#fff5f5] ${
                       view === "list" ? "flex min-h-10 min-w-[6rem] flex-col items-start px-2 py-1" : "flex min-h-9 w-full items-center justify-between gap-2 px-2.5"}`}
                   >
@@ -466,7 +466,7 @@ function CounterPos() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{l.product.name}</p>
                       <p className="text-xs font-semibold text-[#f40009]">Mixed crate · {l.mix.label}</p>
-                      <p className="text-xs text-ink-soft">{l.qty} {l.unit.name.toLowerCase()}s × {formatKobo(l.price)}</p>
+                      <p className="text-xs text-ink-soft">{countIn(l.qty, l.unit.name).toLowerCase()} × {formatKobo(l.price)}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-bold">{formatKobo(l.price * l.qty)}</p>

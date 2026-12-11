@@ -6,7 +6,7 @@ import { useState } from "react";
 import { api } from "../lib/api";
 import { formatDate, formatDateTime, formatNaira } from "../lib/format";
 import type { Pack } from "../lib/types";
-import { MOVEMENT_LABEL, STATUS_LABEL, formatQty } from "../lib/units";
+import { MOVEMENT_LABEL, STATUS_LABEL, formatQty, unitLabel } from "../lib/units";
 import { Badge, Modal, Stat } from "./ui";
 
 type Detail = {
@@ -98,7 +98,7 @@ export function StockProductPanel({ productId, name, onClose }: { productId: num
                           <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap">{qty(x.accepted_base)}</td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap">{x.damaged || x.rejected ? `${x.damaged ? qty(x.damaged * x.factor) : "0"} / ${x.rejected ? qty(x.rejected * x.factor) : "0"}` : <span className="text-ink-soft">–</span>}</td>
                           {x.unit_cost !== null && <>
-                            <td className="px-3 py-2.5 text-right whitespace-nowrap">{formatNaira(x.unit_cost)}{x.unit && <span className="block text-xs text-ink-soft">per {x.unit.toLowerCase()}</span>}</td>
+                            <td className="px-3 py-2.5 text-right whitespace-nowrap">{formatNaira(x.unit_cost)}{unitLabel(x.unit) && <span className="block text-xs text-ink-soft">per {x.unit!.toLowerCase()}</span>}</td>
                             <td className="px-3 py-2.5 text-right whitespace-nowrap">{x.value !== null ? formatNaira(x.value) : "–"}</td>
                           </>}
                         </tr>

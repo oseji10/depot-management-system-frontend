@@ -12,6 +12,11 @@ export function isPieceName(name: string | null | undefined): boolean {
 }
 /** A unit's name for showing on screen: empty for pieces. */
 export const unitLabel = (name: string | null | undefined) => (isPieceName(name) ? "" : (name ?? "").trim());
+/** "3 Full crates" for a variation, a plain "3" for pieces. */
+export const countIn = (n: number, name: string | null | undefined) => {
+  const label = unitLabel(name);
+  return `${n.toLocaleString("en-NG")}${label ? ` ${plural(n, label)}` : ""}`;
+};
 
 /**
  * 63 bottles in a 12-pack crate reads as "5 Crates + 3 Bottles"; 480 pieces in a Big of 24 reads as "20 Bigs".

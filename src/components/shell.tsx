@@ -117,6 +117,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
       items: [
         { href: "/pos", label: "Point of sale", icon: "pos", show: s.can("sales.create") },
         { href: "/sales", label: "Sales", icon: "sales", show: s.can("sales.view") },
+        { href: "/staff-performance", label: "Staff performance", icon: "reports", show: s.can("reports.view") && !isRep },
         { href: "/proformas", label: "Proforma invoices", icon: "sales", show: s.can("proformas.view") && !isRep },
         { href: "/customers", label: "Customers", icon: "customers", show: s.can("customers.view") },
         { href: "/customers/insights", label: "Customer insights", icon: "customers", show: s.can("customers.view") && !isRep },

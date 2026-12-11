@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 import { api } from "../lib/api";
 import type { Product } from "../lib/types";
-import { STATUS_LABEL, formatQty, isPieceName } from "../lib/units";
+import { STATUS_LABEL, formatQty, isPieceName, unitLabel } from "../lib/units";
 import { Button } from "./ui";
 import { ProductPicker } from "./product-picker";
 
@@ -125,7 +125,7 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
                   Unit
                   <select value={line.unitId} onChange={(e) => patch(i, { unitId: e.target.value })} disabled={!line.product} className={`${selectClass} mt-1 font-normal`}>
                     {units.map((u) => (
-                      <option key={u.id} value={u.unit_id}>{u.unit?.name}</option>
+                      <option key={u.id} value={u.unit_id}>{unitLabel(u.unit?.name) || "Single"}</option>
                     ))}
                   </select>
                 </label>}

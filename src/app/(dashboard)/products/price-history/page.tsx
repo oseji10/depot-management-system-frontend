@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { unitLabel } from "../../../../lib/units";
 import Link from "next/link";
 import { useState } from "react";
 import { withSuspense } from "../../../../components/suspense-page";
@@ -84,7 +85,7 @@ function PriceHistoryPage() {
               <tr key={c.id}>
                 <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{formatDateTime(c.at)}</td>
                 <td className="px-4 py-3 font-medium">{c.product ? <Link href={`/products/price-history?id=${c.product.id}`} className="hover:underline">{c.product.name}</Link> : "–"}{c.product?.sku && <span className="block font-mono text-xs font-normal text-ink-soft">{c.product.sku}</span>}</td>
-                <td className="px-4 py-3">{c.sold_as ?? "–"}</td>
+                <td className="px-4 py-3">{unitLabel(c.sold_as) || "–"}</td>
                 {canCost && <td className="px-4 py-3 whitespace-nowrap">{c.type === "cost" ? <Badge tone="warn">Cost price</Badge> : <Badge>Selling price</Badge>}</td>}
                 <td className="px-4 py-3">{c.type === "cost" ? <span className="text-ink-soft">–</span> : c.price_list ?? "–"}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{c.event === "created" ? <Badge>{c.type === "cost" ? "New cost" : "New price"}</Badge> : money(c.old_price)}</td>
