@@ -151,7 +151,7 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
             {report.loads.map((l) => (
               <li key={l.id} className="text-sm">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold">{l.kind === "issue" ? "Loaded onto the van" : "Came off the van"} <span className="font-normal text-ink-soft">· {formatDateTime(l.at)}</span></p>
+                  <p className="font-semibold">{l.kind === "issue" ? "Loaded onto the van" : l.kind === "unload" ? "Taken off: loaded by mistake" : "Came off the van"} <span className="font-normal text-ink-soft">· {formatDateTime(l.at)}</span></p>
                   <button type="button" onClick={() => setPrinting(l)} className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold hover:bg-paper">{l.kind === "issue" ? "Print gate pass" : "Print"}</button>
                 </div>
                 <p className="text-xs text-ink-soft">{l.kind === "issue" ? "From" : "To"} {l.warehouse}{l.by ? ` · by ${l.by}` : ""}</p>

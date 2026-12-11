@@ -48,6 +48,7 @@ function activity(m: Move): string {
     case "transfer_in": return `${who} received ${n} by transfer`;
     case "trip_issue": return `${who} loaded ${n} onto a van`;
     case "trip_return": return `${who} brought ${n} back from a van`;
+    case "trip_unload": return `${who} took ${n} off a van (loaded by mistake)`;
     case "opening": return `Opening stock of ${n}`;
     default: return `${who}: ${label(m.type).toLowerCase()} of ${m.quantity < 0 ? "-" : "+"}${n}`;
   }

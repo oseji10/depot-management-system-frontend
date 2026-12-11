@@ -75,6 +75,7 @@ export const MOVEMENT_LABEL: Record<string, string> = {
   sale_void: "Sale voided",
   trip_issue: "Issued to a van",
   trip_return: "Returned from a van",
+  trip_unload: "Taken off a van (loaded by mistake)",
   trip_damaged: "Damaged on a van",
   trip_shortage: "Short on a van",
   stock_in: "Stock in",

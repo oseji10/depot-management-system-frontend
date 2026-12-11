@@ -752,7 +752,7 @@ export type TripReport = {
   sync: { pending: number; seen_at: string | null; issues: number };
   imprest: ImprestBlock;
   expenses: { id: number; number: string; category: string | null; amount: number; method: "cash" | "bank" | "imprest"; paid_to: string | null; description: string | null; status: "posted" | "void"; date: string }[];
-  loads: { id: number; kind: "issue" | "return"; at: string; by: string | null; warehouse: string | null; note: string | null; lines: { product: string | null; status: string; quantity: number }[] }[];
+  loads: { id: number; kind: "issue" | "return" | "unload"; at: string; by: string | null; warehouse: string | null; note: string | null; lines: { product: string | null; status: string; quantity: number }[] }[];
 };
 
 export type ImprestBlock = {
@@ -853,6 +853,8 @@ export type BankAccount = {
 export type PosTerminal = {
   id: number;
   name: string;
+  /** "depot": the counter till uses it. "van": it goes out with the van salesmen; the till does not list it. */
+  used_at?: "depot" | "van";
   provider: string | null;
   terminal_id: string | null;
   merchant_id: string | null;

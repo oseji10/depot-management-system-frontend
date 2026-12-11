@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "../hooks/session";
 import type { TerminalChoice, TransferAccount } from "../lib/types";
 import { terminalOf } from "./terminal-select";
@@ -42,6 +42,9 @@ export function TransferTarget({ accounts, terminals, value, terminal, onChange,
 
   const chosenPos = value.to === "pos" ? picked : undefined;
   const missing = !transferReady(value, terminals, terminal);
+  // Once a place is picked the list folds down to it, so the till does not have to scroll past every account.
+  const [open, setOpen] = useState(false);
+  const showAll = open || missing;
 
   function pickPos(id: number) { onTerminal(id); onChange({ to: "pos" }); }
   function pickAccount(id: number) { onChange({ to: "account", account: id }); }
@@ -68,17 +71,20 @@ export function TransferTarget({ accounts, terminals, value, terminal, onChange,
 
   return (
     <div className={`mt-2 space-y-1.5 ${indent ? "sm:pl-[6.5rem]" : ""}`} role="radiogroup" aria-label="Where the transfer was paid">
-      <p className={`text-xs font-medium ${missing ? "text-amber-700" : "text-ink-soft"}`}>Which account did the customer pay into?</p>
-
-      {terminals.length > 0 && <p className="pt-0.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Transfer to POS <span className="font-normal normal-case">(to the machine&apos;s account, not a card payment)</span></p>}
+      <div className="flex items-baseline justify-between gap-2">
+        <p className={`text-xs font-medium ${missing ? "text-amber-700" : "text-ink-soft"}`}>{showAll ? "Which account did the customer pay into?" : "Paid into"}</p>
+        {!showAll && options > 1 && <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-xs font-semibold text-[#f40009] hover:underline">Change</button>}
+      </div>
+      {showAll && terminals.length > 0 && <p className="pt-0.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Transfer to POS <span className="font-normal normal-case">(to the machine&apos;s account, not a card payment)</span></p>}
       {terminals.map((t) => {
         // Only the machine's own settlement account. A machine with none linked is not shown with the main account's
         // number: the customer pays the number on the machine.
         const acct = t.account_id ? byId.get(t.account_id) : undefined;
         const on = chosenPos === t.id;
+        if (!showAll && !on) return null;
         return (
           <div key={`t${t.id}`} className="space-y-1.5">
-            <button type="button" role="radio" aria-checked={on} onClick={() => pickPos(t.id)} className={card(on)}>
+            <button type="button" role="radio" aria-checked={on} onClick={() => { pickPos(t.id); setOpen(false); }} className={card(on)}>
               {dot(on)}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{t.name}{t.provider ? ` (${t.provider})` : ""}</span>
@@ -95,12 +101,13 @@ export function TransferTarget({ accounts, terminals, value, terminal, onChange,
         );
       })}
 
-      {separate.length > 0 && <p className="pt-0.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{terminals.length ? "Other bank accounts" : "Bank accounts"}</p>}
+      {showAll && separate.length > 0 && <p className="pt-0.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{terminals.length ? "Other bank accounts" : "Bank accounts"}</p>}
       {separate.map((a) => {
         const on = value.to === "account" && value.account === a.id;
+        if (!showAll && !on) return null;
         return (
           <div key={`a${a.id}`} className="space-y-1.5">
-            <button type="button" role="radio" aria-checked={on} onClick={() => pickAccount(a.id)} className={card(on)}>
+            <button type="button" role="radio" aria-checked={on} onClick={() => { pickAccount(a.id); setOpen(false); }} className={card(on)}>
               {dot(on)}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{a.name}</span>
@@ -112,7 +119,7 @@ export function TransferTarget({ accounts, terminals, value, terminal, onChange,
         );
       })}
 
-      {s.can("accounts.manage") && (
+      {showAll && s.can("accounts.manage") && (
         <Link href="/bank-accounts/" className="inline-block pt-0.5 text-xs font-semibold text-[#f40009] hover:underline">+ Add a bank account</Link>
       )}
     </div>

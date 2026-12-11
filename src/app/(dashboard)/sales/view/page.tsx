@@ -17,13 +17,15 @@ import { usePayTo } from "../../../../hooks/pay-to";
 import { TransferTarget, transferPayload, transferReady, type TransferValue } from "../../../../components/transfer-target";
 import { useIdParam } from "../../../../hooks/id-param";
 import { withSuspense } from "../../../../components/suspense-page";
+import { CustomerPicker } from "../../../../components/customer-picker";
+import type { Customer } from "../../../../lib/types";
 
 function SaleDetailPage() {
   const id = useIdParam();
   const s = useSession();
   const payTo = usePayTo();
   const queryClient = useQueryClient();
-  const [dialog, setDialog] = useState<"pay" | "void" | "return" | null>(null);
+  const [dialog, setDialog] = useState<"pay" | "void" | "return" | "customer" | null>(null);
 
   const doc = useQuery({ queryKey: ["sale", id], queryFn: () => api<Sale>(`/sales/${id}`) });
 
@@ -57,6 +59,11 @@ function SaleDetailPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {live ? <Badge tone={PAYMENT_TONE[sale.payment_status]}>{PAYMENT_LABEL[sale.payment_status]}</Badge> : <Badge tone="bad">Void</Badge>}
         {sale.customer ? <Link href={`/customers/view?id=${sale.customer.id}`} className="text-sm font-semibold text-[#f40009] hover:underline">{sale.customer.name}</Link> : <span className="text-sm text-ink-soft">Walk-in customer</span>}
+        {live && s.can("sales.refund") && (
+          <button type="button" onClick={() => setDialog("customer")} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-ink-soft ring-1 ring-line transition hover:text-[#f40009] hover:ring-[#ff3b3f]/40">
+            <Svg d={ICON.edit} className="size-3.5" /> Change customer
+          </button>
+        )}
       </div>
 
       {!live && (
@@ -139,6 +146,7 @@ function SaleDetailPage() {
       {dialog === "pay" && <PayModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "return" && <ReturnModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "void" && <VoidModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog === "customer" && <CustomerChangeModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
     </div>
   );
 }
@@ -230,6 +238,35 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" busy={run.isPending} disabled={total <= 0 || !reason.trim()}>Issue credit note</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** The wrong customer (or none) was picked when selling: move the sale, with what it still owes, to the right one. */
+function CustomerChangeModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => void; onDone: () => void }) {
+  const [to, setTo] = useState<Customer | null>((sale.customer as Customer | undefined) ?? null);
+  const [reason, setReason] = useState("");
+  const run = useMutation({
+    mutationFn: () => api(`/sales/${sale.id}/customer`, { method: "POST", body: { customer_id: to?.id ?? null, reason: reason || null } }),
+    onSuccess: () => { onDone(); onClose(); },
+  });
+  const same = (to?.id ?? null) === (sale.customer?.id ?? null);
+
+  return (
+    <Modal title={`Change the customer on ${sale.number}`} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); run.mutate(); }} className="space-y-4">
+        <p className="text-sm text-ink-soft">
+          Now on: <span className="font-semibold text-ink">{sale.customer?.name ?? "Walk-in customer"}</span>.
+          {sale.balance_due > 0 ? <> The {formatKobo(sale.balance_due)} still owed moves to the new customer.</> : " The sale and its receipt move to the new customer."}
+        </p>
+        <CustomerPicker value={to} onChange={setTo} />
+        <Field label="Why? (optional)" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Picked the wrong Gloria" />
+        {run.error && <ErrorNote>{(run.error as Error).message}</ErrorNote>}
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" busy={run.isPending} disabled={same}>Move sale to {to?.name ?? "walk-in"}</Button>
         </div>
       </form>
     </Modal>

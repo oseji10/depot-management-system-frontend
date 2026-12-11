@@ -61,8 +61,10 @@ export default function PosTerminalsPage() {
               <td className="px-4 py-3.5">
                 <Link href={`/pos-terminals/view?id=${t.id}`} className="font-semibold text-[#f40009] hover:underline">{t.name}</Link>
                 <p className="text-xs text-ink-soft">{[t.provider, t.terminal_id && `TID ${t.terminal_id}`].filter(Boolean).join(" · ") || "–"}{!t.is_active && " · inactive"}</p>
-                {byId.get(t.id)?.assignee && (
+                {byId.get(t.id)?.assignee ? (
                   <p className="mt-1 text-xs font-medium text-amber-800">Carried by {byId.get(t.id)!.assignee!.name}: only they can take payments on it, so the till does not list it.</p>
+                ) : byId.get(t.id)?.used_at === "van" && (
+                  <p className="mt-1 text-xs font-medium text-amber-800">Van machine: the till does not list it.</p>
                 )}
                 {t.terminal_id && (tidCount[t.terminal_id.trim().toUpperCase()] ?? 0) > 1 && (
                   <p className="mt-1 text-xs font-medium text-[#c23a3a]">Another terminal has the same TID. Check the number on the machine.</p>
@@ -97,6 +99,7 @@ function TerminalModal({ terminal, onClose, onSaved }: { terminal: PosTerminal |
     name: terminal?.name ?? "", provider: terminal?.provider ?? "", terminal_id: terminal?.terminal_id ?? "", merchant_id: terminal?.merchant_id ?? "",
     serial_number: terminal?.serial_number ?? "", branch_id: String(terminal?.branch_id ?? ""), assigned_user_id: String(terminal?.assigned_user_id ?? ""),
     account_id: String(terminal?.account_id ?? ""), notes: terminal?.notes ?? "", is_active: terminal?.is_active ?? true,
+    used_at: terminal?.used_at ?? (terminal?.assigned_user_id ? "van" : "depot"),
   });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const text = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
@@ -108,6 +111,7 @@ function TerminalModal({ terminal, onClose, onSaved }: { terminal: PosTerminal |
       body: {
         name: v.name, provider: v.provider || null, terminal_id: v.terminal_id || null, merchant_id: v.merchant_id || null, serial_number: v.serial_number || null,
         branch_id: num(v.branch_id), assigned_user_id: num(v.assigned_user_id), account_id: num(v.account_id), notes: v.notes || null, is_active: v.is_active,
+        used_at: v.assigned_user_id ? "van" : v.used_at,
       },
     }),
     onSuccess: onSaved,
@@ -126,7 +130,10 @@ function TerminalModal({ terminal, onClose, onSaved }: { terminal: PosTerminal |
           <Field label="Merchant ID (optional)" value={v.merchant_id} onChange={text("merchant_id")} error={errors.merchant_id?.[0]} />
           <Field label="Serial number (optional)" value={v.serial_number} onChange={text("serial_number")} error={errors.serial_number?.[0]} />
           <SelectField label="Branch" value={v.branch_id} onChange={(x) => setV((s) => ({ ...s, branch_id: x }))} options={[{ value: "", label: "Any branch" }, ...branches]} error={errors.branch_id?.[0]} />
-          <SelectField label="Carried by (optional)" value={v.assigned_user_id} onChange={(x) => setV((s) => ({ ...s, assigned_user_id: x }))} options={[{ value: "", label: "Shared" }, ...users]}
+          <SelectField label="Used at" value={v.assigned_user_id ? "van" : v.used_at} onChange={(x) => setV((s) => ({ ...s, used_at: x as "depot" | "van" }))}
+            options={[{ value: "depot", label: "Depot counter (the till)" }, { value: "van", label: "Van sales (out on the road)" }]}
+            hint={v.assigned_user_id ? "Carried by a van salesman, so it is a van machine." : "The till lists only depot machines."} error={errors.used_at?.[0]} />
+          <SelectField label="Carried by (optional)" value={v.assigned_user_id} onChange={(x) => setV((s) => ({ ...s, assigned_user_id: x, ...(x ? { used_at: "van" as const } : {}) }))} options={[{ value: "", label: "Shared" }, ...users]}
             hint="A van salesman who takes it on the road. Others cannot use it." error={errors.assigned_user_id?.[0]} />
         </div>
         <SelectField label="Settles into" value={v.account_id} onChange={(x) => setV((s) => ({ ...s, account_id: x }))}
