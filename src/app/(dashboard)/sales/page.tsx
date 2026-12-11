@@ -25,19 +25,22 @@ export default function SalesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [seller, setSeller] = useState("");
+  const sellers = useQuery({ queryKey: ["sales-sellers"], queryFn: () => api<{ data: { id: number; name: string }[] }>("/sales/sellers"), staleTime: 300_000 });
 
   const q = () => {
     const p = new URLSearchParams();
     if (search) p.set("search", search);
     if (from) p.set("from", from);
     if (to) p.set("to", to);
+    if (seller) p.set("created_by", seller);
     return p;
   };
 
-  const summary = useQuery({ queryKey: ["sales-summary", search, from, to], queryFn: () => api<SalesSummary>(`/sales/summary?${q()}`) });
+  const summary = useQuery({ queryKey: ["sales-summary", search, from, to, seller], queryFn: () => api<SalesSummary>(`/sales/summary?${q()}`) });
 
   const list = useQuery({
-    queryKey: ["list", "/sales", page, search, filter, from, to],
+    queryKey: ["list", "/sales", page, search, filter, from, to, seller],
     queryFn: () => {
       const p = q();
       p.set("page", String(page));
@@ -69,6 +72,14 @@ export default function SalesPage() {
         <SearchBox id="sale-search" value={search} onChange={reset(setSearch)} placeholder="Search number or customer" />
         <label className="flex items-center gap-2 text-sm text-ink-soft">From <DateInput value={from} onChange={(v) => reset(setFrom)(v)} className={filterClass} aria-label="From date" /></label>
         <label className="flex items-center gap-2 text-sm text-ink-soft">To <DateInput value={to} onChange={(v) => reset(setTo)(v)} className={filterClass} aria-label="To date" /></label>
+        {(sellers.data?.data.length ?? 0) > 1 && (
+          <label className="flex items-center gap-2 text-sm text-ink-soft">Sold by
+            <select value={seller} onChange={(e) => reset(setSeller)(e.target.value)} className={filterClass} aria-label="Sold by">
+              <option value="">All staff</option>
+              {sellers.data!.data.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </label>
+        )}
         {(from || to) && <Button variant="ghost" size="sm" onClick={() => { setFrom(""); setTo(""); setPage(1); }}>Clear dates</Button>}
       </Toolbar>
 
@@ -105,7 +116,7 @@ export default function SalesPage() {
             <tr key={r.id} className={r.status === "void" ? "opacity-60" : ""}>
               <td className="px-5 py-3.5">
                 <Link href={`/sales/view?id=${r.id}`} className="font-mono text-xs font-bold text-[#f40009] hover:underline">{r.number}</Link>
-                <span className="block text-xs text-ink-soft">{formatDateTime(r.sold_at)} · {r.lines_count} item{r.lines_count === 1 ? "" : "s"}</span>
+                <span className="block text-xs text-ink-soft">{formatDateTime(r.sold_at)} · {r.lines_count} item{r.lines_count === 1 ? "" : "s"}{r.creator ? ` · by ${r.creator.name}` : ""}</span>
               </td>
               <td className="px-4 py-3.5">{r.customer?.name ?? <span className="text-ink-soft">Walk-in</span>}</td>
               {s.level !== "branch" && <td className="px-4 py-3.5 text-ink-soft">{r.branch?.name}</td>}
