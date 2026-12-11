@@ -1,6 +1,7 @@
 import type { Pack, ProductUnit } from "./types";
 
-const plural = (n: number, name: string) => (Math.abs(n) === 1 || /s$/i.test(name) ? name : `${name}s`);
+// "2 Crates", and "2 FULL CRATES" when the name was typed in capitals (never "FULL CRATEs").
+const plural = (n: number, name: string) => (Math.abs(n) === 1 || /s$/i.test(name) ? name : `${name}${name === name.toUpperCase() && /[A-Z]/.test(name) ? "S" : "s"}`);
 
 /**
  * A name for the hidden counting unit (pieces). Stock is kept in pieces behind the scenes, but nobody using the

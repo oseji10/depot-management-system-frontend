@@ -358,7 +358,9 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
     let used = 0;
     for (const q of queue) {
       if (q.kind !== "sale") continue;
-      const unseen = q.status !== "synced" || (q.synced_at && snapshot && new Date(q.synced_at) > new Date(snapshot.snapshot_at));
+      // Waiting to send, or sent after the stock was downloaded. A sale the office turned down never took stock off the
+      // van, so it must not count (it used to, and products showed "None left" while the van still had them).
+      const unseen = q.status === "pending" || (q.status === "synced" && q.synced_at && snapshot && new Date(q.synced_at) > new Date(snapshot.snapshot_at));
       if (unseen) used += q.summary.lines?.filter((l) => l.product_id === productId).reduce((n, l) => n + l.base, 0) ?? 0;
     }
     return Math.max(base - used, 0);
