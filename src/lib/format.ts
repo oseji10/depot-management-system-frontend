@@ -4,8 +4,15 @@ export const formatDateTime = (iso: string) =>
 export const formatNaira = (amount: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(amount);
 
-export const formatDate = (ymd: string) =>
-  new Date(`${ymd}T00:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+/**
+ * "11 Dec 2026". Takes "2026-12-11" or a full timestamp ("2026-12-11T00:00:00.000000Z", how the API sends some dates):
+ * only the calendar day is used, so it never shows "Invalid Date" or slips a day across time zones.
+ */
+export const formatDate = (ymd: string | null | undefined) => {
+  const day = String(ymd ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return ymd ? String(ymd) : "–";
+  return new Date(`${day}T00:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+};
 
 /** Ledger amounts arrive as integer kobo. */
 export const formatKobo = (kobo: number) => formatNaira(kobo / 100);
