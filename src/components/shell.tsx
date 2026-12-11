@@ -7,7 +7,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSession } from "../hooks/session";
 import { api } from "../lib/api";
-import { getBranchId, setStoreId, signOutLocally } from "../lib/auth";
+import { getBranchId, getStoreId, setStoreId, signOutLocally } from "../lib/auth";
+import { onStorePrompt } from "../lib/store-prompt";
+import { Modal } from "./ui";
 import { NotificationBell, NotificationToasts } from "./notifications";
 import { useProductImage } from "./product-image";
 import { useOffline } from "./offline-provider";
@@ -400,6 +402,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
           </div>
         </header>
         <NotificationToasts />
+        {s.isPlatform && <StorePrompt />}
         <main className={`min-w-0 px-4 py-6 sm:px-8 sm:py-8 ${wide ? "lg:px-5 lg:py-5" : ""}`}><div className={`mx-auto ${wide ? "max-w-none" : "max-w-6xl"}`}><SubscriptionBanner />{s.subscription?.mode === "blocked" && !s.isPlatform && pathname !== "/subscription/" && pathname !== "/subscription" ? <SubscriptionGate /> : children}</div></main>
       </div>
     </div>
@@ -440,8 +443,68 @@ function UserMenu({ name, detail, onLogout }: { name: string; detail: string; on
   );
 }
 
-function StoreSwitcher({ activeStoreId }: { activeStoreId: string | null }) {
+/**
+ * Asked when a platform admin on "All stores" does something that belongs to one business. The choice becomes the store
+ * being viewed, every list reloads for it, and the request that needed it (e.g. the form being saved) goes through.
+ */
+function StorePrompt() {
   const queryClient = useQueryClient();
+  const [answer, setAnswer] = useState<((id: string | null) => void) | null>(null);
+  const [search, setSearch] = useState("");
+  useEffect(() => onStorePrompt((a) => setAnswer(() => a)), []);
+  const { data, isLoading } = useQuery({
+    queryKey: ["store-switcher"],
+    queryFn: () => api<Paginated<Store>>("/stores?per_page=100"),
+    enabled: !!answer,
+  });
+  if (!answer) return null;
+
+  const close = (id: string | null) => {
+    if (id) {
+      setStoreId(id);
+      window.dispatchEvent(new Event("depot-store-changed"));
+      // Lists on screen were for "All stores"; reload them for the chosen business (forms keep what was typed).
+      setTimeout(() => queryClient.invalidateQueries(), 0);
+    }
+    answer(id);
+    setAnswer(null);
+    setSearch("");
+  };
+  const stores = (data?.data ?? []).filter((st) => st.name.toLowerCase().includes(search.trim().toLowerCase()));
+
+  return (
+    <div className="relative z-[60]">
+      <Modal title="Which business is this for?" onClose={() => close(null)}>
+        <p className="text-sm text-ink-soft">You are viewing all stores. Pick the business to work in; what you were doing carries on straight after.</p>
+        {(data?.data.length ?? 0) > 6 && (
+          <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search businesses"
+            className="mt-3 min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm" />
+        )}
+        <div className="mt-3 max-h-[55vh] space-y-1.5 overflow-y-auto">
+          {isLoading && <p className="py-4 text-center text-sm text-ink-soft">Loading businesses…</p>}
+          {stores.map((st) => (
+            <button key={st.id} type="button" onClick={() => close(String(st.id))}
+              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-3 py-2 text-left text-sm font-semibold transition hover:border-[#ff3b3f] hover:bg-[#fff5f5]">
+              <span className="truncate">{st.name}</span>
+              <span aria-hidden="true" className="text-[#f40009]">→</span>
+            </button>
+          ))}
+          {!isLoading && !stores.length && <p className="py-4 text-center text-sm text-ink-soft">No business matches.</p>}
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+function StoreSwitcher({ activeStoreId: initial }: { activeStoreId: string | null }) {
+  const queryClient = useQueryClient();
+  // Follows a business picked in the "Which business?" pop-up, which changes the store without reloading the page.
+  const [activeStoreId, setActive] = useState(initial);
+  useEffect(() => {
+    const sync = () => setActive(getStoreId());
+    window.addEventListener("depot-store-changed", sync);
+    return () => window.removeEventListener("depot-store-changed", sync);
+  }, []);
   const { data } = useQuery({
     queryKey: ["store-switcher"],
     queryFn: () => api<Paginated<Store>>("/stores?per_page=100"),

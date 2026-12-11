@@ -220,7 +220,7 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
         },
       });
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["list", "/stock-adjustments"] }); onClose(); },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["list", "/stock-adjustments"] }); queryClient.invalidateQueries({ queryKey: ["stock-now"] }); onClose(); },
     onError: (e: Error) => { setFormError(e.message); setErrors(e instanceof ApiError ? (e.errors ?? {}) : {}); },
   });
 
@@ -243,7 +243,8 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
             options={[{ value: "-1", label: "Remove stock" }, { value: "1", label: "Add stock" }]} />
         )}
 
-        <LinesEditor lines={lines} setLines={setLines} showStatus showToStatus={kind === "reclassify"} showCost={adding} errors={errors} />
+        <LinesEditor lines={lines} setLines={setLines} showStatus showToStatus={kind === "reclassify"} showCost={adding} errors={errors}
+          stockIn={warehouseId} sign={kind === "reclassify" ? -1 : current.dir === "+" ? 1 : current.dir === "-" ? -1 : Number(direction)} />
         {adding && (
           <p className="text-xs text-ink-soft">
             {needsCost ? "Enter what each unit cost you, so the opening stock can be valued in the books." : "Optional. Leave the cost empty to use the current average cost."}

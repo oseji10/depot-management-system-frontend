@@ -136,7 +136,7 @@ function NewTransfer({ onClose }: { onClose: () => void }) {
           <SelectField label="To warehouse" value={to} onChange={setTo} required options={[{ value: "", label: "Select" }, ...warehouses.filter((w) => String(w.value) !== from)]} error={errors.to_warehouse_id?.[0]} />
         </div>
 
-        <LinesEditor lines={lines} setLines={setLines} errors={errors} />
+        <LinesEditor lines={lines} setLines={setLines} errors={errors} stockIn={from} sign={-1} />
 
         <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
 

@@ -1,4 +1,5 @@
-import { API_URL, authHeaders, signOutLocally } from "./auth";
+import { API_URL, authHeaders, getStoreId, signOutLocally } from "./auth";
+import { askForStore } from "./store-prompt";
 
 export class ApiError extends Error {
   constructor(
@@ -14,7 +15,7 @@ export class ApiError extends Error {
 /** Browser -> Laravel API, with the signed-in user's token. A rejected token sends the user to the login page. */
 export async function api<T = unknown>(
   path: string,
-  opts: { method?: string; body?: unknown; auth?: boolean } = {},
+  opts: { method?: string; body?: unknown; auth?: boolean; retried?: boolean } = {},
 ): Promise<T> {
   let res: Response;
 
@@ -35,6 +36,14 @@ export async function api<T = unknown>(
   }
 
   const data = res.status === 204 ? null : await res.json().catch(() => null);
+
+  // A platform admin on "All stores" did something that belongs to one business: ask which, then send it again.
+  if (res.status === 422 && data?.code === "store_required" && !opts.retried) {
+    const before = getStoreId();
+    const chosen = await askForStore();
+    if (chosen && chosen !== before) return api<T>(path, { ...opts, retried: true });
+    throw new ApiError("Choose a business to continue.", 422, undefined, data);
+  }
 
   if (!res.ok) {
     throw new ApiError(data?.message ?? "Something went wrong. Try again.", res.status, data?.errors, data);

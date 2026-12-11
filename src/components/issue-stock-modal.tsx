@@ -88,7 +88,7 @@ export function IssueStockModal({ rep, reps, onClose, onIssued }: {
           )}
         </div>
 
-        <LinesEditor lines={lines} setLines={setLines} errors={errors} />
+        <LinesEditor lines={lines} setLines={setLines} errors={errors} stockIn={chosenFrom} sign={-1} />
 
         <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Karu route, morning load" />
 

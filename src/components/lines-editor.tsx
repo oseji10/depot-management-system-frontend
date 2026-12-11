@@ -1,8 +1,10 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
+import { api } from "../lib/api";
 import type { Product } from "../lib/types";
-import { STATUS_LABEL, isPieceName } from "../lib/units";
+import { STATUS_LABEL, formatQty, isPieceName } from "../lib/units";
 import { Button } from "./ui";
 import { ProductPicker } from "./product-picker";
 
@@ -47,7 +49,49 @@ export function biggestUnit(p: Product | null | undefined) {
 
 const selectClass = "min-h-11 w-full rounded-xl border border-line bg-surface px-2 text-sm";
 
-export function LinesEditor({ lines, setLines, showStatus = false, showToStatus = false, showCost = false, costPlaceholder, errors = {} }: {
+type OnHandRow = { warehouse: { id: number; name: string }; product: { base_unit: string | null; pack: { name: string; factor: number } | null; packs: { name: string; factor: number }[] }; saleable: number; damaged: number; expired: number };
+
+/**
+ * What the system holds of a product right now, in the chosen warehouse (or every warehouse when none is chosen yet), and
+ * what it will hold after this line, so a correction can be made without leaving the form.
+ */
+function StockNow({ product, warehouseId, status, change }: { product: Product; warehouseId?: string; status: string; change: number }) {
+  const q = useQuery({
+    queryKey: ["stock-now", product.id, warehouseId ?? ""],
+    queryFn: () => api<{ data: OnHandRow[] }>(`/stock/on-hand?product_id=${product.id}&include_zero=1&per_page=50${warehouseId ? `&warehouse_id=${warehouseId}` : ""}`),
+    staleTime: 15_000,
+  });
+  if (q.isLoading) return <p className="mt-2 text-xs text-ink-soft">Checking stock…</p>;
+  if (q.error) return null;
+  const rows = q.data?.data ?? [];
+  const fmt = (n: number) => (rows[0] ? formatQty(n, rows[0].product.base_unit, rows[0].product.pack, rows[0].product.packs) : n.toLocaleString("en-NG"));
+  const sum = (k: "saleable" | "damaged" | "expired") => rows.reduce((t, r) => t + r[k], 0);
+  const now = { saleable: sum("saleable"), damaged: sum("damaged"), expired: sum("expired") };
+  const cur = now[status as keyof typeof now] ?? 0;
+  const after = cur + change;
+  const where = warehouseId ? (rows[0]?.warehouse.name ?? "this warehouse") : "all warehouses";
+
+  return (
+    <div className="mt-2 rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-line" aria-live="polite">
+      <p className="text-ink-soft">
+        On the system in <span className="font-semibold text-ink">{where}</span>:{" "}
+        <span className="font-semibold text-ink tabular-nums">{fmt(now.saleable)}</span> saleable
+        {now.damaged ? <> · <span className="tabular-nums">{fmt(now.damaged)}</span> damaged</> : null}
+        {now.expired ? <> · <span className="tabular-nums">{fmt(now.expired)}</span> expired</> : null}
+      </p>
+      {!warehouseId && rows.length > 1 && (
+        <p className="mt-0.5 text-ink-soft">{rows.filter((r) => r.saleable || r.damaged || r.expired).map((r) => `${r.warehouse.name}: ${fmt(r.saleable)}`).join(" · ")}</p>
+      )}
+      {warehouseId && change !== 0 && (
+        <p className={`mt-0.5 font-semibold ${after < 0 ? "text-[#c23a3a]" : "text-ink"}`}>
+          After this: {fmt(after)} {(STATUS_LABEL[status] ?? status).toLowerCase()}{after < 0 ? " (more than there is)" : ""}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function LinesEditor({ lines, setLines, showStatus = false, showToStatus = false, showCost = false, costPlaceholder, errors = {}, stockIn, sign = 0 }: {
   lines: StockLine[];
   setLines: Dispatch<SetStateAction<StockLine[]>>;
   showStatus?: boolean;
@@ -55,6 +99,10 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
   showCost?: boolean;
   costPlaceholder?: string;
   errors?: Record<string, string[]>;
+  /** Show the product's current stock under each line: the warehouse picked on the form ("" = not picked yet). */
+  stockIn?: string;
+  /** +1 when the lines add to the stock shown, -1 when they take from it, 0 to show no "after". */
+  sign?: number;
 }) {
   const patch = (i: number, p: Partial<StockLine>) => setLines((cur) => cur.map((l, idx) => (idx === i ? { ...l, ...p } : l)));
 
@@ -121,6 +169,9 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
               )}
             </div>
 
+            {stockIn !== undefined && line.product && (
+              <StockNow product={line.product} warehouseId={stockIn || undefined} status={line.status} change={sign * toBaseQty(line)} />
+            )}
             {err && <p role="alert" className="mt-1 text-xs text-[#c23a3a]">{err}</p>}
           </div>
         );

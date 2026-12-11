@@ -43,11 +43,6 @@ export function TransferTarget({ accounts, terminals, value, terminal, onChange,
   const chosenPos = value.to === "pos" ? picked : undefined;
   const missing = !transferReady(value, terminals, terminal);
 
-  // What to read out to the customer: the account that is ticked.
-  const details: TransferAccount | undefined = chosenPos
-    ? (() => { const t = terminals.find((x) => x.id === chosenPos); return (t?.account_id ? byId.get(t.account_id) : undefined) ?? accounts.find((a) => a.is_main); })()
-    : value.to === "account" && value.account ? byId.get(value.account) : undefined;
-
   function pickPos(id: number) { onTerminal(id); onChange({ to: "pos" }); }
   function pickAccount(id: number) { onChange({ to: "account", account: id }); }
 
@@ -61,45 +56,59 @@ export function TransferTarget({ accounts, terminals, value, terminal, onChange,
   const card = (on: boolean) => `flex w-full min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition ${on ? "border-[#f40009] bg-[#ffe9ea]" : missing ? "border-amber-300 bg-white hover:border-[#ff3b3f]" : "border-line bg-white hover:border-[#ff3b3f]"}`;
   const dot = (on: boolean) => <span aria-hidden="true" className={`grid size-4 shrink-0 place-items-center rounded-full border ${on ? "border-[#f40009] bg-[#f40009]" : "border-line"}`}>{on && <span className="size-1.5 rounded-full bg-white" />}</span>;
 
+  // The account details to read out to the customer, shown right under the choice that is ticked (never a different account).
+  const payInto = (a: TransferAccount) => (
+    <div className="rounded-xl border border-dashed border-[#ff3b3f]/50 bg-[#fff5f5] px-3 py-2.5 text-sm" aria-live="polite">
+      <p className="text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Pay into</p>
+      <p className="mt-0.5 font-semibold">{a.account_name || a.name}</p>
+      <p className="text-xs text-ink-soft">{a.bank_name ?? a.name}</p>
+      {a.account_number && <p className="mt-0.5 font-mono text-lg font-bold tracking-wider select-all">{a.account_number}</p>}
+    </div>
+  );
+
   return (
     <div className={`mt-2 space-y-1.5 ${indent ? "sm:pl-[6.5rem]" : ""}`} role="radiogroup" aria-label="Where the transfer was paid">
       <p className={`text-xs font-medium ${missing ? "text-amber-700" : "text-ink-soft"}`}>Which account did the customer pay into?</p>
 
       {terminals.length > 0 && <p className="pt-0.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Transfer to POS <span className="font-normal normal-case">(to the machine&apos;s account, not a card payment)</span></p>}
       {terminals.map((t) => {
-        const acct = t.account_id ? byId.get(t.account_id) : accounts.find((a) => a.is_main);
+        // Only the machine's own settlement account. A machine with none linked is not shown with the main account's
+        // number: the customer pays the number on the machine.
+        const acct = t.account_id ? byId.get(t.account_id) : undefined;
         const on = chosenPos === t.id;
         return (
-          <button key={`t${t.id}`} type="button" role="radio" aria-checked={on} onClick={() => pickPos(t.id)} className={card(on)}>
-            {dot(on)}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">Transfer to POS · {t.name}{t.provider ? ` (${t.provider})` : ""}</span>
-              <span className="block truncate text-xs text-ink-soft">{acct ? `${acct.name} · ${accountLine(acct)}` : "Main bank account"}</span>
-            </span>
-          </button>
+          <div key={`t${t.id}`} className="space-y-1.5">
+            <button type="button" role="radio" aria-checked={on} onClick={() => pickPos(t.id)} className={card(on)}>
+              {dot(on)}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{t.name}{t.provider ? ` (${t.provider})` : ""}</span>
+                <span className="block truncate text-xs text-ink-soft">{acct ? accountLine(acct) : "Account on the machine"}</span>
+              </span>
+            </button>
+            {on && (acct ? payInto(acct) : (
+              <p className="rounded-xl border border-dashed border-line bg-paper px-3 py-2 text-xs text-ink-soft">
+                Give the customer the account number on this machine.
+                {s.can("terminals.manage") ? <> To show it here, set <Link href="/pos-terminals/" className="font-semibold text-[#f40009] hover:underline">Settles into</Link> on the machine.</> : null}
+              </p>
+            ))}
+          </div>
         );
       })}
-
-      {details && (
-        <div className="rounded-xl border border-dashed border-[#ff3b3f]/50 bg-[#fff5f5] px-3 py-2.5 text-sm" aria-live="polite">
-          <p className="text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Pay into</p>
-          <p className="mt-0.5 font-semibold">{details.account_name || details.name}</p>
-          <p className="text-xs text-ink-soft">{details.bank_name ?? details.name}</p>
-          {details.account_number && <p className="mt-0.5 font-mono text-lg font-bold tracking-wider select-all">{details.account_number}</p>}
-        </div>
-      )}
 
       {separate.length > 0 && <p className="pt-0.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{terminals.length ? "Other bank accounts" : "Bank accounts"}</p>}
       {separate.map((a) => {
         const on = value.to === "account" && value.account === a.id;
         return (
-          <button key={`a${a.id}`} type="button" role="radio" aria-checked={on} onClick={() => pickAccount(a.id)} className={card(on)}>
-            {dot(on)}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{a.name}</span>
-              <span className="block truncate text-xs text-ink-soft">{accountLine(a)}{a.account_name ? ` · ${a.account_name}` : ""}</span>
-            </span>
-          </button>
+          <div key={`a${a.id}`} className="space-y-1.5">
+            <button type="button" role="radio" aria-checked={on} onClick={() => pickAccount(a.id)} className={card(on)}>
+              {dot(on)}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{a.name}</span>
+                <span className="block truncate text-xs text-ink-soft">{accountLine(a)}{a.account_name ? ` · ${a.account_name}` : ""}</span>
+              </span>
+            </button>
+            {on && payInto(a)}
+          </div>
         );
       })}
 
