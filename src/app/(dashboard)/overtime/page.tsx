@@ -18,7 +18,7 @@ const isSunday = (d: string) => !!d && new Date(`${d}T12:00:00`).getDay() === 0;
 const today = () => new Date().toISOString().slice(0, 10);
 const monthStart = () => today().slice(0, 8) + "01";
 
-/** Extra hours worked. Approved hours are added to the next payroll run as an "Overtime" earning, then marked paid. */
+/** Extra days worked (paid per day). Approved days are added to the next payroll run as an "Overtime" earning, then marked paid. */
 export default function OvertimePage() {
   const s = useSession();
   const qc = useQueryClient();
@@ -119,7 +119,7 @@ export default function OvertimePage() {
           </thead>
           <tbody className="divide-y divide-line">
             {list.isLoading ? <TableLoading cols={9} /> : list.error ? <TableError cols={9} message={(list.error as Error).message} />
-              : rows.length === 0 ? <TableEmpty cols={9} title="No overtime in this period" hint="Record the extra hours someone worked, then approve them before the payroll run." />
+              : rows.length === 0 ? <TableEmpty cols={9} title="No overtime in this period" hint="Record the extra days someone worked, then approve them before the payroll run." />
               : rows.map((r) => (
                 <tr key={r.id} className="align-top">
                   {canApprove && (
@@ -175,7 +175,8 @@ function OvertimeModal({ entry, kind, employees, onClose, onSaved }: { entry: Ov
 
   // What the server will use: a typed rate, else the person's own rate, else their grade's rate and basis.
   const ownRate = person?.overtime_rate ?? 0;
-  const basis: "hour" | "day" = f.rate || ownRate ? "hour" : grade?.overtime_basis ?? "hour";
+  // Overtime is paid by the day: one day for each date worked, at the typed rate, the person's own rate or their grade's.
+  const basis = "day" as "hour" | "day";
   const rate = f.rate ? nairaToKobo(f.rate) : ownRate || grade?.overtime_rate || 0;
   // A per-day rate pays one day for the date worked; a per-hour rate needs the hours.
   const qty = basis === "day" ? 1 : Number(f.qty) || 0;
@@ -219,8 +220,8 @@ function OvertimeModal({ entry, kind, employees, onClose, onSaved }: { entry: Ov
                 <Field label="Hours" inputMode="decimal" value={f.qty} onChange={(e) => set("qty")(e.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 3 or 2.5" required />
               )}
             </div>
-            <MoneyField label="Rate (optional)" value={f.rate} onChange={set("rate")}
-              hint={person ? (ownRate ? `${person.name} has their own rate of ${formatKobo(ownRate)} per hour.` : grade?.overtime_rate ? `${grade.name}: ${formatKobo(grade.overtime_rate)} per ${grade.overtime_basis}. Leave empty to use it.` : "No grade rate set: type a rate, or set one under Staff grades.") : "Choose an employee first."} />
+            <MoneyField label="Rate per day (optional)" value={f.rate} onChange={set("rate")}
+              hint={person ? (ownRate ? `${person.name} has their own rate of ${formatKobo(ownRate)} per day.` : grade?.overtime_rate ? `${grade.name}: ${formatKobo(grade.overtime_rate)} per day. Leave empty to use it.` : "No grade rate set: type a rate, or set one under Staff grades.") : "Choose an employee first."} />
           </>
         )}
         <Field label="Note (optional)" value={f.note} onChange={(e) => set("note")(e.target.value)} placeholder={sunday ? "e.g. Sunday offloading" : "e.g. Offloading late delivery"} />

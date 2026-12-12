@@ -8,7 +8,7 @@ import { DeleteButton } from "../../../../components/delete-button";
 import { Badge, Button, Card, ICON, PageHeader, Stat, Svg, TableCard, TableEmpty, TableLoading, theadClass, thClass } from "../../../../components/ui";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
-import { formatDateTime, formatKobo } from "../../../../lib/format";
+import { formatDate, formatDateTime, formatKobo } from "../../../../lib/format";
 import { PAYMENT_LABEL, PAYMENT_TONE } from "../../../../lib/status";
 import type { Customer, Paginated, Sale } from "../../../../lib/types";
 import { useIdParam } from "../../../../hooks/id-param";
@@ -49,7 +49,8 @@ function CustomerDetailPage() {
         <Stat label="Owes now" value={formatKobo(owing)} icon={ICON.alert} tone={owing > 0 ? "amber" : "green"} note={`${open.length} unpaid order${open.length === 1 ? "" : "s"}`} />
         <Stat label="Credit limit" value={c.credit_limit ? formatKobo(c.credit_limit) : "Cash only"} icon={ICON.cash} tone="blue" />
         <Stat label="Credit left" value={c.credit_limit ? formatKobo(room) : "–"} icon={ICON.check} />
-        <Stat label="Orders" value={sales.data?.total ?? "…"} icon={ICON.cart} />
+        <Stat label="Spent with us" value={c.spent !== undefined ? formatKobo(c.spent) : "…"} icon={ICON.trend} tone="green"
+          note={<>{`${sales.data?.total ?? "…"} order${sales.data?.total === 1 ? "" : "s"}`}{c.first_sale_at && <span className="block">since {formatDate(c.first_sale_at.slice(0, 10))}</span>}</>} />
       </div>
 
       {(c.address || c.notes) && (

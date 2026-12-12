@@ -18,7 +18,7 @@ export function BusinessHeader({ onLogoSettled, branch }: { onLogoSettled?: () =
     <div className="text-center">
       {logoUrl && logo && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo} alt={store?.name ?? ""} onLoad={onLogoSettled} onError={onLogoSettled} className="mx-auto mb-2 max-h-20 max-w-[70%] object-contain print:max-h-[18mm] print:max-w-[56mm]" />
+        <img src={logo} alt={store?.name ?? ""} onLoad={onLogoSettled} onError={onLogoSettled} className="mx-auto mb-2 max-h-28 max-w-[75%] object-contain print:max-h-[25mm] print:max-w-[60mm]" />
       )}
       <p className="text-lg font-black tracking-tight">{store?.name}</p>
       {store?.address && <p className="text-xs">{store.address}</p>}

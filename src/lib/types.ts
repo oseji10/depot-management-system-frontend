@@ -541,6 +541,11 @@ export type Customer = {
   outstanding?: number; // kobo
   orders_count?: number;
   last_sale_at?: string | null;
+  /** Bought with us so far, less what came back on credit notes (kobo). */
+  spent?: number;
+  first_sale_at?: string | null;
+  /** The routes, areas and segments they are in. */
+  group_ids?: number[];
 };
 
 export type SaleLine = {

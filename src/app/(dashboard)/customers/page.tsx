@@ -62,15 +62,16 @@ export default function CustomersPage() {
             <th scope="col" className={thClass}>Phone</th>
             <th scope="col" className={`${thClass} text-right`}>Orders</th>
             <th scope="col" className={thClass}>Last sale</th>
+            <th scope="col" className={`${thClass} text-right`}>Spent with us</th>
             <th scope="col" className={`${thClass} text-right`}>Credit limit</th>
             <th scope="col" className={`${thClass} text-right`}>Owes</th>
             <th><span className="sr-only">Open</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {list.isLoading && <TableLoading cols={7} />}
-          {list.error && <TableError cols={7} message={(list.error as Error).message} />}
-          {list.data?.data.length === 0 && <TableEmpty cols={7} title="No customers found" icon={ICON.people} hint="Add a customer here, or from the till while making a sale." />}
+          {list.isLoading && <TableLoading cols={8} />}
+          {list.error && <TableError cols={8} message={(list.error as Error).message} />}
+          {list.data?.data.length === 0 && <TableEmpty cols={8} title="No customers found" icon={ICON.people} hint="Add a customer here, or from the till while making a sale." />}
           {list.data?.data.map((c) => (
             <tr key={c.id} className={c.is_active ? "" : "opacity-60"}>
               <td className="px-5 py-3.5">
@@ -82,6 +83,7 @@ export default function CustomersPage() {
               <td className="px-4 py-3.5 text-ink-soft">{c.phone ?? "–"}</td>
               <td className="px-4 py-3.5 text-right">{c.orders_count}</td>
               <td className="px-4 py-3.5 text-ink-soft">{c.last_sale_at ? relativeDay(c.last_sale_at) : "–"}</td>
+              <td className="px-4 py-3.5 text-right font-semibold">{(c.spent ?? 0) > 0 ? formatKobo(c.spent!) : <span className="font-normal text-ink-soft">–</span>}</td>
               <td className="px-4 py-3.5 text-right">{c.credit_limit ? formatKobo(c.credit_limit) : <Badge>Cash only</Badge>}</td>
               <td className={`px-4 py-3.5 text-right ${(c.outstanding ?? 0) > 0 ? "font-semibold text-amber-700" : "text-ink-soft"}`}>{(c.outstanding ?? 0) > 0 ? formatKobo(c.outstanding ?? 0) : "–"}</td>
               <td className="px-4 py-3.5 text-right"><Link href={`/customers/view?id=${c.id}`} className="text-sm font-semibold text-[#f40009] hover:underline">Open</Link></td>

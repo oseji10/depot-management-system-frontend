@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Badge, Button, ErrorNote, Field, Modal, MoneyField, PageHeader, SelectField, TableEmpty, TableError, TableLoading } from "../../../components/ui";
+import { Badge, Button, ErrorNote, Field, Modal, MoneyField, PageHeader, TableEmpty, TableError, TableLoading } from "../../../components/ui";
 import { useSession } from "../../../hooks/session";
 import { api } from "../../../lib/api";
 import { formatKobo, koboToInput, nairaToKobo } from "../../../lib/format";
@@ -36,7 +36,7 @@ export default function StaffGradesPage() {
               : rows.map((g) => (
                 <tr key={g.id}>
                   <td className="px-4 py-3 font-medium">{g.name}{!g.is_active && <> <Badge tone="neutral">Inactive</Badge></>}</td>
-                  <td className="px-4 py-3">{g.overtime_rate > 0 ? `${formatKobo(g.overtime_rate)} per ${g.overtime_basis}` : <span className="text-ink-soft">Not set</span>}</td>
+                  <td className="px-4 py-3">{g.overtime_rate > 0 ? `${formatKobo(g.overtime_rate)} per day` : <span className="text-ink-soft">Not set</span>}</td>
                   <td className="px-4 py-3">Basic salary ÷ {g.sunday_divisor}</td>
                   <td className="px-4 py-3">{g.employees_count ?? 0}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -60,7 +60,7 @@ function GradeModal({ grade, onClose, onSaved }: { grade: StaffGrade | null; onC
   });
   const save = useMutation({
     mutationFn: () => {
-      const body = { name: f.name.trim(), overtime_rate: f.rate ? nairaToKobo(f.rate) : 0, overtime_basis: f.basis, sunday_divisor: Number(f.divisor) || 30, is_active: f.active };
+      const body = { name: f.name.trim(), overtime_rate: f.rate ? nairaToKobo(f.rate) : 0, overtime_basis: "day", sunday_divisor: Number(f.divisor) || 30, is_active: f.active };
       return grade ? api(`/staff-grades/${grade.id}`, { method: "PUT", body }) : api("/staff-grades", { method: "POST", body });
     },
     onSuccess: onSaved,
@@ -70,11 +70,7 @@ function GradeModal({ grade, onClose, onSaved }: { grade: StaffGrade | null; onC
     <Modal title={grade ? `Edit ${grade.name}` : "Add staff grade"} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <Field label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Senior staff" required />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <MoneyField label="Overtime rate" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} hint="What one unit of overtime pays." />
-          <SelectField label="Paid per" value={f.basis} onChange={(v) => setF({ ...f, basis: v as "hour" | "day" })}
-            options={[{ value: "day", label: "Day of overtime" }, { value: "hour", label: "Hour of overtime" }]} />
-        </div>
+        <MoneyField label="Overtime rate per day" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} hint="What one extra day of work pays." />
         <Field label="Sunday pay: basic salary divided by" inputMode="numeric" value={f.divisor} onChange={(e) => setF({ ...f, divisor: e.target.value.replace(/[^\d]/g, "") })}
           hint="A staff member who works on a Sunday is paid one day: their monthly basic salary ÷ this number (30 = a 30-day month)." required />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#f40009]" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Grade is in use</label>

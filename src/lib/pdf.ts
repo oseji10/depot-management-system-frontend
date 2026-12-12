@@ -171,7 +171,7 @@ export function receiptPdf(r: ReceiptPdfInput, logo?: Logo | null): Blob {
   const rule = (dashed = true) => { y += 3; ops.push({ t: "rule", y, dashed }); y += 5; };
 
   let logoH = 0, logoW = 0;
-  if (logo) { const k = Math.min(40 / logo.h, 120 / logo.w); logoW = logo.w * k; logoH = logo.h * k; }
+  if (logo) { const k = Math.min(56 / logo.h, 150 / logo.w); logoW = logo.w * k; logoH = logo.h * k; }
   const logoY = y;
   if (logo) y += logoH + 4;
   put(r.business.name, 12, { bold: true, align: "c" });

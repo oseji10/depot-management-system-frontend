@@ -38,8 +38,20 @@ export function CustomerModal({ customer, onClose, onSaved }: { customer?: Custo
     notes: customer?.notes ?? "",
     is_active: customer?.is_active ?? true,
   });
-  const [groupIds, setGroupIds] = useState<number[]>([]);
-  const groups = useQuery({ queryKey: ["customer-groups", "choices"], enabled: !customer, queryFn: () => api<{ data: { id: number; name: string; kind: string }[] }>("/customer-groups") });
+  // Their route / area / segment. When editing, only sent if the customer came with their groups (so nothing is wiped by accident).
+  const knowsGroups = !customer || customer.group_ids !== undefined;
+  const [groupIds, setGroupIds] = useState<number[]>(customer?.group_ids ?? []);
+  const groups = useQuery({ queryKey: ["customer-groups", "choices"], queryFn: () => api<{ data: { id: number; name: string; kind: string }[] }>("/customer-groups") });
+  const canGroup = s.can("customers.manage");
+  const [newGroup, setNewGroup] = useState<{ name: string; kind: string } | null>(null);
+  const addGroup = useMutation({
+    mutationFn: () => api<{ id: number }>("/customer-groups", { method: "POST", body: { name: newGroup!.name.trim(), kind: newGroup!.kind } }),
+    onSuccess: (g) => {
+      setGroupIds((cur) => [...cur, g.id]);
+      setNewGroup(null);
+      queryClient.invalidateQueries({ queryKey: ["customer-groups"] });
+    },
+  });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -49,7 +61,7 @@ export function CustomerModal({ customer, onClose, onSaved }: { customer?: Custo
         method: customer ? "PUT" : "POST",
         body: {
           business_name: form.business_name.trim() || null, first_name: form.first_name.trim() || null, last_name: form.last_name.trim() || null, type: form.type, ...(form.empties_mode ? { empties_mode: form.empties_mode } : {}), phone: form.phone.trim(), email: form.email || null, address: form.address.trim(),
-          ...(!customer && groupIds.length ? { group_ids: groupIds } : {}),
+          ...((!customer && groupIds.length) || (customer && knowsGroups) ? { group_ids: groupIds } : {}),
           notes: form.notes || null, ...(customer ? { is_active: form.is_active } : {}),
           ...(canLimit ? { credit_limit: nairaToKobo(form.credit_limit) } : {}),
         },
@@ -84,12 +96,12 @@ export function CustomerModal({ customer, onClose, onSaved }: { customer?: Custo
           </div>
         </Section>
 
-        {!customer && (
-          <Section title="Groups" hint="Put them on a route, in an area or in a segment. Optional, and you can change it later.">
+        {knowsGroups && (
+          <Section title="Route and groups" hint="Put them on a route, in an area or in a segment. Optional, and you can change it any time.">
             {groups.isLoading ? (
               <p className="text-sm text-ink-soft">Loading groups…</p>
             ) : (groups.data?.data ?? []).length === 0 ? (
-              <p className="text-sm text-ink-soft">No groups yet. Create them under Customer insights, then pick them here.</p>
+              <p className="text-sm text-ink-soft">No routes or groups yet.{canGroup ? " Add the first one below." : ""}</p>
             ) : (
               <div role="group" aria-label="Customer groups" className="flex flex-wrap gap-2">
                 {(groups.data?.data ?? []).map((g) => {
@@ -103,6 +115,17 @@ export function CustomerModal({ customer, onClose, onSaved }: { customer?: Custo
                 })}
               </div>
             )}
+            {canGroup && (newGroup ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-40 flex-1"><Field label="Name" value={newGroup.name} onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })} placeholder="e.g. Route A, Kurudu, Orozo" maxLength={100} autoFocus /></div>
+                <div className="w-44"><SelectField label="Kind" value={newGroup.kind} onChange={(v) => setNewGroup({ ...newGroup, kind: v })} options={GROUP_KINDS.map((k) => ({ value: k.value, label: k.label }))} /></div>
+                <Button type="button" size="sm" busy={addGroup.isPending} disabled={!newGroup.name.trim()} onClick={() => addGroup.mutate()}>Add</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setNewGroup(null)}>Cancel</Button>
+                {addGroup.error && <p role="alert" className="w-full text-sm text-[#c23a3a]">{(addGroup.error as Error).message}</p>}
+              </div>
+            ) : (
+              <button type="button" onClick={() => setNewGroup({ name: "", kind: "route" })} className="text-sm font-semibold text-[#f40009] hover:underline">+ New route or group</button>
+            ))}
           </Section>
         )}
 

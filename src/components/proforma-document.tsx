@@ -52,7 +52,7 @@ export function ProformaDocument({ p }: { p: Proforma }) {
         <div className="grid gap-6 sm:grid-cols-2 print:grid-cols-2">
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {logo && <img src={logo} alt="" className="mb-3 max-h-20 max-w-[60%] object-contain" />}
+            {logo && <img src={logo} alt="" className="mb-3 max-h-28 max-w-[60%] object-contain" />}
             <p className="text-lg font-black">{store?.name}</p>
             {store?.address && <p>{store.address}</p>}
             {store?.email && <p>{store.email}</p>}
