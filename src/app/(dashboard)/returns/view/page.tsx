@@ -34,7 +34,8 @@ function CreditNotePage() {
             {r.refunded > 0 && <div className="flex justify-between"><dt>Paid back ({r.refund_method})</dt><dd>{formatKobo(r.refunded)}</dd></div>}
             {(r.exchange_credit ?? 0) > 0 && <div className="flex justify-between"><dt>Exchange credit</dt><dd>{formatKobo(r.exchange_credit!)}</dd></div>}
           </dl>
-          <p className="mt-6 text-xs text-ink-soft">Reason: {r.reason}. Prepared by {r.creator?.name}.</p>
+          {r.warehouse && <p className="mt-6 text-xs text-ink-soft">Goods received back into <b className="text-ink">{r.warehouse.name}</b>{r.warehouse.type === "van" ? " (the van, while its trip was out)" : ""}{r.restock_status === "damaged" ? ", as damaged stock" : ", ready to sell again"}.</p>}
+          <p className={`${r.warehouse ? "mt-1" : "mt-6"} text-xs text-ink-soft`}>Reason: {r.reason}. Prepared by {r.creator?.name}.</p>
           <div className="mt-12 grid grid-cols-2 gap-10 text-xs text-ink-soft"><p className="border-t border-line pt-1">Issued by</p><p className="border-t border-line pt-1">Customer signature</p></div>
         </>
       )}

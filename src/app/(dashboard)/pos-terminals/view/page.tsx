@@ -42,7 +42,8 @@ function TerminalPage() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-2">
         <Stat label="Takings in this period" value={formatKobo(q.data?.total ?? 0)} icon={ICON.cart} />
-        <Stat label="Card payments" value={q.data?.payments.total ?? 0} icon={ICON.box} tone="blue" />
+        <Stat label="Payments" value={q.data?.payments.total ?? 0} icon={ICON.box} tone="blue"
+          note={q.data?.card && q.data.transfer ? `${q.data.card.count} card (${formatKobo(q.data.card.total)}) · ${q.data.transfer.count} transfer${q.data.transfer.count === 1 ? "" : "s"} to this machine's account (${formatKobo(q.data.transfer.total)})` : undefined} />
       </div>
 
       {q.error && <p role="alert" className="mb-4 text-sm text-[#c23a3a]">{(q.error as Error).message}</p>}
@@ -70,12 +71,12 @@ function TerminalPage() {
             <tbody className="divide-y divide-line">
               {q.isLoading && <TableLoading cols={5} />}
               {q.error && <TableError cols={5} message={(q.error as Error).message} />}
-              {q.data?.payments.data.length === 0 && <TableEmpty cols={5} title="No card payments on this terminal" />}
+              {q.data?.payments.data.length === 0 && <TableEmpty cols={5} title="No payments on this terminal" />}
               {q.data?.payments.data.map((p) => (
                 <tr key={p.id}>
                   <td className="px-4 py-2.5 whitespace-nowrap text-ink-soft">{formatDateTime(p.paid_at)}</td>
                   <td className="px-4 py-2.5"><Link href={`/sales/view?id=${p.sale.id}`} className="font-mono text-xs font-bold text-[#f40009] hover:underline">{p.sale.number}</Link>{p.sale.customer && <span className="ml-2 text-xs text-ink-soft">{p.sale.customer.name}</span>}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs">{p.reference ?? "–"}</td>
+                  <td className="px-4 py-2.5 text-xs"><span className={`mr-1.5 rounded px-1.5 py-0.5 font-semibold ${p.method === "transfer" ? "bg-[#eef4ff] text-[#1d4ed8]" : "bg-paper text-ink-soft"}`}>{p.method === "transfer" ? "Transfer" : "Card"}</span><span className="font-mono">{p.reference ?? ""}</span></td>
                   <td className="px-4 py-2.5">{p.receiver?.name ?? "–"}</td>
                   <td className="px-4 py-2.5 text-right font-semibold">{formatKobo(p.amount)}</td>
                 </tr>

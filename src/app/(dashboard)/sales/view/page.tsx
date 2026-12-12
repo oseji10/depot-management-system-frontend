@@ -38,6 +38,10 @@ function SaleDetailPage() {
   if (!sale) return <p className="text-sm text-ink-soft">{doc.error ? (doc.error as Error).message : "Loading…"}</p>;
 
   const live = sale.status === "completed";
+  // Goods brought back on credit notes: what was returned, and what was handed back in money or kept as exchange credit.
+  const returned = (sale.returns ?? []).reduce((n, r) => n + r.total, 0) || (sale.returned_total ?? 0);
+  const paidBack = (sale.returns ?? []).reduce((n, r) => n + r.refunded, 0);
+  const exchange = (sale.returns ?? []).reduce((n, r) => n + (r.exchange_credit ?? 0), 0);
   const payments = sale.payments ?? [];
 
   return (
@@ -85,8 +89,9 @@ function SaleDetailPage() {
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Stat label="Total" value={formatKobo(sale.total + (sale.deposit_total ?? 0))} tone="neutral"
-          note={((sale.deposit_total ?? 0) > 0 || sale.discount_total > 0) && <>{(sale.deposit_total ?? 0) > 0 && <span className="block">includes {formatKobo(sale.deposit_total ?? 0)} container deposit</span>}{sale.discount_total > 0 && <span className="block">after {formatKobo(sale.discount_total)} discount</span>}</>} />
-        <Stat label="Paid" value={formatKobo(live ? sale.amount_paid : 0)} tone="red" />
+          note={((sale.deposit_total ?? 0) > 0 || sale.discount_total > 0 || returned > 0) && <>{(sale.deposit_total ?? 0) > 0 && <span className="block">includes {formatKobo(sale.deposit_total ?? 0)} container deposit</span>}{sale.discount_total > 0 && <span className="block">after {formatKobo(sale.discount_total)} discount</span>}{returned > 0 && <span className="block font-semibold text-[#c40008]">{formatKobo(returned)} returned · {formatKobo(sale.total - returned)} kept</span>}</>} />
+        <Stat label="Paid" value={formatKobo(live ? sale.amount_paid : 0)} tone="red"
+          note={paidBack > 0 ? <span className="block font-semibold">{formatKobo(paidBack)} paid back to the customer</span> : exchange > 0 ? <span className="block">{formatKobo(exchange)} kept as exchange credit</span> : undefined} />
         <Stat label="Still owed" value={formatKobo(sale.balance_due)} tone={sale.balance_due > 0 ? "amber" : "good"} />
       </div>
 

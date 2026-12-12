@@ -20,7 +20,7 @@ function message(p: Proforma, storeName: string) {
   const out = [`*${storeName}*`, `PROFORMA INVOICE ${p.number}`];
   if (p.valid_until) out.push(`Valid until: ${formatDate(p.valid_until)}`);
   out.push(`For: ${p.customer_name}`, "");
-  for (const l of p.lines ?? []) out.push(`${l.quantity} x ${l.description} @ ${formatKobo(l.unit_price)} = ${formatKobo(l.line_total)}`);
+  for (const l of p.lines ?? []) out.push(`${l.quantity} x ${l.description.replace(/ · (pcs?|pc\.?|pieces?)$/i, "")} @ ${formatKobo(l.unit_price)} = ${formatKobo(l.line_total)}`);
   if (p.discount > 0) out.push(`Discount: -${formatKobo(p.discount)}`);
   if (p.delivery_fee > 0) out.push(`Delivery: ${formatKobo(p.delivery_fee)}`);
   out.push("", `*Total: ${formatKobo(p.total)}*`);

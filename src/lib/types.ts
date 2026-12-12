@@ -608,6 +608,7 @@ export type SalesSummary = {
   collected: number;
   outstanding: number;
   discounts: number;
+  returned?: number;
 };
 
 export type PosUnit = {
@@ -744,7 +745,7 @@ export type TripReport = {
   lines: TripLineRow[];
   totals: { issued: number; sold: number; with_rep: number; returned: number; damaged: number; shortage: number };
   money: {
-    orders: number; sales: number; collected: number; on_credit: number;
+    orders: number; sales: number; collected: number; on_credit: number; returned?: number; cash_refunded?: number;
     cash: number; transfer: number; pos: number; cash_spent: number;
     cash_expected: number | null; cash_handed_in: number | null; cash_variance: number | null;
   };
@@ -883,7 +884,9 @@ export type TerminalTransactions = {
   to: string;
   total: number;
   days: { day: string; payments: number; total: number }[];
-  payments: Paginated<{ id: number; amount: number; reference: string | null; paid_at: string; sale: { id: number; number: string; customer: { name: string } | null }; receiver: { name: string } | null }>;
+  payments: Paginated<{ id: number; method: "pos" | "transfer"; amount: number; reference: string | null; paid_at: string; sale: { id: number; number: string; customer: { name: string } | null }; receiver: { name: string } | null }>;
+  card?: { count: number; total: number };
+  transfer?: { count: number; total: number };
 };
 
 export type ExpiryState = "expired" | "soon" | "ok";
@@ -1020,7 +1023,7 @@ export type Statement = {
 export type SaleReturnLineRow = { id: number; quantity: number; unit_price: number; line_total: number; product?: { id: number; name: string; sku: string | null }; unit?: { id: number; name: string } };
 export type SaleReturnDoc = {
   id: number; number: string; returned_at: string; reason: string; restock_status: "saleable" | "damaged"; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | null;
-  sale?: { id: number; number: string; sold_at: string }; customer?: { id: number; name: string; phone: string | null } | null; creator?: { id: number; name: string }; lines?: SaleReturnLineRow[];
+  sale?: { id: number; number: string; sold_at: string }; customer?: { id: number; name: string; phone: string | null } | null; creator?: { id: number; name: string }; lines?: SaleReturnLineRow[]; warehouse?: { id: number; name: string; type: string } | null;
 };
 export type ReturnableLine = { sale_line_id: number; product: string | null; unit: string | null; factor: number; unit_price: number; sold: number; returned: number; left: number };
 

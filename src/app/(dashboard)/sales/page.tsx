@@ -62,7 +62,7 @@ export default function SalesPage() {
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Total sales" value={m ? formatKobo(m.sales) : "…"} icon={ICON.trend} note={m ? `${m.completed} completed order${m.completed === 1 ? "" : "s"}` : undefined} />
+        <Stat label="Total sales" value={m ? formatKobo(m.sales) : "…"} icon={ICON.trend} note={m ? <>{`${m.completed} completed order${m.completed === 1 ? "" : "s"}`}{(m.returned ?? 0) > 0 && <span className="block font-semibold text-[#c40008]">{formatKobo(m.returned!)} returned · {formatKobo(m.sales - m.returned!)} kept</span>}</> : undefined} />
         <Stat label="Collected" value={m ? formatKobo(m.collected) : "…"} icon={ICON.cash} tone="blue" note={m && m.discounts > 0 ? `${formatKobo(m.discounts)} given as discount` : "Money received so far"} />
         <Stat label="Still owed" value={m ? formatKobo(m.outstanding) : "…"} icon={ICON.alert} tone={m && m.outstanding > 0 ? "amber" : "green"} note={m ? `${m.unpaid} unpaid order${m.unpaid === 1 ? "" : "s"}` : undefined} />
         <Stat label="Voided" value={m?.voided ?? "…"} icon={ICON.x} tone="rose" note="Cancelled sales stay on record" />

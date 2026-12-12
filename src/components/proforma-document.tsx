@@ -5,6 +5,7 @@ import { useSession } from "../hooks/session";
 import { api } from "../lib/api";
 import { formatDate, formatKobo } from "../lib/format";
 import type { Proforma, TerminalChoice, TransferAccount } from "../lib/types";
+import { isPieceName } from "../lib/units";
 import { useProductImage } from "./product-image";
 
 const DARK = "#2a1416";
@@ -13,7 +14,10 @@ const RED = "#f40009";
 /** "Coke 50cl · Crate" → ["Coke 50cl", "Crate"]; a typed line has no unit. */
 function split(description: string): [string, string] {
   const at = description.lastIndexOf(" · ");
-  return at === -1 ? [description, "–"] : [description.slice(0, at), description.slice(at + 3)];
+  if (at === -1) return [description, "–"];
+  // Older proformas named the hidden counting unit ("· pc"); it is never shown.
+  const unit = description.slice(at + 3);
+  return [description.slice(0, at), isPieceName(unit) ? "–" : unit];
 }
 
 /**

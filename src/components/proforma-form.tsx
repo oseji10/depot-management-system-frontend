@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ApiError, api } from "../lib/api";
 import { formatKobo, koboToInput, nairaToKobo } from "../lib/format";
+import { unitLabel } from "../lib/units";
 import type { Customer, Proforma, ProformaCatalogueProduct } from "../lib/types";
 import { CustomerPicker } from "./customer-picker";
 import { Button, Field, inputClass } from "./ui";
@@ -136,7 +137,7 @@ export function ProformaForm({ existing }: { existing?: Proforma }) {
                       onChange={(e) => { const u = p?.units.find((x) => x.unit_id === Number(e.target.value)); patch(r.key, { unit_id: Number(e.target.value), price: u ? koboToInput(u.price) : r.price }); }}
                       className={inputClass}
                     >
-                      {p?.units.map((u) => <option key={u.unit_id} value={u.unit_id}>{u.name}</option>)}
+                      {p?.units.map((u) => <option key={u.unit_id} value={u.unit_id}>{unitLabel(u.name) || "Single"}</option>)}
                     </select>
                   </div>
                   <Field label="Quantity" type="number" min={1} inputMode="numeric" value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value })} />

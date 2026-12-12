@@ -43,7 +43,7 @@ export default function PosTerminalsPage() {
       </div>
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Card payments in this period" value={formatKobo(summary.data?.total ?? 0)} icon={ICON.cart} />
+        <Stat label="Taken on terminals in this period" value={formatKobo(summary.data?.total ?? 0)} icon={ICON.cart} />
         <Stat label="Active terminals" value={(list.data?.data ?? []).filter((t) => t.is_active).length} icon={ICON.box} tone="blue" />
         <Stat label="Not tied to a terminal" value={formatKobo(summary.data?.untagged.total ?? 0)} note={summary.data?.untagged.payments ? `${summary.data.untagged.payments} older card payment${summary.data.untagged.payments === 1 ? "" : "s"}` : "None"} icon={ICON.alert} tone={summary.data?.untagged.total ? "amber" : "green"} />
       </div>

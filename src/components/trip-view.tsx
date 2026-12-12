@@ -31,8 +31,8 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Sold so far" value={formatKobo(m.sales)} icon={ICON.trend} note={`${m.orders} order${m.orders === 1 ? "" : "s"}`} />
-        <Stat label={mine ? "Cash you are holding" : open ? "Cash they should hold" : "Cash expected"} value={formatKobo(m.cash_expected ?? 0)} icon={ICON.cash} tone="blue" note={`Transfers ${formatKobo(m.transfer)} · Card ${formatKobo(m.pos)}`} />
+        <Stat label="Sold so far" value={formatKobo(m.sales)} icon={ICON.trend} note={<>{`${m.orders} order${m.orders === 1 ? "" : "s"}`}{(m.returned ?? 0) > 0 && <span className="block font-semibold text-[#c40008]">{formatKobo(m.returned!)} returned by customers</span>}</>} />
+        <Stat label={mine ? "Cash you are holding" : open ? "Cash they should hold" : "Cash expected"} value={formatKobo(m.cash_expected ?? 0)} icon={ICON.cash} tone="blue" note={<>{`Transfers ${formatKobo(m.transfer)} · Card ${formatKobo(m.pos)}`}{(m.cash_refunded ?? 0) > 0 && <span className="block">after {formatKobo(m.cash_refunded!)} cash paid back on returns</span>}</>} />
         <Stat label="Sold on credit" value={formatKobo(m.on_credit)} icon={ICON.alert} tone={m.on_credit > 0 ? "amber" : "green"} note="Still to be collected from customers" />
         <Stat label={open ? "Still on the van" : "Left on the van"} value={`${stillOn} product${stillOn === 1 ? "" : "s"}`} icon={ICON.box} tone="amber" note={`${report.lines.length} loaded · see the stock below`} />
       </div>
