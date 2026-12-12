@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { SettleCreditNote } from "../../../components/settle-credit-note";
+import { CreditNoteAnalytics } from "../../../components/credit-note-analytics";
 import { Badge, Button, Chips, ICON, PageHeader, Pager, SearchBox, Stat, TableCard, TableEmpty, TableError, TableLoading, Toolbar, theadClass, thClass } from "../../../components/ui";
 import { useSession } from "../../../hooks/session";
 import { api } from "../../../lib/api";
@@ -48,8 +49,10 @@ export default function CreditNotesPage() {
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="Open credit notes" value={m ? String(m.open) : "…"} icon={ICON.doc} tone={m && m.open > 0 ? "amber" : "green"} note="Not yet settled" />
         <Stat label="Owed to customers" value={m ? formatKobo(m.owed) : "…"} icon={ICON.cash} tone={m && m.owed > 0 ? "rose" : "green"} note="To pay back, or to use on a sale" />
-        <Stat label="Settled this month" value={m ? formatKobo(m.settled_this_month) : "…"} icon={ICON.check} tone="blue" />
+        <Stat label="Settled this month" value={m ? formatKobo(m.settled_this_month) : "…"} icon={ICON.check} tone="blue" note="Paid back, or taken off what customers owed" />
       </div>
+
+      <CreditNoteAnalytics />
 
       <Toolbar>
         <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Credit note, sale number, customer or phone" />
