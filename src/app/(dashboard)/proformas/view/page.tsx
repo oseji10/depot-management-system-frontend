@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DeleteButton } from "../../../../components/delete-button";
 import { ProformaDocument } from "../../../../components/proforma-document";
+import { ProformaSlip } from "../../../../components/proforma-slip";
 import { withSuspense } from "../../../../components/suspense-page";
 import { Badge, Button, ICON, Modal, SelectField, Svg } from "../../../../components/ui";
 import { WhatsAppButton } from "../../../../components/whatsapp-button";
@@ -34,6 +35,22 @@ function ProformaPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [converting, setConverting] = useState(false);
+  // Printing on the 80mm roll: the slip replaces the A4 page for that one print, once its logo has loaded.
+  const [slip, setSlip] = useState(false);
+  const printed = useRef(false);
+  const printSlip = () => { printed.current = false; setSlip(true); };
+  const slipReady = () => {
+    if (printed.current) return;
+    printed.current = true;
+    requestAnimationFrame(() => window.print());
+  };
+  useEffect(() => {
+    if (!slip) return;
+    const done = () => setSlip(false);
+    window.addEventListener("afterprint", done);
+    const fallback = window.setTimeout(slipReady, 2500); // print anyway if the logo never settles
+    return () => { window.removeEventListener("afterprint", done); window.clearTimeout(fallback); };
+  }, [slip]);
 
   const doc = useQuery({ queryKey: ["proforma", id], enabled: !!id, queryFn: () => api<Proforma>(`/proformas/${id}`) });
   const p = doc.data;
@@ -69,10 +86,12 @@ function ProformaPage() {
           {p.is_expired && <Badge tone="warn">Expired</Badge>}
           {p.converted_sale_id && <Link href={`/sales/view?id=${p.converted_sale_id}`} className="text-sm font-semibold text-[#f40009] hover:underline">Open the sale →</Link>}
           {actions}
-          <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button>
+          <Button variant="secondary" onClick={printSlip} title="A short receipt-style copy for the 80mm till printer, without bank details"><Svg d={ICON.print} /> Print 80mm</Button>
+          <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print A4</Button>
         </div>
       </div>
-      <ProformaDocument p={p} />
+      <div className={slip ? "print:hidden" : ""}><ProformaDocument p={p} /></div>
+      {slip && <div className="hidden print:block"><ProformaSlip p={p} onLogoSettled={slipReady} /></div>}
 
       {manage && (
         <div className="mx-auto mt-5 flex max-w-4xl flex-wrap items-center gap-2 print:hidden">

@@ -12,12 +12,14 @@ const DARK = "#2a1416";
 const RED = "#f40009";
 
 /** "Coke 50cl · Crate" → ["Coke 50cl", "Crate"]; a typed line has no unit. */
-function split(description: string): [string, string] {
-  const at = description.lastIndexOf(" · ");
-  if (at === -1) return [description, "–"];
+export function split(description: string): [string, string] {
+  // Older proformas could repeat the size ("RGB Coke 50cl 50cl"): show it once.
+  const text = description.replace(/(\S+) \1(?= · |$)/i, "$1");
+  const at = text.lastIndexOf(" · ");
+  if (at === -1) return [text, "–"];
   // Older proformas named the hidden counting unit ("· pc"); it is never shown.
-  const unit = description.slice(at + 3);
-  return [description.slice(0, at), isPieceName(unit) ? "–" : unit];
+  const unit = text.slice(at + 3);
+  return [text.slice(0, at), isPieceName(unit) ? "–" : unit];
 }
 
 /**
