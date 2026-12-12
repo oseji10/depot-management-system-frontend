@@ -19,6 +19,7 @@ import { useIdParam } from "../../../../hooks/id-param";
 import { withSuspense } from "../../../../components/suspense-page";
 import { CustomerPicker } from "../../../../components/customer-picker";
 import { AddItemsModal } from "../../../../components/amend-sale";
+import { SettleCreditNote } from "../../../../components/settle-credit-note";
 import type { Customer } from "../../../../lib/types";
 
 function SaleDetailPage() {
@@ -27,6 +28,7 @@ function SaleDetailPage() {
   const payTo = usePayTo();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<"pay" | "void" | "return" | "customer" | "add" | null>(null);
+  const [settling, setSettling] = useState<number | null>(null);
 
   const doc = useQuery({ queryKey: ["sale", id], queryFn: () => api<Sale>(`/sales/${id}`) });
 
@@ -124,8 +126,10 @@ function SaleDetailPage() {
               {sale.returns.map((r) => (
                 <tr key={r.id}>
                   <td className="px-5 py-3.5"><Link href={`/returns/view?id=${r.id}`} className="font-semibold hover:underline">{r.number}</Link><span className="block text-xs text-ink-soft">{formatDateTime(r.returned_at)}</span></td>
-                  <td className="px-4 py-3.5 text-ink-soft">{r.refunded > 0 ? `${formatKobo(r.refunded)} paid back (${r.refund_method})` : (r.exchange_credit ?? 0) > 0 ? `${formatKobo(r.exchange_credit!)} kept as exchange credit` : "Taken off the balance"}</td>
+                  <td className="px-4 py-3.5 text-ink-soft">{r.refunded > 0 ? `${formatKobo(r.refunded)} paid back (${r.refund_method})` : (r.exchange_credit ?? 0) > 0 ? `${formatKobo(r.exchange_credit!)} kept as exchange credit` : r.refund_method === "later" ? "To be paid back later" : "Taken off the balance"}
+                    {(r.open_amount ?? 0) > 0 ? <span className="block font-semibold text-[#c40008]">{formatKobo(r.open_amount!)} still owed to the customer</span> : (r.settled ?? 0) > 0 ? <span className="block text-[#127a3a]">Settled</span> : null}</td>
                   <td className="px-4 py-3.5 text-right font-semibold">{formatKobo(r.total)}</td>
+                  <td className="px-4 py-3.5 text-right">{(r.open_amount ?? 0) > 0 && s.can("sales.refund") && <Button size="sm" onClick={() => setSettling(r.id)}>Settle</Button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -151,6 +155,7 @@ function SaleDetailPage() {
       )}
 
       {dialog === "pay" && <PayModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
+      {settling !== null && <SettleCreditNote id={settling} onClose={() => setSettling(null)} onDone={refresh} />}
       {dialog === "return" && <ReturnModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "void" && <VoidModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "add" && <AddItemsModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
@@ -240,8 +245,8 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
         </div>
         <Field label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} required />
         <SelectField label="Condition of the goods" value={restock} onChange={setRestock} options={[{ value: "saleable", label: "Good, put back on the shelf" }, { value: "damaged", label: "Damaged, keep apart" }]} />
-        <p className="rounded-xl bg-surface p-3 text-sm">Credit value <b>{formatKobo(total)}</b>. {applied > 0 && <>{formatKobo(applied)} comes off what the customer owes. </>}{refund > 0 && (method === "exchange" ? <>{formatKobo(refund)} is kept as exchange credit on their account. No money goes back.</> : <>{formatKobo(refund)} is paid back to them.</>)}</p>
-        {refund > 0 && <SelectField label="Paid back by" value={method} onChange={setMethod} options={[{ value: "cash", label: "Cash" }, { value: "transfer", label: "Bank transfer" }, { value: "exchange", label: "Exchange" }]} />}
+        <p className="rounded-xl bg-surface p-3 text-sm">Credit value <b>{formatKobo(total)}</b>. {applied > 0 && <>{formatKobo(applied)} comes off what the customer owes. </>}{refund > 0 && (method === "exchange" ? <>{formatKobo(refund)} is kept as exchange credit on their account. No money goes back.</> : method === "later" ? <>{formatKobo(refund)} is owed to them. The credit note stays open on the Credit notes page until it is settled.</> : <>{formatKobo(refund)} is paid back to them.</>)}</p>
+        {refund > 0 && <SelectField label="Paid back by" value={method} onChange={setMethod} options={[{ value: "cash", label: "Cash now" }, { value: "transfer", label: "Bank transfer now" }, { value: "later", label: "Later: keep the credit note open" }, { value: "exchange", label: "Exchange for other goods" }]} />}
         {run.error && <ErrorNote>{(run.error as Error).message}</ErrorNote>}
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

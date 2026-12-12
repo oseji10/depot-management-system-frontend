@@ -596,7 +596,10 @@ export type Sale = {
   lines?: SaleLine[];
   payments?: SalePayment[];
   returned_total?: number;
-  returns?: { id: number; number: string; returned_at: string; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | null; lines?: { id: number; sale_line_id: number; quantity: number }[] }[];
+  returns?: { id: number; number: string; returned_at: string; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | "later" | null; settled?: number; open_amount?: number; lines?: { id: number; sale_line_id: number; quantity: number }[] }[];
+  /** On the sales list: credit notes on this sale, and how many still owe the customer something. */
+  returns_count?: number;
+  open_credit_notes?: number;
 };
 
 export type SalesSummary = {
@@ -1022,9 +1025,15 @@ export type Statement = {
 
 export type SaleReturnLineRow = { id: number; quantity: number; unit_price: number; line_total: number; product?: { id: number; name: string; sku: string | null }; unit?: { id: number; name: string } };
 export type SaleReturnDoc = {
-  id: number; number: string; returned_at: string; reason: string; restock_status: "saleable" | "damaged"; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | null;
+  id: number; number: string; returned_at: string; reason: string; restock_status: "saleable" | "damaged"; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | "later" | null;
   sale?: { id: number; number: string; sold_at: string }; customer?: { id: number; name: string; phone: string | null } | null; creator?: { id: number; name: string }; lines?: SaleReturnLineRow[]; warehouse?: { id: number; name: string; type: string } | null;
+  /** Still owed to the customer: kept as exchange credit or to be paid back later, less what has been settled since. */
+  open_amount: number; settled?: number;
+  settlements?: CreditNoteSettlement[];
+  /** The customer's sales that still have money owed, to use the credit on. */
+  payable_sales?: { id: number; number: string; sold_at: string; total: number; balance_due: number }[];
 };
+export type CreditNoteSettlement = { id: number; method: "cash" | "transfer" | "sale"; amount: number; note: string | null; settled_at: string; sale?: { id: number; number: string } | null; creator?: { id: number; name: string } | null };
 export type ReturnableLine = { sale_line_id: number; product: string | null; unit: string | null; factor: number; unit_price: number; sold: number; returned: number; left: number };
 
 export type ReorderSuggestion = {

@@ -10,6 +10,7 @@ export const NAV_RULES: NavRule[] = [
   { href: "/customers/insights", label: "Customer insights", perm: "customers.view", notRep: true },
   { href: "/customers/aging", label: "Who owes us", perm: "customers.view", notRep: true },
   { href: "/returns", label: "Returns", perm: "sales.view", notRep: true },
+  { href: "/credit-notes", label: "Credit notes", perm: "sales.view", notRep: true },
   { href: "/expenses", label: "My expenses", perm: "expenses.view", repOnly: true },
   { href: "/field", label: "Van Salesmen", perm: "trips.view" },
   { href: "/field/trips", label: "Trips", perm: "trips.view" },

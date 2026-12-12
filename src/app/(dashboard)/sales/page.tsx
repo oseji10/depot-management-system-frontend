@@ -120,9 +120,17 @@ export default function SalesPage() {
               </td>
               <td className="px-4 py-3.5">{r.customer?.name ?? <span className="text-ink-soft">Walk-in</span>}</td>
               {s.level !== "branch" && <td className="px-4 py-3.5 text-ink-soft">{r.branch?.name}</td>}
-              <td className="px-4 py-3.5 text-right font-semibold">{formatKobo(r.total)}</td>
+              <td className="px-4 py-3.5 text-right font-semibold">
+                {formatKobo(r.total)}
+                {(r.returned_total ?? 0) > 0 && <span className="block text-xs font-normal text-ink-soft">{formatKobo(r.total - r.returned_total!)} after returns</span>}
+              </td>
               <td className={`px-4 py-3.5 text-right ${r.balance_due > 0 ? "font-semibold text-amber-700" : "text-ink-soft"}`}>{r.balance_due > 0 ? formatKobo(r.balance_due) : "–"}</td>
-              <td className="px-4 py-3.5">{r.status === "void" ? <Badge tone="bad">Void</Badge> : <Badge tone={PAYMENT_TONE[r.payment_status]}>{PAYMENT_LABEL[r.payment_status]}</Badge>}</td>
+              <td className="px-4 py-3.5">
+                <span className="flex flex-wrap gap-1">
+                  {r.status === "void" ? <Badge tone="bad">Void</Badge> : <Badge tone={PAYMENT_TONE[r.payment_status]}>{PAYMENT_LABEL[r.payment_status]}</Badge>}
+                  {(r.returns_count ?? 0) > 0 && <Link href="/credit-notes"><Badge tone={(r.open_credit_notes ?? 0) > 0 ? "warn" : "neutral"}>{(r.open_credit_notes ?? 0) > 0 ? "Credit note open" : "Credit note"}</Badge></Link>}
+                </span>
+              </td>
               <td className="px-4 py-3.5 text-right"><Link href={`/sales/view?id=${r.id}`} className="text-sm font-semibold text-[#f40009] hover:underline">Open</Link></td>
             </tr>
           ))}

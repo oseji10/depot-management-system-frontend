@@ -123,6 +123,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
         { href: "/customers/insights", label: "Customer insights", icon: "customers", show: s.can("customers.view") && !isRep },
         { href: "/customers/aging", label: "Who owes us", icon: "customers", show: s.can("customers.view") && !isRep },
         { href: "/returns", label: "Returns", icon: "sales", show: s.can("sales.view") && !isRep },
+        { href: "/credit-notes", label: "Credit notes", icon: "sales", show: s.can("sales.view") && !isRep },
         { href: "/expenses", label: "My expenses", icon: "expenses", show: isRep && s.can("expenses.view") },
       ],
     },
