@@ -596,7 +596,7 @@ export type Sale = {
   lines?: SaleLine[];
   payments?: SalePayment[];
   returned_total?: number;
-  returns?: { id: number; number: string; returned_at: string; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | null }[];
+  returns?: { id: number; number: string; returned_at: string; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | null; lines?: { id: number; sale_line_id: number; quantity: number }[] }[];
 };
 
 export type SalesSummary = {

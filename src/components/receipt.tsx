@@ -1,5 +1,6 @@
 import { formatAmount, formatDateTime, formatKobo } from "../lib/format";
-import { unitLabel } from "../lib/units";
+import { saleReturns } from "../lib/sale-returns";
+import { countIn } from "../lib/units";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "../lib/status";
 import type { Sale } from "../lib/types";
 import { BusinessHeader } from "./business-header";
@@ -9,6 +10,7 @@ import { BusinessHeader } from "./business-header";
 /** A till receipt. Narrow so it prints on a 80mm roll or A4 alike. `change` is only known right after the sale. */
 export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: Sale; storeName: string; change?: number; onLogoSettled?: () => void }) {
   const payments = (sale.payments ?? []).filter((p) => !p.voided_at);
+  const back = saleReturns(sale);
 
   return (
     <article className="receipt-80 mx-auto w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-[13px] shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
@@ -47,9 +49,10 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
                 <span className="block font-medium">{l.product?.name}</span>
                 {l.mix_label && <span className="block text-[11px] font-semibold text-[#f40009]">Mixed crate · {l.mix_label}</span>}
                 <span className="text-xs text-ink-soft">
-                  {l.quantity} {unitLabel(l.unit?.name)} × {formatAmount(l.unit_price)}
+                  {countIn(l.quantity, l.unit?.name)} × {formatAmount(l.unit_price)}
                   {l.unit_price < l.list_price && <> (was {formatAmount(l.list_price)})</>}
                 </span>
+                {(back.byLine.get(l.id) ?? 0) > 0 && <span className="block text-xs font-semibold">{back.byLine.get(l.id)} returned</span>}
               </td>
               <td className="py-2 text-right font-medium">{formatAmount(l.line_total)}</td>
             </tr>
@@ -63,10 +66,16 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
         )}
         {(sale.deposit_total ?? 0) > 0 && <div className="flex justify-between"><dt>Goods</dt><dd>{formatKobo(sale.total)}</dd></div>}
         {(sale.deposit_total ?? 0) > 0 && <div className="flex justify-between"><dt>Container deposit</dt><dd>{formatKobo(sale.deposit_total ?? 0)}</dd></div>}
-        <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{formatKobo(sale.total + (sale.deposit_total ?? 0))}</dd></div>
+        <div className={`flex justify-between font-bold ${back.any ? "" : "text-base"}`}><dt>Total</dt><dd>{formatKobo(sale.total + (sale.deposit_total ?? 0))}</dd></div>
+        {back.any && <>
+          <div className="flex justify-between"><dt>Returned <span className="text-xs">({back.numbers})</span></dt><dd>−{formatAmount(back.total)}</dd></div>
+          <div className="flex justify-between text-base font-bold"><dt>New total</dt><dd>{formatKobo(back.kept)}</dd></div>
+        </>}
         {payments.map((p) => (
           <div key={p.id} className="flex justify-between text-ink-soft"><dt>{METHOD_PAY_LABEL[p.method]}</dt><dd>{formatAmount(p.amount)}</dd></div>
         ))}
+        {back.refunds.map((r, i) => <div key={i} className="flex justify-between font-medium"><dt>{r.label}</dt><dd>−{formatAmount(r.amount)}</dd></div>)}
+        {back.exchange > 0 && <div className="flex justify-between"><dt>Kept as exchange credit</dt><dd>{formatAmount(back.exchange)}</dd></div>}
         {change > 0 && <div className="flex justify-between font-medium"><dt>Change given</dt><dd>{formatAmount(change)}</dd></div>}
         {sale.balance_due > 0 && sale.status === "completed" && (
           <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Balance owed</dt><dd>{formatKobo(sale.balance_due)}</dd></div>

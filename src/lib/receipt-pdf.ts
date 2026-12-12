@@ -1,5 +1,6 @@
 import { formatAmount, formatDateTime } from "./format";
-import { unitLabel } from "./units";
+import { countIn } from "./units";
+import { saleReturns } from "./sale-returns";
 import { API_URL, authHeaders } from "./auth";
 import { logoJpeg, receiptPdf, type Logo } from "./pdf";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "./status";
@@ -37,8 +38,12 @@ export async function saleReceiptFile(sale: Sale, store: StoreHead, payTo: strin
   const totals: { label: string; value: string; bold?: boolean }[] = [];
   if (sale.discount_total > 0) totals.push({ label: "Discount", value: `-${naira(sale.discount_total)}` });
   if ((sale.deposit_total ?? 0) > 0) { totals.push({ label: "Goods", value: naira(sale.total) }, { label: "Container deposit", value: naira(sale.deposit_total ?? 0) }); }
+  const back = saleReturns(sale);
   totals.push({ label: "Total", value: naira(total), bold: true });
+  if (back.any) totals.push({ label: `Returned (${back.numbers})`, value: `-${naira(back.total)}` }, { label: "New total", value: naira(back.kept), bold: true });
   for (const p of payments) totals.push({ label: METHOD_PAY_LABEL[p.method] ?? p.method, value: naira(p.amount) });
+  for (const r of back.refunds) totals.push({ label: r.label, value: `-${naira(r.amount)}` });
+  if (back.exchange > 0) totals.push({ label: "Kept as exchange credit", value: naira(back.exchange) });
   if (sale.balance_due > 0 && sale.status === "completed") totals.push({ label: "Balance owed", value: naira(sale.balance_due), bold: true });
 
   const blob = receiptPdf({
@@ -52,7 +57,7 @@ export async function saleReceiptFile(sale: Sale, store: StoreHead, payTo: strin
       ["Served by", sale.creator?.name ?? "-"], ["Type", CHANNEL_LABEL[sale.channel] ?? sale.channel]],
     items: (sale.lines ?? []).map((l) => ({
       name: l.product?.name ?? "Item", total: formatAmount(l.line_total),
-      detail: `${l.quantity}${unitLabel(l.unit?.name) ? ` ${unitLabel(l.unit?.name)}` : ""} x ${formatAmount(l.unit_price)}${l.unit_price < l.list_price ? ` (was ${formatAmount(l.list_price)})` : ""}${l.mix_label ? ` - ${l.mix_label}` : ""}`.replace(/\s+/g, " "),
+      detail: `${countIn(l.quantity, l.unit?.name)} x ${formatAmount(l.unit_price)}${l.unit_price < l.list_price ? ` (was ${formatAmount(l.list_price)})` : ""}${l.mix_label ? ` - ${l.mix_label}` : ""}${(back.byLine.get(l.id) ?? 0) > 0 ? ` - ${back.byLine.get(l.id)} returned` : ""}`.replace(/\s+/g, " "),
     })),
     totals,
     note: invoice && payTo.length ? `Please pay into: ${payTo.join("; ")}` : undefined,
