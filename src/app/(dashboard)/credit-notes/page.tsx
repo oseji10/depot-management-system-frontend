@@ -27,7 +27,7 @@ function given(r: SaleReturnDoc): string {
 /** Credit notes, open first: what the business still owes customers for goods they brought back, settled in one click. */
 export default function CreditNotesPage() {
   const s = useSession();
-  const [status, setStatus] = useState<Status>("open");
+  const [status, setStatus] = useState<Status>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [settling, setSettling] = useState<number | null>(null);
@@ -35,7 +35,7 @@ export default function CreditNotesPage() {
   const summary = useQuery({ queryKey: ["returns-summary"], queryFn: () => api<Summary>("/returns/summary") });
   const q = useQuery({
     queryKey: ["list", "/returns", "credit-notes", status, search, page],
-    queryFn: () => api<Page>(`/returns?${new URLSearchParams({ page: String(page), ...(status !== "all" ? { status } : {}), ...(search ? { search } : {}) })}`),
+    queryFn: () => api<Page>(`/returns?${new URLSearchParams({ page: String(page), sort: "open_first", ...(status !== "all" ? { status } : {}), ...(search ? { search } : {}) })}`),
   });
   const d = q.data;
   const m = summary.data;
@@ -56,7 +56,7 @@ export default function CreditNotesPage() {
       </Toolbar>
       <div className="mb-4">
         <Chips<Status> label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
-          options={[{ value: "open", label: "Open", count: m?.open }, { value: "settled", label: "Settled" }, { value: "all", label: "All" }]} />
+          options={[{ value: "all", label: "All" }, { value: "open", label: "Still owed", count: m?.open }, { value: "settled", label: "Settled" }]} />
       </div>
 
       <TableCard min="60rem">
@@ -74,7 +74,7 @@ export default function CreditNotesPage() {
         <tbody className="divide-y divide-line">
           {q.isLoading && <TableLoading cols={7} />}
           {q.error && <TableError cols={7} message={(q.error as Error).message} />}
-          {d && d.data.length === 0 && <TableEmpty cols={7} title={status === "open" ? "No open credit notes" : "No credit notes"} icon={ICON.doc} hint={status === "open" ? "Everything customers brought back has been settled." : "Start a return from the sale itself."} />}
+          {d && d.data.length === 0 && <TableEmpty cols={7} title={status === "open" ? "Nothing is owed to customers" : status === "settled" ? "No settled credit notes" : "No credit notes yet"} icon={ICON.doc} hint={status === "open" ? "Every credit note has been paid back or used. See All for the full list." : "Start a return from the sale itself."} />}
           {d?.data.map((r) => (
             <tr key={r.id}>
               <td className="px-5 py-3.5">
