@@ -160,6 +160,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
       title: "Catalogue",
       items: [
         { href: "/products", label: "Products", icon: "products", show: s.can("products.view") },
+        { href: "/products/archived", label: "Archived products", icon: "products", show: s.can("products.view") },
         { href: "/variations", label: "Variations", icon: "units", show: s.can("products.view") },
         { href: "/categories", label: "Categories", icon: "categories", show: s.can("products.view") },
         { href: "/packaging-types", label: "Packaging types", icon: "categories", show: s.can("products.view") },

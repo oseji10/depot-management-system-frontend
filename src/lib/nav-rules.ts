@@ -20,6 +20,7 @@ export const NAV_RULES: NavRule[] = [
   { href: "/vehicles", label: "Vehicles", perm: "vehicles.view", notRep: true },
   { href: "/fuel", label: "Fuel stations & vouchers", perm: "fuel.view", notRep: true },
   { href: "/products", label: "Products", perm: "products.view" },
+  { href: "/products/archived", label: "Archived products", perm: "products.view" },
   { href: "/variations", label: "Variations", perm: "products.view" },
   { href: "/categories", label: "Categories", perm: "products.view" },
   { href: "/packaging-types", label: "Packaging types", perm: "products.view" },

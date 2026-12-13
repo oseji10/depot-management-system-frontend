@@ -244,6 +244,31 @@ export default function ProductsPage() {
     onSuccess: () => { setDeleteError(null); void queryClient.invalidateQueries({ queryKey: ["list", "/products"] }); },
     // The reason a delete is refused is shown in the confirmation window itself.
   });
+  const archive = useMutation({
+    mutationFn: (id: number) => api(`/products/${id}/archive`, { method: "POST" }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["list", "/products"] }); void queryClient.invalidateQueries({ queryKey: ["products-summary"] }); },
+  });
+  // Delete; a product with history cannot be deleted, so offer to archive it instead (off this page, history kept).
+  const deleteOrArchive = async (p: Product) => {
+    setDeleteError(null);
+    let hasHistory = false;
+    const deleted = await askConfirm({
+      title: `Delete ${p.name}?`, message: "This cannot be undone.", confirmLabel: "Delete", danger: true,
+      action: async () => {
+        try { await remove.mutateAsync(p.id); } catch (e) {
+          if (e instanceof ApiError && e.body?.code === "has_history") { hasHistory = true; return; }
+          throw e;
+        }
+      },
+    });
+    if (deleted && hasHistory) {
+      await askConfirm({
+        title: `Archive ${p.name} instead?`,
+        message: `${p.name} has stock, sales or purchase history, so it cannot be deleted.\n\nArchiving takes it off the Products page and stops it being sold. Its history stays, and you can restore it any time from Archived products.`,
+        confirmLabel: "Archive", danger: false, action: () => archive.mutateAsync(p.id),
+      });
+    }
+  };
   const hasFilters = Boolean(search || categoryId || packaging);
   const packagingTypes = usePackagingTypes();
 
@@ -269,6 +294,7 @@ export default function ProductsPage() {
               <span className="font-semibold">{exporting ? "Exporting…" : "Export"}</span><span className="block text-xs text-ink-soft">Download every product as a spreadsheet</span>
             </button>
             {s.can("audit.view") && <MenuLink href="/imports" title="Import history" text="Past bulk uploads" />}
+            <MenuLink href="/products/archived" title="Archived products" text="Taken off this page, history kept" />
             {s.can("pricing.view") && <MenuLink href="/price-lists" title="Price lists" text="Wholesale, retail and other lists" />}
           </Menu>
           {canManage && <><ImportProductsButton /><Button onClick={() => setEditing("new")}>Add product</Button></>}
@@ -326,7 +352,7 @@ export default function ProductsPage() {
           </button>
         )}
 
-        {data && <span className="ml-auto pr-1 text-sm text-ink-soft">{data.total} product{data.total === 1 ? "" : "s"}</span>}
+        {data && <span className="ml-auto pr-1 text-sm text-ink-soft">{data.total} product{data.total === 1 ? "" : "s"} · <Link href="/products/archived" className="font-semibold text-[#f40009] hover:underline">Archived</Link></span>}
       </div>
 
       {canManage && (picked.length > 0 || unitMsg) && (
@@ -480,7 +506,7 @@ export default function ProductsPage() {
                   )}
                   {canManage && (
                     <button
-                      onClick={() => { setDeleteError(null); void askConfirm({ title: `Delete ${p.name}?`, message: "This cannot be undone. A product that has ever been stocked, sold or bought cannot be deleted: untick \"Product is active\" to stop selling it instead.", confirmLabel: "Delete", danger: true, action: () => remove.mutateAsync(p.id) }); }}
+                      onClick={() => deleteOrArchive(p)}
                       className="ml-1 inline-flex items-center rounded-lg border border-transparent px-3 py-1.5 text-sm font-semibold text-[#c23a3a] transition hover:border-[#c23a3a]/30 hover:bg-red-50"
                     >
                       Delete

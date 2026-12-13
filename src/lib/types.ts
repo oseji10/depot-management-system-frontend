@@ -168,6 +168,8 @@ export type Product = {
   variation_type_id?: number | null;
   variation_type?: { id: number; name: string } | null;
   bundle_items?: { id: number; product_id: number; unit_id: number; quantity: number; base_quantity: number; product?: { id: number; name: string; sku: string }; unit?: { id: number; name: string } }[];
+  /** Set when the product was archived: off the Products page, history kept. */
+  archived_at?: string | null;
 };
 
 export type PriceList = {
