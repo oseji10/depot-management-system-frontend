@@ -60,7 +60,11 @@ export default function ArchivedProductsPage() {
               </td>
               <td className="px-4 py-3.5 text-ink-soft">{p.category?.name ?? "–"}</td>
               <td className="px-4 py-3.5 text-ink-soft">{p.archived_at ? formatDateTime(p.archived_at) : "–"}</td>
-              <td className="px-4 py-3.5"><Link href={`/products/stats?id=${p.id}`} className="text-sm font-semibold text-[#f40009] hover:underline">Sales and stock history</Link></td>
+              <td className="px-4 py-3.5 text-sm">
+                <Link href={`/products/stats?id=${p.id}#sales`} className="font-semibold text-[#f40009] hover:underline">Sales</Link>
+                <span className="px-1.5 text-ink-soft">·</span>
+                <Link href={`/products/history?id=${p.id}&from=2020-01-01`} className="font-semibold text-[#f40009] hover:underline">Stock history</Link>
+              </td>
               <td className="px-4 py-3.5 text-right">
                 {canManage && (
                   <Button size="sm" variant="secondary" busy={restore.isPending && restore.variables === p.id}

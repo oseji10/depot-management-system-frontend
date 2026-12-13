@@ -2,9 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { withSuspense } from "../../../../components/suspense-page";
-import { Badge, PageHeader, Stat, theadClass, thClass } from "../../../../components/ui";
+import { Badge, Chips, PageHeader, Pager, Stat, theadClass, thClass } from "../../../../components/ui";
 import { useIdParam } from "../../../../hooks/id-param";
 import { api } from "../../../../lib/api";
 import { formatDateTime, formatKobo } from "../../../../lib/format";
@@ -134,9 +134,70 @@ function ProductStatsPage() {
               </dl>
             </div>
           </div>
+          <ProductSales productId={id} qty={qty} />
         </div>
       )}
     </div>
+  );
+}
+
+type SaleRow = { sale_id: number; number: string; sold_at: string; status: "completed" | "void"; voided_at: string | null; void_reason: string | null; customer: string | null; seller: string | null; base: number; unit_price: number; line_total: number };
+type SalesPage = { data: SaleRow[]; current_page: number; last_page: number; total: number; counts: { completed: number; completed_value: number; void: number; void_value: number } };
+
+/** Every sale of this product, newest first, voided ones too (marked, with the reason). */
+function ProductSales({ productId, qty }: { productId: string; qty: (n: number) => string }) {
+  const [status, setStatus] = useState<"" | "completed" | "void">("");
+  const [page, setPage] = useState(1);
+  const q = useQuery({
+    queryKey: ["products", productId, "sales", status, page],
+    queryFn: () => api<SalesPage>(`/products/${productId}/sales?${new URLSearchParams({ page: String(page), ...(status ? { status } : {}) })}`),
+    enabled: !!productId,
+    placeholderData: (prev) => prev,
+  });
+  const d = q.data;
+  const c = d?.counts;
+  // Opened from Archived products (…#sales): scroll to this list once it has loaded.
+  const loaded = !!d;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#sales") document.getElementById("sales")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [loaded]);
+
+  return (
+    <section id="sales" className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <h2 className="font-semibold">Every sale <span className="font-normal text-ink-soft">· all time, voided ones included</span></h2>
+        <Chips<"" | "completed" | "void"> label="Which sales" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
+          options={[{ value: "", label: "All", count: c ? c.completed + c.void : undefined }, { value: "completed", label: "Completed", count: c?.completed }, { value: "void", label: "Voided", count: c?.void }]} />
+      </div>
+      {c && (c.completed > 0 || c.void > 0) && (
+        <p className="border-b border-line px-4 py-2 text-xs text-ink-soft">{formatKobo(c.completed_value)} in completed sales{c.void > 0 ? ` · ${formatKobo(c.void_value)} in voided sales (not counted)` : ""}</p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[44rem] text-left text-sm">
+          <thead className={theadClass}>
+            <tr><th className={`${thClass} px-4`}>Sale</th><th className={thClass}>Customer</th><th className={thClass}>Sold by</th><th className={`${thClass} text-right`}>Quantity</th><th className={`${thClass} text-right`}>Amount</th><th className={thClass}>Status</th></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {q.isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-soft">Loading sales…</td></tr>}
+            {q.error && <tr><td colSpan={6} className="px-4 py-6 text-center text-[#c23a3a]">{(q.error as Error).message}</td></tr>}
+            {d && d.data.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-soft">{status === "void" ? "No voided sales." : "Never sold."}</td></tr>}
+            {d?.data.map((r, i) => (
+              <tr key={`${r.sale_id}-${i}`} className={r.status === "void" ? "bg-paper/60" : ""}>
+                <td className="px-4 py-2.5"><Link href={`/sales/view?id=${r.sale_id}`} className="font-mono text-xs font-bold text-[#f40009] hover:underline">{r.number}</Link><span className="block text-xs text-ink-soft">{formatDateTime(r.sold_at)}</span></td>
+                <td className="px-4 py-2.5">{r.customer ?? <span className="text-ink-soft">Walk-in</span>}</td>
+                <td className="px-4 py-2.5 text-ink-soft">{r.seller ?? "–"}</td>
+                <td className={`px-4 py-2.5 text-right tabular-nums ${r.status === "void" ? "text-ink-soft line-through" : ""}`}>{qty(r.base)}</td>
+                <td className={`px-4 py-2.5 text-right tabular-nums ${r.status === "void" ? "text-ink-soft line-through" : "font-semibold"}`}>{formatKobo(r.line_total)}</td>
+                <td className="px-4 py-2.5">{r.status === "void"
+                  ? <><Badge tone="bad">Voided</Badge>{(r.void_reason || r.voided_at) && <span className="mt-0.5 block max-w-56 text-xs text-ink-soft">{r.void_reason}{r.voided_at ? ` · ${formatDateTime(r.voided_at)}` : ""}</span>}</>
+                  : <Badge tone="good">Completed</Badge>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {d && d.last_page > 1 && <div className="px-4 pb-3"><Pager page={page} last={d.last_page} total={d.total} current={d.data.length} setPage={setPage} /></div>}
+    </section>
   );
 }
 

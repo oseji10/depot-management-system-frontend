@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { withSuspense } from "../../../../components/suspense-page";
 import { Badge, Button, PageHeader, Pager, TableCard, TableEmpty, TableError, TableLoading, inputClass, theadClass, thClass } from "../../../../components/ui";
@@ -59,7 +60,9 @@ function csvCell(v: string | number | null) { const s = String(v ?? ""); return 
 function HistoryPage() {
   const productId = useIdParam();
   const warehouses = useOptions("/warehouses");
-  const [from, setFrom] = useState(daysAgo(29));
+  // A link can open it from a given date (Archived products opens it on all time).
+  const fromParam = useSearchParams().get("from");
+  const [from, setFrom] = useState(fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam) ? fromParam : daysAgo(29));
   const [to, setTo] = useState(ymd(new Date()));
   const [warehouse, setWarehouse] = useState("");
   const [type, setType] = useState("");
