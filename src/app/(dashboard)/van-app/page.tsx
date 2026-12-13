@@ -42,7 +42,7 @@ export default function VanAppPage() {
   if (!s.can("trips.manage")) return <ErrorNote>Only managers can manage the van app.</ErrorNote>;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader title="Van app" description="The Android app your van salesmen sell with. Share it, see who has it, and send them messages that pop up on their phones." />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -26,7 +26,7 @@ export default function RebateAgreementsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         title="Rebate agreements"
         description="The rules that turn what you buy from Coca-Cola into a rebate: clusters, tiers and rates. It is all data you control, so a new chart is an edit, not a code change."

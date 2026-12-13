@@ -49,7 +49,7 @@ export default function ReportsPage() {
   const [tab, setTab] = useState<Tab>("overview");
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader title="Reports" description="A summary of the whole business, plus the accounting statements read straight from posted journals." />
 
       <div role="tablist" aria-label="Report" className="mb-4 inline-flex max-w-full flex-wrap rounded-xl border border-line bg-surface p-1 shadow-sm">

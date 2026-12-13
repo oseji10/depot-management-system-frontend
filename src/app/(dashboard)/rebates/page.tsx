@@ -33,7 +33,7 @@ export default function RebatesPage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         title="Rebates"
         description="Your earnings from Coca-Cola. Each month is calculated from the goods you received, then approved, booked and settled."

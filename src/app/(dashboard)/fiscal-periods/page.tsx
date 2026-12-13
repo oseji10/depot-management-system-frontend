@@ -20,7 +20,7 @@ export default function FiscalPeriodsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         title="Accounting periods"
         description="Months are created automatically. Once a month is closed, nothing can be posted into it, so the figures you reported stay put."

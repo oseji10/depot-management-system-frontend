@@ -38,7 +38,7 @@ export default function JournalsPage() {
   const reset = () => { setSearch(""); setStatus(""); setFrom(""); setTo(""); setPage(1); };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         title="Journals"
         description="Every change to your books. Most entries are posted automatically from receipts, adjustments and counts; you can also record your own."

@@ -39,7 +39,7 @@ function ProductStatsPage() {
   const top = packs.length ? packs.reduce((a, b) => (b.factor > a.factor ? b : a)) : null;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <p className="mb-2 text-sm"><Link href="/products" className="font-semibold text-[#f40009] hover:underline">← Products</Link></p>
       <PageHeader
         title={p ? p.name : "Product statistics"}

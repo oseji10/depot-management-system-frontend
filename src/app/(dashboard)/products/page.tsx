@@ -255,7 +255,7 @@ export default function ProductsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <PageHeader
         title="Products"
         description="Everything you buy and sell, and the ways each one is sold (e.g. Full crate, Half crate, Pack)."
