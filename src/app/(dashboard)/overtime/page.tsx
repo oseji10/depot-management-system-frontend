@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, Button, ErrorNote, Stat, Field, Modal, MoneyField, PageHeader, SelectField, TableEmpty, TableError, TableLoading } from "../../../components/ui";
@@ -92,7 +93,7 @@ export default function OvertimePage() {
         {canApprove && pending.length > 0 && (
           <div className="ml-auto flex gap-2">
             {picked.length > 0 && <Button busy={approve.isPending} onClick={() => approve.mutate(picked)}>Approve {picked.length} selected</Button>}
-            <Button variant="secondary" busy={approve.isPending} onClick={() => { if (window.confirm(`Approve all ${pending.length} waiting entries shown?`)) approve.mutate(pending.map((r) => r.id)); }}>Approve all waiting</Button>
+            <Button variant="secondary" busy={approve.isPending} onClick={() => { void askConfirm(`Approve all ${pending.length} waiting entries shown?`).then((ok) => { if (ok) approve.mutate(pending.map((r) => r.id)); }); }}>Approve all waiting</Button>
           </div>
         )}
       </div>
@@ -147,7 +148,7 @@ export default function OvertimePage() {
                     {canManage && (r.status === "pending" || r.status === "rejected") && (
                       <>
                         <Button size="sm" variant="secondary" onClick={() => setEditing(r)}>Edit</Button>{" "}
-                        <button type="button" onClick={() => { if (window.confirm("Delete this overtime entry?")) remove.mutate(r.id); }} className="text-xs font-semibold text-[#c23a3a] hover:underline">Delete</button>
+                        <button type="button" onClick={() => { void askConfirm("Delete this overtime entry?").then((ok) => { if (ok) remove.mutate(r.id); }); }} className="text-xs font-semibold text-[#c23a3a] hover:underline">Delete</button>
                       </>
                     )}
                   </td>

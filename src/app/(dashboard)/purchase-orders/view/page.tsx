@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -86,7 +87,7 @@ function PurchaseOrderPage() {
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         {manage && po.status === "draft" && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
         {manage && ["draft", "ordered"].includes(po.status) && (
-          <Button variant="danger" busy={act.isPending} onClick={() => { if (window.confirm("Cancel this order?")) act.mutate("cancel"); }}>Cancel order</Button>
+          <Button variant="danger" busy={act.isPending} onClick={() => { void askConfirm("Cancel this order?").then((ok) => { if (ok) act.mutate("cancel"); }); }}>Cancel order</Button>
         )}
         {manage && ["draft", "cancelled"].includes(po.status) && <DeleteButton path={`/purchase-orders/${po.id}`} noun="purchase order" onDone={() => { queryClient.invalidateQueries({ queryKey: ["list", "/purchase-orders"] }); router.push("/purchase-orders"); }} />}
         {manage && po.status === "draft" && <Button busy={act.isPending} onClick={() => act.mutate("issue")}>Issue to supplier</Button>}

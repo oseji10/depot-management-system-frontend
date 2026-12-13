@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BundleBox, NewVariationTypeButton, ProductTypeCards, VariationsBox, planVariations, type BundleRow, type ProductModes, type VariationRow } from "../../../components/product-variations";
 import { useVariationTypes } from "../../../components/variation-types";
@@ -241,7 +242,7 @@ export default function ProductsPage() {
   const remove = useMutation({
     mutationFn: (id: number) => api(`/products/${id}`, { method: "DELETE" }),
     onSuccess: () => { setDeleteError(null); void queryClient.invalidateQueries({ queryKey: ["list", "/products"] }); },
-    onError: (e: Error) => setDeleteError(e.message),
+    // The reason a delete is refused is shown in the confirmation window itself.
   });
   const hasFilters = Boolean(search || categoryId || packaging);
   const packagingTypes = usePackagingTypes();
@@ -479,7 +480,7 @@ export default function ProductsPage() {
                   )}
                   {canManage && (
                     <button
-                      onClick={() => { if (window.confirm(`Delete ${p.name}? This cannot be undone. Products that have been stocked or sold cannot be deleted.`)) remove.mutate(p.id); }}
+                      onClick={() => { setDeleteError(null); void askConfirm({ title: `Delete ${p.name}?`, message: "This cannot be undone. A product that has ever been stocked, sold or bought cannot be deleted: untick \"Product is active\" to stop selling it instead.", confirmLabel: "Delete", danger: true, action: () => remove.mutateAsync(p.id) }); }}
                       className="ml-1 inline-flex items-center rounded-lg border border-transparent px-3 py-1.5 text-sm font-semibold text-[#c23a3a] transition hover:border-[#c23a3a]/30 hover:bg-red-50"
                     >
                       Delete

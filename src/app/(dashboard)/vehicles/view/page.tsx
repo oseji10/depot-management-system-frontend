@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -78,7 +79,7 @@ function VehiclePage() {
                       <Badge tone={st.tone}>{st.label}</Badge>
                       {manage && <>
                         <button type="button" className="text-xs font-semibold text-[#f40009] hover:underline" onClick={() => setDialog({ doc: d })}>Edit</button>
-                        <button type="button" className="text-xs font-semibold text-[#c23a3a] hover:underline" onClick={() => { if (window.confirm("Remove this paper?")) removeDoc.mutate(d.id); }}>Remove</button>
+                        <button type="button" className="text-xs font-semibold text-[#c23a3a] hover:underline" onClick={() => { void askConfirm("Remove this paper?").then((ok) => { if (ok) removeDoc.mutate(d.id); }); }}>Remove</button>
                       </>}
                     </span>
                   </li>
@@ -100,7 +101,7 @@ function VehiclePage() {
                       <td className="px-3 py-2"><span className="font-medium">{SERVICE_KINDS[x.kind as keyof typeof SERVICE_KINDS] ?? x.kind}</span> · {x.description}{x.vendor ? <span className="block text-xs text-ink-soft">{x.vendor}</span> : null}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{x.odometer?.toLocaleString("en-NG") ?? "–"}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{formatKobo(x.cost)}{x.expense_id ? <span className="block text-xs text-ink-soft">Booked as expense</span> : null}</td>
-                      <td className="px-3 py-2 text-right">{manage && !x.expense_id && <button type="button" className="text-xs font-semibold text-[#c23a3a] hover:underline" onClick={() => { if (window.confirm("Remove this entry?")) removeService.mutate(x.id); }}>Remove</button>}</td>
+                      <td className="px-3 py-2 text-right">{manage && !x.expense_id && <button type="button" className="text-xs font-semibold text-[#c23a3a] hover:underline" onClick={() => { void askConfirm("Remove this entry?").then((ok) => { if (ok) removeService.mutate(x.id); }); }}>Remove</button>}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -34,7 +34,7 @@ function leftText(p: PosProduct, left: number): string | null {
   const ways = p.units.filter((u) => !u.is_group);
   if (ways.length === 0) return null;
   if (ways.length === 1) {
-    const n = Math.floor((left / Math.max(1, ways[0].factor)) * 100) / 100;
+    const n = Math.floor(left / Math.max(1, ways[0].factor));
     return n.toLocaleString("en-NG");
   }
   const single = ways.find((u) => u.factor === 1);

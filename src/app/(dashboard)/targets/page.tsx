@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ProductPicker } from "../../../components/product-picker";
@@ -72,7 +73,7 @@ export default function TargetsPage() {
               <span className="text-sm tabular-nums">Reward <b>{formatKobo(r.reward_total)}</b> <span className="text-ink-soft">of {formatKobo(r.reward_full)}</span></span>
             </button>
             <ul className="mt-3 space-y-3">
-              {(open === r.user_id ? r.targets : r.targets.slice(0, 3)).map((t) => <TargetRow key={t.id} t={t} onRemove={manage ? () => { if (window.confirm(`Remove ${r.name}'s ${t.all_products ? "all-products" : t.product} target?`)) remove.mutate(t.id); } : undefined} />)}
+              {(open === r.user_id ? r.targets : r.targets.slice(0, 3)).map((t) => <TargetRow key={t.id} t={t} onRemove={manage ? () => { void askConfirm(`Remove ${r.name}'s ${t.all_products ? "all-products" : t.product} target?`).then((ok) => { if (ok) remove.mutate(t.id); }); } : undefined} />)}
               {open !== r.user_id && r.targets.length > 3 && <li className="text-xs text-ink-soft">+ {r.targets.length - 3} more. Tap to see all.</li>}
             </ul>
           </Card>

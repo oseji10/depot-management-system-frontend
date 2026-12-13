@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, Button, ErrorNote, Field, Modal, MoneyField, PageHeader, TableEmpty, TableError, TableLoading } from "../../../components/ui";
@@ -41,7 +42,7 @@ export default function StaffGradesPage() {
                   <td className="px-4 py-3">{g.employees_count ?? 0}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     {canManage && <Button size="sm" variant="secondary" onClick={() => setEditing(g)}>Edit</Button>}{" "}
-                    {canManage && (g.employees_count ?? 0) === 0 && <button type="button" className="text-xs font-semibold text-[#c23a3a] hover:underline" onClick={() => { if (window.confirm(`Delete the grade ${g.name}?`)) remove.mutate(g.id); }}>Delete</button>}
+                    {canManage && (g.employees_count ?? 0) === 0 && <button type="button" className="text-xs font-semibold text-[#c23a3a] hover:underline" onClick={() => { void askConfirm(`Delete the grade ${g.name}?`).then((ok) => { if (ok) remove.mutate(g.id); }); }}>Delete</button>}
                   </td>
                 </tr>
               ))}

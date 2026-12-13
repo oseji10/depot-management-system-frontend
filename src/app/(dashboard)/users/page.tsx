@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation } from "@tanstack/react-query";
 import { CrudPage } from "../../../components/crud-page";
 import { Badge, StatusBadge } from "../../../components/ui";
@@ -14,7 +15,7 @@ function ResetButton({ user }: { user: AppUser }) {
 
   return (
     <div className="text-right">
-      <button type="button" disabled={send.isPending || !user.is_active} onClick={() => { if (window.confirm(`Email ${user.email} a link to set a new password?`)) send.mutate(); }}
+      <button type="button" disabled={send.isPending || !user.is_active} onClick={() => { void askConfirm(`Email ${user.email} a link to set a new password?`).then((ok) => { if (ok) send.mutate(); }); }}
         className="rounded-lg px-2 py-1 text-xs font-semibold text-[#f40009] hover:bg-[#ffe9ea] disabled:opacity-50">
         {send.isPending ? "Sending…" : "Send reset email"}
       </button>

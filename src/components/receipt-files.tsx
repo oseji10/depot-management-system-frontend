@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "./confirm";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "../lib/api";
@@ -76,7 +77,7 @@ export function ReceiptFiles({ receiptId, files, canEdit }: { receiptId: number;
                 <span className="block truncate">{f.original_name}</span>
                 <span className="block text-xs font-normal text-ink-soft">{f.mime === "application/pdf" ? "PDF" : "Photo"} · {sizeText(f.size)}</span>
               </button>
-              {canEdit && <button type="button" onClick={() => { if (window.confirm(`Remove ${f.original_name}?`)) remove.mutate(f.id); }} className="text-xs font-semibold text-[#c23a3a] hover:underline">Remove</button>}
+              {canEdit && <button type="button" onClick={() => { void askConfirm(`Remove ${f.original_name}?`).then((ok) => { if (ok) remove.mutate(f.id); }); }} className="text-xs font-semibold text-[#c23a3a] hover:underline">Remove</button>}
             </li>
           ))}
         </ul>

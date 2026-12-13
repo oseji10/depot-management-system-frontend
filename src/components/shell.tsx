@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSession } from "../hooks/session";
 import { api } from "../lib/api";
 import { getBranchId, getStoreId, setStoreId, signOutLocally } from "../lib/auth";
+import { askConfirm } from "./confirm";
 import { onStorePrompt } from "../lib/store-prompt";
 import { Modal } from "./ui";
 import { NotificationBell, NotificationToasts } from "./notifications";
@@ -87,6 +88,9 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "U";
 }
 
+/** Remembers on this device whether the menu is tucked away. */
+const MENU_KEY = "depot.menu.collapsed";
+
 export function Shell({ activeStoreId, children }: { activeStoreId: string | null; children: ReactNode }) {
   const s = useSession();
   const pathname = usePathname();
@@ -94,8 +98,21 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
   const [open, setOpen] = useState(false);
   // Pages are served with a trailing slash (/pos/), so compare without it.
   const wide = pathname.replace(/\/+$/, "") === "/pos"; // the till wants every pixel
-  // On the till the menu is tucked away on computers too (the menu button brings it back), so products and the sale get the room.
-  const tuck = wide;
+  // The menu can be tucked away on any page (the menu button in the top bar brings it back), so the page gets the room.
+  // Tucked by default on tablet-sized screens and always on the till; each device remembers the choice.
+  const [collapsed, setCollapsedState] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(MENU_KEY);
+      if (saved !== null) return saved === "1";
+    } catch { /* private mode */ }
+    return typeof window !== "undefined" && window.innerWidth < 1400;
+  });
+  const setCollapsed = (v: boolean) => {
+    setCollapsedState(v);
+    setOpen(false);
+    try { localStorage.setItem(MENU_KEY, v ? "1" : "0"); } catch { /* private mode */ }
+  };
+  const tuck = wide || collapsed;
   const offline = useOffline();
   const logo = useProductImage(s.store?.logo_url);
   // Someone who is only a van salesman gets a short menu: their van, the till, their sales and customers.
@@ -238,7 +255,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
 
   async function logout() {
     const waiting = (offline?.pending ?? 0) + (offline?.rejected ?? 0);
-    if (waiting > 0 && !window.confirm(`${waiting} sale${waiting === 1 ? "" : "s"} or expense${waiting === 1 ? "" : "s"} on this phone ${waiting === 1 ? "has" : "have"} not reached the depot yet. They stay safe on this phone, but you must sign in again and get a signal to send them. Sign out anyway?`)) return;
+    if (waiting > 0 && !(await askConfirm(`${waiting} sale${waiting === 1 ? "" : "s"} or expense${waiting === 1 ? "" : "s"} on this phone ${waiting === 1 ? "has" : "have"} not reached the depot yet. They stay safe on this phone, but you must sign in again and get a signal to send them. Sign out anyway?`))) return;
     // Pages saved for offline use belong to this sign-in; remove them.
     // (Only van salesman phones register a service worker; awaiting `ready` anywhere else would never finish.)
     if (isRep) {
@@ -314,6 +331,16 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
           <Link href="/" onClick={() => setOpen(false)} className="grid place-items-center rounded-2xl bg-white px-3 py-2 shadow-lg shadow-black/20 ring-1 ring-white/40">
             <Logo className="h-10" />
           </Link>
+          {/* Computer and tablet: tuck the menu away, or keep it open beside the page. (The till always tucks it.) */}
+          {!wide && (
+            <button type="button" onClick={() => setCollapsed(!collapsed)}
+              className="mt-2 hidden w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-white/90 transition hover:bg-white/15 lg:flex">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+                <path d={collapsed ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+              </svg>
+              {collapsed ? "Keep the menu open" : "Hide menu"}
+            </button>
+          )}
         </div>
 
         {/* Phone only: the business and branch pickers (on a computer they are in the top bar) */}

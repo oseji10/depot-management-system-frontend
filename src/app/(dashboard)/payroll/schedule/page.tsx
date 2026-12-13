@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../../components/confirm";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -137,7 +138,7 @@ function SchedulePage() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden">
               <span>This run is still a <b>draft</b>, so these figures can change. Approve it before sending the file to the bank.</span>
               {s.can("payroll.approve")
-                ? <Button busy={approve.isPending} onClick={() => { if (window.confirm("Approve this run? Salaries are booked and staff charges are recovered.")) approve.mutate(); }}>Approve run</Button>
+                ? <Button busy={approve.isPending} onClick={() => { void askConfirm("Approve this run? Salaries are booked and staff charges are recovered.").then((ok) => { if (ok) approve.mutate(); }); }}>Approve run</Button>
                 : <span className="text-xs">You need approval rights to approve it.</span>}
             </div>
           )}

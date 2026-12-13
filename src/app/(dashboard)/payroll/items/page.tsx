@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -49,7 +50,7 @@ export default function PayItemsPage() {
                     {manage && (
                       <>
                         <Button size="sm" variant="secondary" onClick={() => setEditing(i)}>Edit</Button>{" "}
-                        <Button size="sm" variant="danger" onClick={() => { if (window.confirm(`Remove ${i.name}? If it has been used on a payslip it is switched off instead.`)) remove.mutate(i.id); }}>Remove</Button>
+                        <Button size="sm" variant="danger" onClick={() => { void askConfirm(`Remove ${i.name}? If it has been used on a payslip it is switched off instead.`).then((ok) => { if (ok) remove.mutate(i.id); }); }}>Remove</Button>
                       </>
                     )}
                   </td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { DeleteButton } from "../../../components/delete-button";
@@ -72,7 +73,7 @@ function ArchiveButton({ employee }: { employee: Employee }) {
 
   return (
     <Button size="sm" variant="secondary" busy={m.isPending}
-      onClick={() => { if (archived || window.confirm(`Archive ${employee.name}? They will leave the list and future payroll runs, and all their records are kept. You can restore them later.`)) m.mutate(); }}>
+      onClick={() => { if (archived) m.mutate(); else void askConfirm(`Archive ${employee.name}? They will leave the list and future payroll runs, and all their records are kept. You can restore them later.`).then((ok) => { if (ok) m.mutate(); }); }}>
       {archived ? "Restore" : "Archive"}
     </Button>
   );
@@ -87,7 +88,7 @@ function SendResetButton({ userId, email }: { userId: number; email: string }) {
   return (
     <div>
       <Button type="button" size="sm" variant="secondary" busy={send.isPending}
-        onClick={() => { if (window.confirm(`Email ${email} a link to set a new password?`)) send.mutate(); }}>
+        onClick={() => { void askConfirm(`Email ${email} a link to set a new password?`).then((ok) => { if (ok) send.mutate(); }); }}>
         Send reset email
       </Button>
       {send.isSuccess && <p className="mt-1 text-xs text-emerald-700">Reset email sent to {email}.</p>}

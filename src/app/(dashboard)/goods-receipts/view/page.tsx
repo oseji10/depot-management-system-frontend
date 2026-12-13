@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../../components/confirm";
 import { unitLabel } from "../../../../lib/units";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -103,7 +104,7 @@ function GoodsReceiptPage() {
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         {r.status === "draft" && s.can("goods-receipts.record") && (
           <>
-            <Button variant="danger" busy={remove.isPending} onClick={() => { if (window.confirm("Delete this draft?")) remove.mutate(); }}>Delete draft</Button>
+            <Button variant="danger" busy={remove.isPending} onClick={() => { void askConfirm("Delete this draft?").then((ok) => { if (ok) remove.mutate(); }); }}>Delete draft</Button>
             <Link href={`/goods-receipts/edit?id=${r.id}`} className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:bg-paper">Edit</Link>
           </>
         )}

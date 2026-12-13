@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -45,7 +46,7 @@ function RunPage() {
             {(r.payslips ?? []).length > 0 && <Link href={`/payroll/schedule?id=${r.id}`}><Button variant="secondary">Salary schedule</Button></Link>}
             {(r.payslips ?? []).length > 0 && <Link href={`/payroll/payslip?id=${r.id}&slip=all`}><Button variant="secondary">Print all payslips</Button></Link>}
             {draft && s.can("payroll.manage") && <Button variant="secondary" busy={act.isPending} onClick={() => act.mutate("recalculate")}>Recalculate</Button>}
-            {draft && s.can("payroll.approve") && <Button busy={act.isPending} onClick={() => { if (window.confirm("Approve this run? Salaries are booked and staff charges are recovered.")) act.mutate("approve"); }}>Approve run</Button>}
+            {draft && s.can("payroll.approve") && <Button busy={act.isPending} onClick={() => { void askConfirm("Approve this run? Salaries are booked and staff charges are recovered.").then((ok) => { if (ok) act.mutate("approve"); }); }}>Approve run</Button>}
             {r.status === "approved" && s.can("payroll.pay") && <Button onClick={() => setPaying(true)}>Mark as paid</Button>}
             {(draft || r.status === "approved") && s.can("payroll.approve") && (
               <Button variant="danger" onClick={() => { const reason = window.prompt("Why is this run being cancelled?"); if (reason) voidRun.mutate(reason); }}>Cancel run</Button>

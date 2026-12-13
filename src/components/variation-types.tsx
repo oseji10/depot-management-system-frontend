@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "./confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api";
@@ -69,7 +70,7 @@ export function VariationTypesPanel({ canManage }: { canManage: boolean }) {
                     const msg = t.products_count
                       ? `Delete the variation type ${t.name}?\n\n${t.products_count} product${t.products_count === 1 ? " uses" : "s use"} it. ${t.products_count === 1 ? "It becomes a Regular product" : "They become Regular products"}, sold one way only, and keep${t.products_count === 1 ? "s its" : " their"} stock and history.`
                       : `Delete the variation type ${t.name}?`;
-                    if (window.confirm(msg)) remove.mutate(t.id);
+                    void askConfirm(msg).then((ok) => { if (ok) remove.mutate(t.id); });
                   }}
                     className="rounded-lg px-3 py-1.5 text-sm font-semibold text-[#c23a3a] hover:bg-red-50">Delete</button>
                 </div>

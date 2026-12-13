@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button, ErrorNote, Field, PageHeader, SelectField } from "../../../components/ui";
@@ -155,7 +156,7 @@ export default function DailyReportPage() {
             <Button variant="secondary" busy={dry.isPending} onClick={() => dry.mutate()}>Dry run</Button>
             <Button variant="secondary" busy={pdfBusy} onClick={openPdf}>Open the report</Button>
             <Button variant="secondary" busy={send.isPending && send.variables === true} onClick={() => { setNote(null); send.mutate(true); }}>Email it to me</Button>
-            <Button busy={send.isPending && send.variables === false} onClick={() => { if (window.confirm("Email this report to everyone on the list now?")) { setNote(null); send.mutate(false); } }}>Email it to everyone</Button>
+            <Button busy={send.isPending && send.variables === false} onClick={() => { void askConfirm("Email this report to everyone on the list now?").then((ok) => { if (ok) { setNote(null); send.mutate(false); }; })}}>Email it to everyone</Button>
           </div>
           <p className="mt-2 text-xs text-ink-soft">Dry run builds everything and shows what would happen, without emailing anyone. Sending from here does not stop tonight&apos;s automatic email.</p>
           {dry.error && <div className="mt-3"><ErrorNote>{(dry.error as Error).message}</ErrorNote></div>}

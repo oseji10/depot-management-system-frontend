@@ -33,7 +33,7 @@ export function formatQty(qty: number, baseUnit: string | null, pack?: Pack | nu
   const nameless = packs.length > 0 && packs.every((p) => !p.name);
   if (nameless) {
     const per = Math.max(...packs.map((p) => p.factor));
-    const n = Math.round((left / per) * 100) / 100;
+    const n = Math.floor(left / per); // whole packs only: never "0.5"
     return `${sign}${n.toLocaleString("en-NG")}`;
   }
 
@@ -42,10 +42,9 @@ export function formatQty(qty: number, baseUnit: string | null, pack?: Pack | nu
   // Biggest first: 2 Crates + 1 Half crate + 3 Bottles.
   const sorted = [...packs].sort((a, b) => b.factor - a.factor);
   const parts: string[] = [];
-  sorted.forEach((p, i) => {
-    let n = Math.trunc(left / p.factor);
-    // What is left over is smaller than every variation: with no named single item, put it on the smallest one.
-    if (i === sorted.length - 1 && !base && left % p.factor !== 0) n = Math.round((left / p.factor) * 100) / 100;
+  sorted.forEach((p) => {
+    const n = Math.trunc(left / p.factor);
+    // Whole variations only: a leftover smaller than the smallest variation is not shown as "0.5 Four bottles".
     if (n > 0) { parts.push(`${n.toLocaleString("en-NG")} ${plural(n, p.name)}`); left -= Math.min(left, Math.round(n * p.factor)); }
   });
   if (base && left > 0) parts.push(`${left.toLocaleString("en-NG")} ${plural(left, base)}`);

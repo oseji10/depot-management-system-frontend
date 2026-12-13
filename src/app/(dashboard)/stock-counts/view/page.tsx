@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -201,7 +202,7 @@ function CountSheetPage() {
         {editable && <Button busy={submit.isPending} disabled={done < lines.length || lines.length === 0} onClick={() => submit.mutate()}>Submit for approval</Button>}
         {count.status === "submitted" && s.can("inventory.approve") && <Button busy={act.isPending} onClick={() => act.mutate("approve")}>Approve and correct stock</Button>}
         {["counting", "submitted"].includes(count.status) && s.can("inventory.count") && (
-          <Button variant="danger" busy={act.isPending} onClick={() => { if (window.confirm("Cancel this count? Nothing will change in stock.")) act.mutate("cancel"); }}>Cancel count</Button>
+          <Button variant="danger" busy={act.isPending} onClick={() => { void askConfirm("Cancel this count? Nothing will change in stock.").then((ok) => { if (ok) act.mutate("cancel"); }); }}>Cancel count</Button>
         )}
       </div>
     </>

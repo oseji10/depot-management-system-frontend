@@ -25,7 +25,7 @@ type Pay = "cash" | "transfer" | "pos" | "owing";
 function left(p: PosProduct, used: number) {
   const n = Math.max(0, p.stock - used);
   const ways = p.units.filter((u) => !u.is_group);
-  if (ways.length <= 1) return (Math.floor((n / Math.max(1, ways[0]?.factor ?? 1)) * 100) / 100).toLocaleString("en-NG");
+  if (ways.length <= 1) return Math.floor(n / Math.max(1, ways[0]?.factor ?? 1)).toLocaleString("en-NG");
   const single = ways.find((u) => u.factor === 1);
   return formatQty(n, single ? single.name : null, null, ways.filter((u) => u.factor > 1).map((u) => ({ name: u.name, factor: u.factor }))).toLowerCase();
 }

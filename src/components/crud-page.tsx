@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "./confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useState, type ReactNode } from "react";
 import { ApiError, api } from "../lib/api";
@@ -177,7 +178,6 @@ function RecordForm<T extends { id: number }>(
   const remove = useMutation({
     mutationFn: () => api(`${p.endpoint}/${(p.row as T).id}`, { method: "DELETE" }),
     onSuccess: p.onSaved,
-    onError: (e: Error) => { setFormError(e.message); setErrors({}); },
   });
 
   return (
@@ -205,7 +205,7 @@ function RecordForm<T extends { id: number }>(
           <div>
             {!isNew && p.canDelete && (
               <Button type="button" variant="danger" busy={remove.isPending}
-                onClick={() => { if (window.confirm(`Delete this ${p.noun}? It is hidden from the system, and refused if it has already been used.`)) { setFormError(null); remove.mutate(); } }}>
+                onClick={() => { setFormError(null); void askConfirm({ title: `Delete this ${p.noun}?`, message: "It is hidden from the system, and refused if it has already been used.", confirmLabel: "Delete", danger: true, action: () => remove.mutateAsync() }); }}>
                 Delete
               </Button>
             )}

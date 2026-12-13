@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../../../components/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { Badge, BarChart, Button, Card, Chips, ErrorNote, Field, Modal, PageHeader, Stat, TableCard, TableEmpty, TableError, TableLoading, theadClass, thClass } from "../../../components/ui";
@@ -145,7 +146,7 @@ function Downloads({ d }: { d?: Overview }) {
               <td className="px-4 py-3 text-right">
                 <div className="flex justify-end gap-2">
                   {!r.is_current && <Button size="sm" variant="secondary" busy={current.isPending} onClick={() => current.mutate(r.id)}>Make current</Button>}
-                  <Button size="sm" variant="danger" busy={remove.isPending} onClick={() => { if (window.confirm(`Delete version ${r.version}?${r.is_current ? " The download link stops working until you share another version." : ""}`)) remove.mutate(r.id); }}>Delete</Button>
+                  <Button size="sm" variant="danger" busy={remove.isPending} onClick={() => { void askConfirm(`Delete version ${r.version}?${r.is_current ? " The download link stops working until you share another version." : ""}`).then((ok) => { if (ok) remove.mutate(r.id); }); }}>Delete</Button>
                 </div>
               </td>
             </tr>
