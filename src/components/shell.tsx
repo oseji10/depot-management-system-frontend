@@ -432,7 +432,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
         </header>
         <NotificationToasts />
         {s.isPlatform && <StorePrompt />}
-        <main className={`min-w-0 px-4 py-6 sm:px-8 sm:py-8 ${wide ? "lg:px-5 lg:py-5" : ""}`}><div className={`mx-auto ${wide ? "max-w-none" : "max-w-6xl"}`}><SubscriptionBanner />{s.subscription?.mode === "blocked" && !s.isPlatform && pathname !== "/subscription/" && pathname !== "/subscription" ? <SubscriptionGate /> : children}</div></main>
+        <main className={`min-w-0 px-4 py-6 sm:px-8 sm:py-8 ${wide ? "lg:px-5 lg:py-5" : ""}`}><div className={`mx-auto ${wide ? "max-w-none" : tuck ? "max-w-none lg:max-w-[100rem]" : "max-w-6xl"}`}><SubscriptionBanner />{s.subscription?.mode === "blocked" && !s.isPlatform && pathname !== "/subscription/" && pathname !== "/subscription" ? <SubscriptionGate /> : children}</div></main>
       </div>
     </div>
   );
