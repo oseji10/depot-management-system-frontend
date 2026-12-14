@@ -44,7 +44,7 @@ export function SettleCreditNote({ id, onClose, onDone }: { id: number; onClose:
   });
 
   return (
-    <Modal title={d ? `Settle ${d.number}` : "Settle credit note"} onClose={onClose}>
+    <Modal title={d ? `Settle ${d.credit_number ?? d.number}` : "Settle credit note"} onClose={onClose}>
       {!d ? <p className="text-sm text-ink-soft">{cn.error ? (cn.error as Error).message : "Loading…"}</p> : (
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); go.mutate(); }}>
           <p className="rounded-xl bg-paper p-3 text-sm">

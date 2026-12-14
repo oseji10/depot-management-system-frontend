@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { emptyLine, LinesEditor, toBaseQty, type StockLine } from "../../../components/lines-editor";
 import { Badge, Button, Field, Modal, PageHeader, SelectField, TableLoading } from "../../../components/ui";
 import { useOptions } from "../../../hooks/options";
 import { useSession } from "../../../hooks/session";
 import { ApiError, api } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
+import { draftOwner, useDraft } from "../../../lib/draft";
 import type { Adjustment, Paginated } from "../../../lib/types";
 import { STATUS_LABEL } from "../../../lib/units";
 
@@ -21,7 +22,7 @@ const REASONS: Record<"adjustment" | "reclassify", Reason[]> = {
     { value: "theft", label: "Theft", dir: "-" },
     { value: "expiry_write_off", label: "Expired, written off", dir: "-" },
     { value: "damage_write_off", label: "Damaged, written off", dir: "-" },
-    { value: "correction", label: "Correction", dir: "±" },
+    { value: "correction", label: "Correction (add and remove)", dir: "±" },
   ],
   reclassify: [
     { value: "damaged", label: "Mark as damaged", dir: "+", from: "saleable", to: "damaged" },
@@ -176,6 +177,10 @@ function ReviewAdjustment({ id, onClose }: { id: number; onClose: () => void }) 
             </p>
           )}
 
+          {a.status === "pending" && (a.approvers ?? []).length > 0 && (
+            <p className="text-xs text-ink-soft">Can approve: <span className="font-medium text-ink">{a.approvers!.join(", ")}</span>. Nobody approves their own request.</p>
+          )}
+
           {/* Shown just above the buttons, so it is seen where the button was pressed, even in a long list. */}
           {decide.error && <p ref={(el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" })} role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a]">{(decide.error as Error).message}</p>}
 
@@ -208,11 +213,20 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
   const [warehouseId, setWarehouseId] = useState("");
   const [kind, setKind] = useState<"adjustment" | "reclassify">("adjustment");
   const [reason, setReason] = useState("opening_balance");
-  const [direction, setDirection] = useState<"1" | "-1">("-1"); // only used by "Correction"
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<StockLine[]>([emptyLine()]);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Kept as a draft while it is filled, so closing the window or leaving the page loses nothing.
+  const s = useSession();
+  type AdjDraft = { warehouseId: string; kind: typeof kind; reason: string; note: string; lines: StockLine[] };
+  const draftValue = useMemo<AdjDraft>(() => ({ warehouseId, kind, reason, note, lines }), [warehouseId, kind, reason, note, lines]);
+  const draft = useDraft<AdjDraft>(`adjustment.${draftOwner(s)}`, draftValue, {
+    isEmpty: (d) => !d.lines.some((l) => l.product) && !d.note.trim(),
+    restore: (d) => { setWarehouseId(d.warehouseId); setKind(d.kind); setReason(d.reason); setNote(d.note); setLines(d.lines.length ? d.lines : [emptyLine()]); },
+  });
+  const startAfresh = () => { draft.clear(); setWarehouseId(""); setKind("adjustment"); setReason("opening_balance"); setNote(""); setLines([emptyLine()]); setErrors({}); setFormError(null); };
 
   const reasons = REASONS[kind];
   const current = reasons.find((r) => r.value === reason) ?? reasons[0];
@@ -227,24 +241,31 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
 
   const save = useMutation({
     mutationFn: () => {
-      const sign = kind === "reclassify" ? 1 : current.dir === "+" ? 1 : current.dir === "-" ? -1 : Number(direction);
+      // A correction says per line whether it adds or removes; every other reason goes one way.
+      const signOf = (l: StockLine) => (kind === "reclassify" ? 1 : current.dir === "+" ? 1 : current.dir === "-" ? -1 : Number(l.dir ?? "-1"));
       return api("/stock-adjustments", {
         method: "POST",
         body: {
           warehouse_id: Number(warehouseId), kind, reason, note: note || null,
           lines: lines.map((l) => ({
-            product_id: l.product!.id, status: l.status, to_status: kind === "reclassify" ? l.toStatus : null, quantity: sign * toBaseQty(l),
+            product_id: l.product!.id, status: l.status, to_status: kind === "reclassify" ? l.toStatus : null, quantity: signOf(l) * toBaseQty(l),
           })),
         },
       });
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["list", "/stock-adjustments"] }); queryClient.invalidateQueries({ queryKey: ["stock-now"] }); onClose(); },
+    onSuccess: () => { draft.clear(); queryClient.invalidateQueries({ queryKey: ["list", "/stock-adjustments"] }); queryClient.invalidateQueries({ queryKey: ["stock-now"] }); onClose(); },
     onError: (e: Error) => { setFormError(e.message); setErrors(e instanceof ApiError ? (e.errors ?? {}) : {}); },
   });
 
   return (
     <Modal title="New stock adjustment" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); setErrors({}); setFormError(null); save.mutate(); }} className="space-y-4">
+        {draft.restoredAt && (
+          <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <span>Continued from your draft of {formatDateTime(new Date(draft.restoredAt).toISOString())}.</span>
+            <button type="button" onClick={startAfresh} className="shrink-0 font-semibold text-[#c23a3a] hover:underline">Start afresh</button>
+          </p>
+        )}
         <SelectField label="Warehouse" value={warehouseId} onChange={setWarehouseId} required
           options={[{ value: "", label: "Select a warehouse" }, ...warehouses]} error={errors.warehouse_id?.[0]} />
 
@@ -257,12 +278,11 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
         </div>
 
         {kind === "adjustment" && current.dir === "±" && (
-          <SelectField label="Direction" value={direction} onChange={(v) => setDirection(v as "1" | "-1")}
-            options={[{ value: "-1", label: "Remove stock" }, { value: "1", label: "Add stock" }]} />
+          <p className="-mt-1 text-xs text-ink-soft">Choose for each product whether stock is added or removed: one correction can do both.</p>
         )}
 
         <LinesEditor lines={lines} setLines={setLines} showStatus showToStatus={kind === "reclassify"} errors={errors}
-          stockIn={warehouseId} sign={kind === "reclassify" ? -1 : current.dir === "+" ? 1 : current.dir === "-" ? -1 : Number(direction)} />
+          stockIn={warehouseId} sign={kind === "reclassify" ? -1 : current.dir === "+" ? 1 : -1} directions={kind === "adjustment" && current.dir === "±"} />
 
         <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
 

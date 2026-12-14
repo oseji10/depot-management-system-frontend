@@ -13,6 +13,7 @@ import { PAYMENT_LABEL, PAYMENT_TONE } from "../../../../lib/status";
 import type { Customer, Paginated, Sale } from "../../../../lib/types";
 import { useIdParam } from "../../../../hooks/id-param";
 import { withSuspense } from "../../../../components/suspense-page";
+import { businessName, personName } from "../../../../lib/customer-name";
 
 function CustomerDetailPage() {
   const id = useIdParam();
@@ -33,8 +34,8 @@ function CustomerDetailPage() {
     <div className="mx-auto max-w-4xl">
       <PageHeader
         crumb={<Link href="/customers" className="hover:underline">← All customers</Link>}
-        title={c.name}
-        description={[c.type === "wholesale" ? "Wholesale" : "Retail", c.business_name && c.first_name ? `Contact: ${c.first_name} ${c.last_name ?? ""}`.trim() : null, c.phone, c.email].filter(Boolean).join(" · ")}
+        title={personName(c)}
+        description={[businessName(c), c.type === "wholesale" ? "Wholesale" : "Retail", c.phone, c.email].filter(Boolean).join(" · ")}
         action={s.can("customers.manage") && (
           <div className="flex flex-wrap items-start gap-2">
             <Button variant="secondary" onClick={() => setEditing(true)}><Svg d={ICON.edit} /> Edit</Button>

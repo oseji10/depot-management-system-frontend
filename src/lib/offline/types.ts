@@ -21,6 +21,9 @@ export type Snapshot = {
 export type OfflineCustomer = {
   id: number | string; // string = made on this phone, not on the server yet
   name: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  business_name?: string | null;
   phone: string | null;
   address?: string | null;
   type: "retail" | "wholesale";

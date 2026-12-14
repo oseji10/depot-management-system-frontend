@@ -120,14 +120,14 @@ function SaleDetailPage() {
 
       {!!sale.returns?.length && (
         <>
-          <h2 className="mt-8 mb-3 text-sm font-semibold tracking-wide text-ink-soft uppercase">Returns and credit notes</h2>
+          <h2 className="mt-8 mb-3 text-sm font-semibold tracking-wide text-ink-soft uppercase">Returns</h2>
           <TableCard min="30rem">
             <tbody className="divide-y divide-line">
               {sale.returns.map((r) => (
                 <tr key={r.id}>
                   <td className="px-5 py-3.5"><Link href={`/returns/view?id=${r.id}`} className="font-semibold hover:underline">{r.number}</Link><span className="block text-xs text-ink-soft">{formatDateTime(r.returned_at)}</span></td>
-                  <td className="px-4 py-3.5 text-ink-soft">{r.refunded > 0 ? `${formatKobo(r.refunded)} paid back (${r.refund_method})` : (r.exchange_credit ?? 0) > 0 ? `${formatKobo(r.exchange_credit!)} kept as exchange credit` : r.refund_method === "later" ? "To be paid back later" : "Taken off the balance"}
-                    {(r.open_amount ?? 0) > 0 ? <span className="block font-semibold text-[#c40008]">{formatKobo(r.open_amount!)} still owed to the customer</span> : (r.settled ?? 0) > 0 ? <span className="block text-[#127a3a]">Settled</span> : null}</td>
+                  <td className="px-4 py-3.5 text-ink-soft">{r.credit_status === "pending" ? <Link href={`/returns/view?id=${r.id}`} className="font-semibold text-amber-700 hover:underline">Credit not issued yet: issue it</Link> : r.credit_status === "none" ? "No credit given" : <>{r.credit_number && r.credit_number !== r.number ? `${r.credit_number}: ` : ""}{r.refunded > 0 ? `${formatKobo(r.refunded)} paid back (${r.refund_method})` : (r.exchange_credit ?? 0) > 0 ? `${formatKobo(r.exchange_credit!)} kept as exchange credit` : r.refund_method === "later" ? "To be paid back later" : "Taken off the balance"}
+                    {(r.open_amount ?? 0) > 0 ? <span className="block font-semibold text-[#c40008]">{formatKobo(r.open_amount!)} still owed to the customer</span> : (r.settled ?? 0) > 0 ? <span className="block text-[#127a3a]">Settled</span> : null}</>}</td>
                   <td className="px-4 py-3.5 text-right font-semibold">{formatKobo(r.total)}</td>
                   <td className="px-4 py-3.5 text-right">{(r.open_amount ?? 0) > 0 && s.can("sales.refund") && <Button size="sm" onClick={() => setSettling(r.id)}>Settle</Button>}</td>
                 </tr>
@@ -218,16 +218,13 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
   const [qty, setQty] = useState<Record<number, string>>({});
   const [reason, setReason] = useState("");
   const [restock, setRestock] = useState("saleable");
-  const [method, setMethod] = useState("cash");
   const rows = lines.data?.data ?? [];
   const picked = rows.map((l) => ({ l, n: Math.min(Math.max(parseInt(qty[l.sale_line_id] ?? "0", 10) || 0, 0), l.left) })).filter((x) => x.n > 0);
   const total = picked.reduce((a, x) => a + x.n * x.l.unit_price, 0);
-  const applied = Math.min(total, sale.balance_due);
-  const refund = total - applied;
 
   const run = useMutation({
     mutationFn: () => api<{ id: number }>(`/sales/${sale.id}/returns`, { method: "POST", body: {
-      reason, restock_status: restock, refund_method: refund > 0 ? method : null, lines: picked.map((x) => ({ sale_line_id: x.l.sale_line_id, quantity: x.n })),
+      reason, restock_status: restock, lines: picked.map((x) => ({ sale_line_id: x.l.sale_line_id, quantity: x.n })),
     } }),
     onSuccess: (r) => { onDone(); onClose(); router.push(`/returns/view?id=${r.id}`); },
   });
@@ -245,12 +242,11 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
         </div>
         <Field label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} required />
         <SelectField label="Condition of the goods" value={restock} onChange={setRestock} options={[{ value: "saleable", label: "Good, put back on the shelf" }, { value: "damaged", label: "Damaged, keep apart" }]} />
-        <p className="rounded-xl bg-surface p-3 text-sm">Credit value <b>{formatKobo(total)}</b>. {applied > 0 && <>{formatKobo(applied)} comes off what the customer owes. </>}{refund > 0 && (method === "exchange" ? <>{formatKobo(refund)} is kept as exchange credit on their account. No money goes back.</> : method === "later" ? <>{formatKobo(refund)} is owed to them. The credit note stays open on the Credit notes page until it is settled.</> : <>{formatKobo(refund)} is paid back to them.</>)}</p>
-        {refund > 0 && <SelectField label="Paid back by" value={method} onChange={setMethod} options={[{ value: "cash", label: "Cash now" }, { value: "transfer", label: "Bank transfer now" }, { value: "later", label: "Later: keep the credit note open" }, { value: "exchange", label: "Exchange for other goods" }]} />}
+        <p className="rounded-xl bg-surface p-3 text-sm">Goods worth <b>{formatKobo(total)}</b> go back into stock. Nothing changes on the customer&apos;s account yet: issue the credit note from the return next (off what they owe, paid back, kept for an exchange, or no credit).</p>
         {run.error && <ErrorNote>{(run.error as Error).message}</ErrorNote>}
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" busy={run.isPending} disabled={total <= 0 || !reason.trim()}>Issue credit note</Button>
+          <Button type="submit" busy={run.isPending} disabled={total <= 0 || !reason.trim()}>Record return</Button>
         </div>
       </form>
     </Modal>

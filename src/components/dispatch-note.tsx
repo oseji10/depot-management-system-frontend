@@ -56,7 +56,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
             <p className={`font-bold tracking-wide uppercase ${small ? "text-base" : "text-lg"}`}>{issue ? "Gate pass" : "Stock returned"}</p>
             {issue && <p className="text-[11px] text-ink-soft">Dispatch note · show at the gate</p>}
             <p className="font-mono text-xs">No. {passNo}</p>
-            <p className="text-xs text-ink-soft">{formatDateTime(load.at)}</p>
+            <p className="text-xs text-ink-soft">{formatDateTime(load.at)}{load.topped_up_at ? ` · topped up ${formatDateTime(load.topped_up_at)}` : ""}</p>
           </div>
         </header>
 

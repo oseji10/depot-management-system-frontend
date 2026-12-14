@@ -358,7 +358,7 @@ function Engine({ userId, children }: { userId: number; children: ReactNode }) {
     const item = await enqueue("customer", "C", {
       name, first_name: i.first_name || null, last_name: i.last_name || null, business_name: i.business_name || null, phone: i.phone, address: i.address, type: i.type,
     }, { title: name, total: 0 });
-    return { id: item.ref, name, phone: i.phone, address: i.address, type: i.type, empties_mode: i.type === "wholesale" ? "balance" : "deposit", credit_limit: 0, owing: 0, pending: true } satisfies OfflineCustomer;
+    return { id: item.ref, name, first_name: i.first_name || null, last_name: i.last_name || null, business_name: i.business_name || null, phone: i.phone, address: i.address, type: i.type, empties_mode: i.type === "wholesale" ? "balance" : "deposit", credit_limit: 0, owing: 0, pending: true } satisfies OfflineCustomer;
   }, [enqueue]);
 
   const discard = useCallback(async (ref: string) => {

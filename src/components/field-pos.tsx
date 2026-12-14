@@ -11,7 +11,9 @@ import { ProductThumb } from "./product-image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "../hooks/session";
-import { formatKobo, koboToInput, nairaToKobo } from "../lib/format";
+import { formatDateTime, formatKobo, koboToInput, nairaToKobo } from "../lib/format";
+import { draftOwner, useDraft } from "../lib/draft";
+import { businessName, personName } from "../lib/customer-name";
 import { CHANNEL_LABEL, CREDIT_LABEL, METHOD_PAY_LABEL } from "../lib/status";
 import type { OfflineCustomer } from "../lib/offline/types";
 import type { PosProduct, PosUnit, Sale, MixLayoutChoice } from "../lib/types";
@@ -66,6 +68,27 @@ export function FieldPos() {
   const [refreshing, setRefreshing] = useState(false);
   const refreshStock = async () => { setRefreshing(true); await o.refresh(); setRefreshing(false); };
   const canDiscount = !!snap?.can_discount;
+
+  // The sale in progress is kept as a draft on this device, so leaving the till loses nothing (see the counter till).
+  type DraftLine = { product_id: number; unit: number; qty: number; price: number; mix?: CartLine["mix"] };
+  type FieldDraft = { cart: DraftLine[]; customer: OfflineCustomer | null; channel: keyof typeof CHANNEL_LABEL; returned: Record<number, number> };
+  const draftValue = useMemo<FieldDraft>(() => ({
+    cart: cart.map((l) => ({ product_id: l.product.id, unit: l.unit.product_unit_id, qty: l.qty, price: l.price, ...(l.mix ? { mix: l.mix } : {}) })),
+    customer, channel, returned,
+  }), [cart, customer, channel, returned]);
+  const draft = useDraft<FieldDraft>(catalogue ? `field-pos.${draftOwner(s)}` : null, draftValue, {
+    isEmpty: (d) => d.cart.length === 0 && !d.customer,
+    restore: (d) => {
+      const lines: CartLine[] = [];
+      for (const x of d.cart) {
+        const product = catalogue?.products.find((p) => p.id === x.product_id);
+        const unit = product?.units.find((u) => u.product_unit_id === x.unit);
+        if (product && unit) lines.push({ key: `${Date.now()}-${Math.random().toString(36).slice(2)}`, product, unit, qty: x.qty, price: x.price < unit.price ? x.price : unit.price, ...(x.mix ? { mix: x.mix } : {}) });
+      }
+      if (!lines.length && !d.customer) return false;
+      setCart(lines); setCustomer(d.customer); setChannel(d.channel ?? "delivery"); setReturned(d.returned ?? {});
+    },
+  });
 
   // ---- money ----
   const terminals = catalogue?.terminals ?? [];
@@ -141,6 +164,7 @@ export function FieldPos() {
   }
 
   function reset() {
+    draft.clear();
     setCart([]); setRows([]); setReturned({}); setCustomer(null); setChannel("delivery"); setError(null);
     focusIfDesktop(searchRef.current);
   }
@@ -170,7 +194,7 @@ export function FieldPos() {
         id: 0, number: item.number ?? item.ref, channel, status: "completed", payment_status: amountPaid >= total ? "paid" : amountPaid > 0 ? "partial" : "unpaid",
         sold_at: item.created_at, subtotal: listTotal, discount_total: listTotal - total, total: goods, deposit_total: plan.deposit, amount_paid: amountPaid, balance_due: total - amountPaid,
         note: null, void_reason: null, voided_at: null,
-        customer: customer ? { id: 0, name: customer.name, phone: customer.phone } : null,
+        customer: customer ? { id: 0, name: customer.name, first_name: customer.first_name, last_name: customer.last_name, business_name: customer.business_name, phone: customer.phone } : null,
         creator: { id: s.user.id, name: s.user.name },
         lines: cart.map((l, i) => ({ id: i, product_id: l.product.id, unit_id: l.unit.unit_id, factor: l.unit.factor, quantity: l.qty, list_price: l.unit.price, unit_price: l.price, line_total: l.price * l.qty, mix_label: l.mix?.label ?? null, mix_group: l.mix?.group ?? null, product: { id: l.product.id, name: l.product.name, sku: l.product.sku, size_label: l.product.size_label }, unit: { id: l.unit.unit_id, name: l.unit.name } })),
         payments: payments.map((p, i) => ({ id: i, method: p.method, amount: p.amount, reference: null, paid_at: item.created_at, voided_at: null })),
@@ -319,6 +343,12 @@ export function FieldPos() {
             {cart.length > 0 && <button type="button" onClick={reset} className="text-sm font-semibold text-[#c23a3a] hover:underline">Clear</button>}
           </div>
           <FieldCustomerPicker value={customer} onChange={(c) => { setCustomer(c); setError(null); }} />
+          {draft.restoredAt && cart.length > 0 && (
+            <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span>Continued from your draft of {formatDateTime(new Date(draft.restoredAt).toISOString())}.</span>
+              <button type="button" onClick={reset} className="shrink-0 font-semibold text-[#c23a3a] hover:underline">Start afresh</button>
+            </p>
+          )}
           <div className="flex items-center gap-2 text-sm">
             <label htmlFor="channel" className="text-ink-soft">Order type</label>
             <FilterSelect id="channel" label="Order type" value={channel} onChange={(v) => setChannel(v as keyof typeof CHANNEL_LABEL)}>
@@ -543,9 +573,9 @@ function FieldCustomerPicker({ value, onChange }: { value: OfflineCustomer | nul
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen((x) => !x)} aria-haspopup="listbox" aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-white px-3 text-left text-sm shadow-sm transition hover:border-[#ff3b3f]/40">
-        <span className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold ${value ? "bg-[#ffe9ea] text-[#f40009]" : "bg-paper text-ink-soft"}`}>{value ? value.name.charAt(0).toUpperCase() : <Svg d={ICON.people} className="size-4" />}</span>
+        <span className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold ${value ? "bg-[#ffe9ea] text-[#f40009]" : "bg-paper text-ink-soft"}`}>{value ? personName(value).charAt(0).toUpperCase() : <Svg d={ICON.people} className="size-4" />}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{value?.name ?? "Select or add customer"}</span>
+          <span className="block truncate font-semibold">{value ? personName(value) : "Select or add customer"}{value && businessName(value) && <span className="ml-1.5 text-xs font-normal text-ink-soft">{businessName(value)}</span>}</span>
           <span className="block truncate text-xs text-ink-soft">{value ? `${value.phone ?? "No phone"} · ${value.credit_limit ? "on credit" : "cash only"}${value.pending ? " · not sent yet" : ""}` : "Or leave empty for a walk-in who pays now"}</span>
         </span>
         <Svg d={ICON.chevron} className="size-4 shrink-0 text-ink-soft" />
@@ -578,8 +608,8 @@ function FieldCustomerPicker({ value, onChange }: { value: OfflineCustomer | nul
                 {list.map((c) => (
                   <li key={String(c.id)}>
                     <button type="button" onClick={() => pick(c)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-[#fff5f5]">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#ffe9ea] text-xs font-bold text-[#f40009]">{c.name.charAt(0).toUpperCase()}</span>
-                      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="block truncate text-xs text-ink-soft">{c.phone ?? "No phone"}{c.other_route ? " · other route" : ""}</span></span>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#ffe9ea] text-xs font-bold text-[#f40009]">{personName(c).charAt(0).toUpperCase()}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{personName(c)}</span><span className="block truncate text-xs text-ink-soft">{[businessName(c), c.phone ?? "No phone"].filter(Boolean).join(" · ")}{c.other_route ? " · other route" : ""}</span></span>
                       {c.owing > 0 && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 ring-inset">owes {formatKobo(c.owing)}</span>}
                     </button>
                   </li>

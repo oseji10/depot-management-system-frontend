@@ -8,9 +8,9 @@ import { STATUS_LABEL, formatQty, isPieceName, unitLabel } from "../lib/units";
 import { Button } from "./ui";
 import { ProductPicker } from "./product-picker";
 
-export type StockLine = { product: Product | null; unitId: string; qty: string; status: string; toStatus: string; cost: string };
+export type StockLine = { product: Product | null; unitId: string; qty: string; status: string; toStatus: string; cost: string; /** "1" adds, "-1" removes (corrections only). */ dir?: "1" | "-1" };
 
-export const emptyLine = (): StockLine => ({ product: null, unitId: "", qty: "", status: "saleable", toStatus: "damaged", cost: "" });
+export const emptyLine = (dir?: "1" | "-1"): StockLine => ({ product: null, unitId: "", qty: "", status: "saleable", toStatus: "damaged", cost: "", ...(dir ? { dir } : {}) });
 
 /** Quantity in base units, from "3 crates" or "7 bottles". */
 export function toBaseQty(line: StockLine): number {
@@ -91,7 +91,7 @@ function StockNow({ product, warehouseId, status, change }: { product: Product; 
   );
 }
 
-export function LinesEditor({ lines, setLines, showStatus = false, showToStatus = false, showCost = false, costPlaceholder, errors = {}, stockIn, sign = 0 }: {
+export function LinesEditor({ lines, setLines, showStatus = false, showToStatus = false, showCost = false, costPlaceholder, errors = {}, stockIn, sign = 0, directions = false }: {
   lines: StockLine[];
   setLines: Dispatch<SetStateAction<StockLine[]>>;
   showStatus?: boolean;
@@ -103,7 +103,10 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
   stockIn?: string;
   /** +1 when the lines add to the stock shown, -1 when they take from it, 0 to show no "after". */
   sign?: number;
+  /** Each line chooses for itself whether it adds or removes (a correction can do both at once). */
+  directions?: boolean;
 }) {
+  const lineSign = (l: StockLine) => (directions ? Number(l.dir ?? "-1") : sign);
   const patch = (i: number, p: Partial<StockLine>) => setLines((cur) => cur.map((l, idx) => (idx === i ? { ...l, ...p } : l)));
 
   return (
@@ -139,6 +142,17 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
                 )}
               </div>
 
+              {directions && (
+                <div className="sm:col-span-2" role="group" aria-label="Add or remove">
+                  <div className="inline-flex rounded-xl border border-line bg-white p-0.5 text-sm">
+                    {([["-1", "Remove stock"], ["1", "Add stock"]] as const).map(([v, label]) => (
+                      <button key={v} type="button" aria-pressed={(line.dir ?? "-1") === v} onClick={() => patch(i, { dir: v })}
+                        className={`min-h-9 rounded-lg px-3 font-medium transition ${(line.dir ?? "-1") === v ? (v === "1" ? "bg-green-700 text-white" : "bg-[#c23a3a] text-white") : "text-ink-soft hover:text-ink"}`}>{label}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {showCost && (
                 <label className="text-sm font-medium sm:col-span-2">
                   Cost (₦)
@@ -170,7 +184,7 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
             </div>
 
             {stockIn !== undefined && line.product && (
-              <StockNow product={line.product} warehouseId={stockIn || undefined} status={line.status} change={sign * toBaseQty(line)} />
+              <StockNow product={line.product} warehouseId={stockIn || undefined} status={line.status} change={lineSign(line) * toBaseQty(line)} />
             )}
             {err && <p role="alert" className="mt-1 text-xs text-[#c23a3a]">{err}</p>}
           </div>
@@ -178,7 +192,7 @@ export function LinesEditor({ lines, setLines, showStatus = false, showToStatus 
       })}
 
       {lines.length < 50 && (
-        <Button type="button" variant="secondary" onClick={() => setLines((cur) => [...cur, emptyLine()])}>Add another product</Button>
+        <Button type="button" variant="secondary" onClick={() => setLines((cur) => [...cur, { ...emptyLine(directions ? "-1" : undefined), status: cur[cur.length - 1]?.status ?? "saleable", toStatus: cur[cur.length - 1]?.toStatus ?? "damaged" }])}>Add another product</Button>
       )}
     </div>
   );

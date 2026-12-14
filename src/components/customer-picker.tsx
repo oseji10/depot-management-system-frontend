@@ -8,6 +8,7 @@ import { formatKobo } from "../lib/format";
 import type { Customer, Paginated } from "../lib/types";
 import { CustomerModal } from "./customer-form";
 import { ICON, Svg, inputClass } from "./ui";
+import { businessName, personName } from "../lib/customer-name";
 
 /** Walk-in by default; search by name or phone to pick someone; add a new customer without leaving the till. */
 export function CustomerPicker({ value, onChange }: { value: Customer | null; onChange: (c: Customer | null) => void }) {
@@ -44,10 +45,10 @@ export function CustomerPicker({ value, onChange }: { value: Customer | null; on
         className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-white px-3 text-left text-sm shadow-sm transition hover:border-[#ff3b3f]/40"
       >
         <span className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold ${value ? "bg-[#ffe9ea] text-[#f40009]" : "bg-paper text-ink-soft"}`}>
-          {value ? value.name.charAt(0).toUpperCase() : <Svg d={ICON.people} className="size-4" />}
+          {value ? personName(value).charAt(0).toUpperCase() : <Svg d={ICON.people} className="size-4" />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{value?.name ?? "Select or add customer"}</span>
+          <span className="block truncate font-semibold">{value ? personName(value) : "Select or add customer"}{value && businessName(value) && <span className="ml-1.5 text-xs font-normal text-ink-soft">{businessName(value)}</span>}</span>
           <span className="block truncate text-xs text-ink-soft">
             {value ? `${value.phone ?? "No phone"} · ${value.credit_limit ? `credit ${formatKobo(Math.max(value.credit_limit - (value.outstanding ?? 0), 0))} left` : "cash only"}` : "Or leave empty for a walk-in who pays now"}
           </span>
@@ -70,10 +71,10 @@ export function CustomerPicker({ value, onChange }: { value: Customer | null; on
             {results.data?.data.map((c) => (
               <li key={c.id}>
                 <button type="button" onClick={() => pick(c)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-[#fff5f5]">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#ffe9ea] text-xs font-bold text-[#f40009]">{c.name.charAt(0).toUpperCase()}</span>
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#ffe9ea] text-xs font-bold text-[#f40009]">{personName(c).charAt(0).toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{c.name}</span>
-                    <span className="block truncate text-xs text-ink-soft">{c.phone ?? "No phone"}</span>
+                    <span className="block truncate font-semibold">{personName(c)}</span>
+                    <span className="block truncate text-xs text-ink-soft">{[businessName(c), c.phone ?? "No phone"].filter(Boolean).join(" · ")}</span>
                   </span>
                   {(c.outstanding ?? 0) > 0 && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 ring-inset">owes {formatKobo(c.outstanding ?? 0)}</span>}
                 </button>

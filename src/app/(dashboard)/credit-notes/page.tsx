@@ -36,7 +36,7 @@ export default function CreditNotesPage() {
   const summary = useQuery({ queryKey: ["returns-summary"], queryFn: () => api<Summary>("/returns/summary") });
   const q = useQuery({
     queryKey: ["list", "/returns", "credit-notes", status, search, page],
-    queryFn: () => api<Page>(`/returns?${new URLSearchParams({ page: String(page), sort: "open_first", ...(status !== "all" ? { status } : {}), ...(search ? { search } : {}) })}`),
+    queryFn: () => api<Page>(`/returns?${new URLSearchParams({ page: String(page), sort: "open_first", credit_notes: "1", ...(status !== "all" ? { status } : {}), ...(search ? { search } : {}) })}`),
   });
   const d = q.data;
   const m = summary.data;
@@ -44,7 +44,7 @@ export default function CreditNotesPage() {
 
   return (
     <div>
-      <PageHeader title="Credit notes" description="Goods customers brought back. Open ones still owe the customer money or goods: settle them here when the customer comes back." />
+      <PageHeader title="Credit notes" description="Credit issued to customers for returned goods. Open ones still owe the customer money or goods: settle them here when the customer comes back. Returns still waiting for their credit are on the Returns page." />
 
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="Open credit notes" value={m ? String(m.open) : "…"} icon={ICON.doc} tone={m && m.open > 0 ? "amber" : "green"} note="Not yet settled" />
@@ -77,12 +77,12 @@ export default function CreditNotesPage() {
         <tbody className="divide-y divide-line">
           {q.isLoading && <TableLoading cols={7} />}
           {q.error && <TableError cols={7} message={(q.error as Error).message} />}
-          {d && d.data.length === 0 && <TableEmpty cols={7} title={status === "open" ? "Nothing is owed to customers" : status === "settled" ? "No settled credit notes" : "No credit notes yet"} icon={ICON.doc} hint={status === "open" ? "Every credit note has been paid back or used. See All for the full list." : "Start a return from the sale itself."} />}
+          {d && d.data.length === 0 && <TableEmpty cols={7} title={status === "open" ? "Nothing is owed to customers" : status === "settled" ? "No settled credit notes" : "No credit notes yet"} icon={ICON.doc} hint={status === "open" ? "Every credit note has been paid back or used. See All for the full list." : "Issue a credit note from a return."} />}
           {d?.data.map((r) => (
             <tr key={r.id}>
               <td className="px-5 py-3.5">
-                <Link href={`/returns/view?id=${r.id}`} className="font-mono text-xs font-bold text-[#f40009] hover:underline">{r.number}</Link>
-                <span className="block text-xs text-ink-soft">{formatDateTime(r.returned_at)}</span>
+                <Link href={`/returns/view?id=${r.id}`} className="font-mono text-xs font-bold text-[#f40009] hover:underline">{r.credit_number ?? r.number}</Link>
+                <span className="block text-xs text-ink-soft">{formatDateTime(r.credited_at ?? r.returned_at)}{r.credit_number && r.credit_number !== r.number ? ` · return ${r.number}` : ""}</span>
               </td>
               <td className="px-4 py-3.5">{r.customer?.name ?? <span className="text-ink-soft">Walk-in</span>}{r.customer?.phone && <span className="block text-xs text-ink-soft">{r.customer.phone}</span>}</td>
               <td className="px-4 py-3.5">{r.sale && <Link href={`/sales/view?id=${r.sale.id}`} className="hover:underline">{r.sale.number}</Link>}</td>

@@ -224,6 +224,8 @@ export type Movement = {
   warehouse_id: number;
   status: StockStatus;
   quantity: number;
+  /** The quantity in whole variations ("10 Crates"), never pieces. */
+  quantity_text?: string;
   movement_type: string;
   reference: string | null;
   note: string | null;
@@ -256,6 +258,8 @@ export type Adjustment = {
     /** Set while waiting, when the warehouse holds less than this takes out. */
     short?: { have: string; need: string } | null;
   })[];
+  /** While waiting: who may approve it (never the person who asked). */
+  approvers?: string[];
 };
 
 export type Transfer = {
@@ -601,7 +605,7 @@ export type Sale = {
   note: string | null;
   void_reason: string | null;
   voided_at: string | null;
-  customer: { id: number; name: string; phone: string | null; address?: string | null } | null;
+  customer: { id: number; name: string; first_name?: string | null; last_name?: string | null; business_name?: string | null; phone: string | null; address?: string | null } | null;
   warehouse?: { id: number; name: string };
   branch?: { id: number; name: string };
   creator?: { id: number; name: string };
@@ -609,7 +613,7 @@ export type Sale = {
   lines?: SaleLine[];
   payments?: SalePayment[];
   returned_total?: number;
-  returns?: { id: number; number: string; returned_at: string; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | "later" | null; settled?: number; open_amount?: number; lines?: { id: number; sale_line_id: number; quantity: number }[] }[];
+  returns?: { id: number; number: string; returned_at: string; credit_status?: "pending" | "issued" | "none"; credit_number?: string | null; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | "later" | null; settled?: number; open_amount?: number; lines?: { id: number; sale_line_id: number; quantity: number }[] }[];
   /** On the sales list: credit notes on this sale, and how many still owe the customer something. */
   returns_count?: number;
   open_credit_notes?: number;
@@ -770,7 +774,7 @@ export type TripReport = {
   sync: { pending: number; seen_at: string | null; issues: number };
   imprest: ImprestBlock;
   expenses: { id: number; number: string; category: string | null; amount: number; method: "cash" | "bank" | "imprest"; paid_to: string | null; description: string | null; status: "posted" | "void"; date: string }[];
-  loads: { id: number; kind: "issue" | "return" | "unload"; at: string; by: string | null; warehouse: string | null; note: string | null; lines: { product: string | null; status: string; quantity: number }[] }[];
+  loads: { id: number; kind: "issue" | "return" | "unload"; at: string; topped_up_at?: string | null; by: string | null; warehouse: string | null; note: string | null; lines: { product: string | null; status: string; quantity: number }[] }[];
 };
 
 export type ImprestBlock = {
@@ -1040,7 +1044,9 @@ export type Statement = {
 export type SaleReturnLineRow = { id: number; quantity: number; unit_price: number; line_total: number; product?: { id: number; name: string; sku: string | null }; unit?: { id: number; name: string } };
 export type SaleReturnDoc = {
   id: number; number: string; returned_at: string; reason: string; restock_status: "saleable" | "damaged"; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | "later" | null;
-  sale?: { id: number; number: string; sold_at: string }; customer?: { id: number; name: string; phone: string | null } | null; creator?: { id: number; name: string }; lines?: SaleReturnLineRow[]; warehouse?: { id: number; name: string; type: string } | null;
+  sale?: { id: number; number: string; sold_at: string; balance_due?: number; status?: string }; customer?: { id: number; name: string; phone: string | null } | null; creator?: { id: number; name: string }; lines?: SaleReturnLineRow[]; warehouse?: { id: number; name: string; type: string } | null;
+  /** The return (RET-…) comes first; its credit note (CN-…) is issued afterwards, or the return is closed with no credit. */
+  credit_status?: "pending" | "issued" | "none"; credit_number?: string | null; credited_at?: string | null; credit_note?: string | null; creditor?: { id: number; name: string } | null;
   /** Still owed to the customer: kept as exchange credit or to be paid back later, less what has been settled since. */
   open_amount: number; settled?: number;
   settlements?: CreditNoteSettlement[];

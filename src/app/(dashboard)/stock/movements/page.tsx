@@ -90,7 +90,7 @@ export default function StockLedgerPage() {
                   {MOVEMENT_LABEL[m.movement_type] ?? m.movement_type}{" "}
                   {m.status !== "saleable" && <Badge tone="warn">{STATUS_LABEL[m.status]}</Badge>}
                 </td>
-                <td className={`px-4 py-3 text-right font-medium ${m.quantity < 0 ? "text-[#c23a3a]" : "text-[#f40009]"}`}>{m.quantity > 0 ? `+${m.quantity}` : m.quantity}</td>
+                <td className={`px-4 py-3 text-right font-medium ${m.quantity < 0 ? "text-[#c23a3a]" : "text-[#f40009]"}`}><span className="whitespace-nowrap">{m.quantity > 0 ? "+" : m.quantity < 0 ? "−" : ""}{m.quantity_text ?? Math.abs(m.quantity).toLocaleString("en-NG")}</span></td>
                 <td className="px-4 py-3">{m.reference ?? "–"}</td>
                 <td className="px-4 py-3">{m.user?.name ?? "System"}</td>
               </tr>

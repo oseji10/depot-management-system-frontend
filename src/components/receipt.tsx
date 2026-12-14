@@ -4,6 +4,7 @@ import { countIn } from "../lib/units";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "../lib/status";
 import type { Sale } from "../lib/types";
 import { BusinessHeader } from "./business-header";
+import { businessName, personName } from "../lib/customer-name";
 
 // useSession is only used for the business logo and contact line, so a receipt always matches the signed-in business.
 
@@ -33,7 +34,8 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
       </header>
 
       <dl className="mt-4 space-y-0.5 border-t border-dashed border-line pt-3 text-xs text-ink-soft">
-        <div className="flex justify-between"><dt>Customer</dt><dd className="font-medium text-ink">{sale.customer?.name ?? "Walk-in"}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Customer</dt><dd className="text-right font-medium text-ink">{sale.customer ? personName(sale.customer) : "Walk-in"}</dd></div>
+        {sale.customer && businessName(sale.customer) && <div className="flex justify-between gap-3"><dt>Business</dt><dd className="text-right font-medium text-ink">{businessName(sale.customer)}</dd></div>}
         {sale.customer?.phone && <div className="flex justify-between gap-3"><dt>Phone</dt><dd className="font-medium text-ink">{sale.customer.phone}</dd></div>}
         {sale.customer?.address && <div className="flex justify-between gap-3"><dt className="shrink-0">Address</dt><dd className="text-right font-medium text-ink">{sale.customer.address}</dd></div>}
         <div className="flex justify-between"><dt>Served by</dt><dd className="font-medium text-ink">{sale.creator?.name ?? "–"}</dd></div>

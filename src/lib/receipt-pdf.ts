@@ -5,6 +5,7 @@ import { API_URL, authHeaders } from "./auth";
 import { logoJpeg, receiptPdf, type Logo } from "./pdf";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "./status";
 import type { Sale } from "./types";
+import { businessName, personName } from "./customer-name";
 
 const naira = (k: number) => `N${formatAmount(k)}`;
 
@@ -50,7 +51,8 @@ export async function saleReceiptFile(sale: Sale, store: StoreHead, payTo: strin
     business: { name: store?.name ?? "", lines: [store?.address, store?.phone && `Tel: ${store.phone}`, store?.email && `Email: ${store.email}`].filter(Boolean) as string[] },
     title: sale.status === "void" ? "VOID RECEIPT" : invoice ? "INVOICE" : "RECEIPT",
     number: sale.number, when: formatDateTime(sale.sold_at),
-    meta: [["Customer", sale.customer?.name ?? "Walk-in"],
+    meta: [["Customer", sale.customer ? personName(sale.customer) : "Walk-in"],
+      ...(sale.customer && businessName(sale.customer) ? [["Business", businessName(sale.customer)!] as [string, string]] : []),
       ...(sale.customer?.phone ? [["Phone", sale.customer.phone] as [string, string]] : []),
       // A long address wraps on the left (values on the right do not wrap).
       ...(sale.customer?.address ? [[`Address: ${sale.customer.address}`, ""] as [string, string]] : []),

@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ApiError, api } from "../lib/api";
-import { formatKobo, koboToInput, nairaToKobo } from "../lib/format";
+import { formatDateTime, formatKobo, koboToInput, nairaToKobo } from "../lib/format";
+import { draftOwner, useDraft } from "../lib/draft";
+import { useSession } from "../hooks/session";
 import { unitLabel } from "../lib/units";
 import type { Customer, Proforma, ProformaCatalogueProduct } from "../lib/types";
 import { CustomerPicker } from "./customer-picker";
@@ -36,6 +38,25 @@ export function ProformaForm({ existing }: { existing?: Proforma }) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
+  // A new proforma is kept as a draft while it is filled, so leaving the page loses nothing.
+  const s = useSession();
+  type PfDraft = { customer: Customer | null; customerId: number | null; name: string; phone: string; email: string; address: string; validUntil: string; discount: string; delivery: string; notes: string; terms: string; rows: Row[] };
+  const draftValue = useMemo<PfDraft>(() => ({ customer, customerId, name, phone, email, address, validUntil, discount, delivery, notes, terms, rows }),
+    [customer, customerId, name, phone, email, address, validUntil, discount, delivery, notes, terms, rows]);
+  const draft = useDraft<PfDraft>(existing ? null : `proforma.${draftOwner(s)}.new`, draftValue, {
+    isEmpty: (d) => !d.rows.length && !d.name.trim(),
+    restore: (d) => {
+      setCustomer(d.customer); setCustomerId(d.customerId); setName(d.name); setPhone(d.phone); setEmail(d.email); setAddress(d.address);
+      setValidUntil(d.validUntil); setDiscount(d.discount); setDelivery(d.delivery); setNotes(d.notes); setTerms(d.terms);
+      setRows(d.rows.map((r) => ({ ...r, key: seq++ })));
+    },
+  });
+  const startAfresh = () => {
+    draft.clear();
+    setCustomer(null); setCustomerId(null); setName(""); setPhone(""); setEmail(""); setAddress(""); setValidUntil("");
+    setDiscount(koboToInput(0)); setDelivery(koboToInput(0)); setNotes(""); setTerms(""); setRows([]);
+  };
+
   const catalogue = useQuery({ queryKey: ["proforma-catalogue"], queryFn: () => api<{ data: ProformaCatalogueProduct[] }>("/proformas/catalogue") });
   const products = useMemo(() => catalogue.data?.data ?? [], [catalogue.data]);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -46,9 +67,14 @@ export function ProformaForm({ existing }: { existing?: Proforma }) {
     if (c) { setName(c.name); setPhone(c.phone ?? ""); setEmail(c.email ?? ""); setAddress(c.address ?? ""); }
   };
 
+  // The same product again adds to its line (in the same variation) rather than starting another.
   const add = (p: ProformaCatalogueProduct) => {
     const u = p.units[0];
-    setRows((r) => [...r, { key: seq++, product_id: p.id, unit_id: u.unit_id, quantity: "1", price: koboToInput(u.price) }]);
+    setRows((r) => {
+      const i = r.findIndex((x) => x.product_id === p.id && x.unit_id === u.unit_id);
+      if (i >= 0) return r.map((x, j) => (j === i ? { ...x, quantity: String((parseInt(x.quantity, 10) || 0) + 1) } : x));
+      return [...r, { key: seq++, product_id: p.id, unit_id: u.unit_id, quantity: "1", price: koboToInput(u.price) }];
+    });
     setSearch("");
   };
 
@@ -70,6 +96,7 @@ export function ProformaForm({ existing }: { existing?: Proforma }) {
       return existing ? api<Proforma>(`/proformas/${existing.id}`, { method: "PUT", body }) : api<Proforma>("/proformas", { method: "POST", body });
     },
     onSuccess: (p) => {
+      draft.clear();
       queryClient.invalidateQueries({ queryKey: ["list", "/proformas"] });
       queryClient.invalidateQueries({ queryKey: ["proforma"] });
       router.push(`/proformas/view?id=${existing?.id ?? p.id}`);
@@ -85,6 +112,12 @@ export function ProformaForm({ existing }: { existing?: Proforma }) {
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); setError(null); setFieldErrors({}); save.mutate(); }} className="space-y-5">
+      {draft.restoredAt && (
+        <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>Continued from your draft of {formatDateTime(new Date(draft.restoredAt).toISOString())}.</span>
+          <button type="button" onClick={startAfresh} className="shrink-0 font-semibold text-[#c23a3a] hover:underline">Start afresh</button>
+        </p>
+      )}
       <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
         <h2 className="mb-3 font-semibold">Who is it for?</h2>
         <CustomerPicker value={customer} onChange={pick} />

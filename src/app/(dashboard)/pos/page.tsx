@@ -13,7 +13,7 @@ import { MixBuilder, type MixPick } from "../../../components/mix-builder";
 import { Button, ErrorNote, FilterSelect, ICON, Modal, Svg, filterClass, inputClass } from "../../../components/ui";
 import { useSession } from "../../../hooks/session";
 import { ApiError, api } from "../../../lib/api";
-import { formatKobo, koboToInput, nairaToKobo } from "../../../lib/format";
+import { formatDateTime, formatKobo, koboToInput, nairaToKobo } from "../../../lib/format";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "../../../lib/status";
 import { TerminalSelect, terminalOf } from "../../../components/terminal-select";
 import { TransferTarget, transferPayload, transferReady, type TransferValue } from "../../../components/transfer-target";
@@ -24,6 +24,7 @@ import { emptiesPayload, emptiesPlan } from "../../../lib/empties";
 import { ProductThumb } from "../../../components/product-image";
 import { printInPlace } from "../../../lib/print-frame";
 import type { Customer, MyVan, Paginated, PosCatalogue, PosProduct, PosUnit, Sale, Warehouse, MixLayoutChoice } from "../../../lib/types";
+import { draftOwner, useDraft } from "../../../lib/draft";
 
 /**
  * What is left of a product here, after what is already in the sale, in the ways it is sold ("12 full packs + 1 half
@@ -121,6 +122,29 @@ function CounterPos() {
 
   const canDiscount = s.can("sales.discount");
 
+  // The sale in progress is kept as a draft for this person and till, so leaving the page loses nothing. When it comes
+  // back, each line is matched to today's catalogue (today's price, unless a lower price had been agreed).
+  type DraftLine = { product_id: number; unit: number; qty: number; price: number; mix?: CartLine["mix"] };
+  type PosDraft = { cart: DraftLine[]; customer: Customer | null; channel: keyof typeof CHANNEL_LABEL; returned: Record<number, number> };
+  const draftValue = useMemo<PosDraft>(() => ({
+    cart: cart.map((l) => ({ product_id: l.product.id, unit: l.unit.product_unit_id, qty: l.qty, price: l.price, ...(l.mix ? { mix: l.mix } : {}) })),
+    customer, channel, returned,
+  }), [cart, customer, channel, returned]);
+  const draft = useDraft<PosDraft>(warehouseId && catalogue.data && !s.van ? `pos.${draftOwner(s)}.${warehouseId}` : null, draftValue, {
+    isEmpty: (d) => d.cart.length === 0 && !d.customer,
+    restore: (d) => {
+      const products = catalogue.data?.products ?? [];
+      const lines: CartLine[] = [];
+      for (const x of d.cart) {
+        const product = products.find((p) => p.id === x.product_id);
+        const unit = product?.units.find((u) => u.product_unit_id === x.unit);
+        if (product && unit) lines.push({ key: uid(), product, unit, qty: x.qty, price: x.price < unit.price ? x.price : unit.price, ...(x.mix ? { mix: x.mix } : {}) });
+      }
+      if (!lines.length && !d.customer) return false;
+      setCart(lines); setCustomer(d.customer); setChannel(d.channel ?? "counter"); setReturned(d.returned ?? {});
+    },
+  });
+
   // ---- derived money ----
   const terminals = catalogue.data?.terminals ?? [];
   const accounts = catalogue.data?.transfer_accounts ?? [];
@@ -190,6 +214,7 @@ function CounterPos() {
   }
 
   function reset() {
+    draft.clear();
     setCart([]); setRows([]); setCredit(false); setReturned({}); setCustomer(null); setChannel("counter"); setErrors({});
     clientRef.current = uid();
     focusIfDesktop(searchRef.current);
@@ -447,6 +472,12 @@ function CounterPos() {
             </div>
           </div>
           <CustomerPicker value={customer} onChange={(c) => { setCustomer(c); setErrors({}); }} />
+          {draft.restoredAt && cart.length > 0 && (
+            <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span>Continued from your draft of {formatDateTime(new Date(draft.restoredAt).toISOString())}.</span>
+              <button type="button" onClick={reset} className="shrink-0 font-semibold text-[#c23a3a] hover:underline">Start afresh</button>
+            </p>
+          )}
         </div>
 
         <div className="min-h-32 p-1.5">
