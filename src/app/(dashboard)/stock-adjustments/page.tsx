@@ -127,6 +127,8 @@ function ReviewAdjustment({ id, onClose }: { id: number; onClose: () => void }) 
       queryClient.invalidateQueries({ queryKey: ["adjustment", id] });
       onClose();
     },
+    // Reload it, so the lines that are short are marked.
+    onError: () => queryClient.invalidateQueries({ queryKey: ["adjustment", id] }),
   });
 
   const a = doc.data;
@@ -141,21 +143,41 @@ function ReviewAdjustment({ id, onClose }: { id: number; onClose: () => void }) 
           </p>
 
           <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-            {a.lines?.map((l) => (
-              <li key={l.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span>{l.product?.name} <span className="text-ink-soft">· {l.product?.sku}</span></span>
-                <span className="whitespace-nowrap font-medium">
-                  {a.kind === "reclassify"
-                    ? `${l.quantity} ${STATUS_LABEL[l.status]} → ${STATUS_LABEL[l.to_status ?? ""]}`
-                    : <span className={l.quantity < 0 ? "text-[#c23a3a]" : "text-[#f40009]"}>{l.quantity > 0 ? `+${l.quantity}` : l.quantity} {STATUS_LABEL[l.status].toLowerCase()}</span>}
-                </span>
-              </li>
-            ))}
+            {a.lines?.map((l) => {
+              // In whole variations ("8 Packs"), never in single bottles; the backend writes it.
+              const q = l.quantity_text ?? String(Math.abs(l.quantity));
+              return (
+                <li key={l.id} className={`px-3 py-2 ${l.short ? "bg-red-50" : ""}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <span>{l.product?.name} <span className="text-ink-soft">· {l.product?.sku}</span></span>
+                    <span className="whitespace-nowrap font-medium">
+                      {a.kind === "reclassify"
+                        ? `${q} ${STATUS_LABEL[l.status]} → ${STATUS_LABEL[l.to_status ?? ""]}`
+                        : <span className={l.quantity < 0 ? "text-[#c23a3a]" : "text-[#f40009]"}>{l.quantity > 0 ? "+" : "−"}{q} {STATUS_LABEL[l.status].toLowerCase()}</span>}
+                    </span>
+                  </div>
+                  {l.short && (
+                    <p className="mt-0.5 text-xs font-semibold text-[#c23a3a]">
+                      Not enough: {l.short.have} {STATUS_LABEL[l.status].toLowerCase()} on the system, this needs {l.short.need}.
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
 
           {a.status !== "pending" && (
             <p className="text-sm"><Badge tone={tone(a.status)}>{a.status}</Badge> by {a.approver?.name}{a.decision_note ? `: ${a.decision_note}` : ""}</p>
           )}
+
+          {a.status === "pending" && (a.lines?.some((l) => l.short)) && !decide.error && (
+            <p role="status" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a]">
+              {a.lines.filter((l) => l.short).length} of {a.lines.length} lines need more stock than the warehouse holds (marked in red). Approving will fail until the stock is counted, or reject this so it can be sent again.
+            </p>
+          )}
+
+          {/* Shown just above the buttons, so it is seen where the button was pressed, even in a long list. */}
+          {decide.error && <p ref={(el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" })} role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a]">{(decide.error as Error).message}</p>}
 
           {a.status === "pending" && s.can("inventory.approve") && (
             rejecting ? (
@@ -174,7 +196,6 @@ function ReviewAdjustment({ id, onClose }: { id: number; onClose: () => void }) 
             )
           )}
 
-          {decide.error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a]">{(decide.error as Error).message}</p>}
         </div>
       )}
     </Modal>

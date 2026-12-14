@@ -6,7 +6,7 @@ import { useOptions } from "../hooks/options";
 import { useSession } from "../hooks/session";
 import { ApiError, api } from "../lib/api";
 import type { Rep } from "../lib/types";
-import { DeleteButton } from "./delete-button";
+import { askConfirm } from "./confirm";
 import { RoutePicker } from "./route-picker";
 import { Button, ErrorNote, Field, Modal, SelectField } from "./ui";
 
@@ -48,6 +48,39 @@ export function RepModal({ rep, onClose }: { rep?: Rep; onClose: () => void }) {
     onError: (e: Error) => setErrors(e instanceof ApiError ? (e.errors ?? {}) : { _: [e.message] }),
   });
 
+  const done = () => {
+    queryClient.invalidateQueries({ queryKey: ["reps"] });
+    queryClient.invalidateQueries({ queryKey: ["trip-terminals"] });
+    onClose();
+  };
+  const remove = useMutation({ mutationFn: (id: number) => api(`/reps/${id}`, { method: "DELETE" }) });
+  const archive = useMutation({ mutationFn: (id: number) => api(`/reps/${id}/archive`, { method: "POST" }) });
+
+  const archiveMessage = (r: Rep) =>
+    `${r.name} leaves the Van Salesmen list and can no longer log in to the van app. Their sales, trips and stock history stay, and you can restore them any time from Archived van salesmen.`;
+
+  /** Delete; when they turn out to have history, offer to archive them instead. */
+  const deleteOrArchive = async (r: Rep) => {
+    const refused: { message: string | null } = { message: null };
+    const ok = await askConfirm({
+      title: `Delete ${r.name}?`, message: "Their login and van are removed. This cannot be undone.", confirmLabel: "Delete", danger: true,
+      action: async () => {
+        try { await remove.mutateAsync(r.id); } catch (e) {
+          if (e instanceof ApiError && e.body?.code === "has_history") { refused.message = e.message; return; }
+          throw e;
+        }
+      },
+    });
+    if (!ok) return;
+    if (refused.message === null) return done();
+    const archived = await askConfirm({ title: `Archive ${r.name} instead?`, message: `${refused.message}\n\n${archiveMessage(r)}`, confirmLabel: "Archive", danger: false, action: () => archive.mutateAsync(r.id) });
+    if (archived) done();
+  };
+
+  const archiveNow = async (r: Rep) => {
+    if (await askConfirm({ title: `Archive ${r.name}?`, message: archiveMessage(r), confirmLabel: "Archive", danger: false, action: () => archive.mutateAsync(r.id) })) done();
+  };
+
   return (
     <Modal title={rep ? `Edit ${rep.name}` : "New van salesman"} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); setErrors({}); save.mutate(); }} className="space-y-4">
@@ -79,8 +112,13 @@ export function RepModal({ rep, onClose }: { rep?: Rep; onClose: () => void }) {
           <div>
             {rep && (
               rep.can_delete
-                ? <DeleteButton path={`/reps/${rep.id}`} noun="van salesman" onDone={() => { queryClient.invalidateQueries({ queryKey: ["reps"] }); queryClient.invalidateQueries({ queryKey: ["trip-terminals"] }); onClose(); }} />
-                : <p className="max-w-56 text-xs text-ink-soft">Has sales or trip history, so they can&apos;t be deleted. Disable them instead.</p>
+                ? <Button type="button" variant="danger" busy={remove.isPending || archive.isPending} onClick={() => void deleteOrArchive(rep)}>Delete</Button>
+                : (
+                  <div className="flex flex-col items-start gap-1">
+                    <Button type="button" variant="secondary" busy={archive.isPending} disabled={!!rep.open_trip} onClick={() => void archiveNow(rep)}>Archive</Button>
+                    <p className="max-w-60 text-xs text-ink-soft">{rep.open_trip ? "On a trip: check them in before archiving." : "Has sales or trip history, so they can't be deleted. Archive them to take them off the list."}</p>
+                  </div>
+                )
             )}
           </div>
           <div className="flex gap-2">

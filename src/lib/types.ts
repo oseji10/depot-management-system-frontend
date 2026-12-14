@@ -249,7 +249,13 @@ export type Adjustment = {
   creator?: { id: number; name: string };
   approver?: { id: number; name: string } | null;
   lines_count?: number;
-  lines?: (DocLine & { status: StockStatus; to_status: StockStatus | null; quantity: number })[];
+  lines?: (DocLine & {
+    status: StockStatus; to_status: StockStatus | null; quantity: number;
+    /** The quantity in whole variations, e.g. "8 Packs". */
+    quantity_text?: string;
+    /** Set while waiting, when the warehouse holds less than this takes out. */
+    short?: { have: string; need: string } | null;
+  })[];
 };
 
 export type Transfer = {
@@ -703,6 +709,7 @@ export type Rep = {
   branch_id?: number;
   terminal?: { id: number; name: string } | null;
   can_delete?: boolean;
+  archived_at?: string | null;
   employee: { id: number; staff_no: string; status: string } | null;
   open_trip: { id: number; number: string; opened_at: string; device_pending: number; device_seen_at: string | null } | null;
   units_on_van: number;

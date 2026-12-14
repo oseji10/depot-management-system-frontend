@@ -115,6 +115,7 @@ export default function FieldPage() {
           ))}
         </tbody>
       </TableCard>
+      <p className="mt-3 text-right text-sm"><Link href="/field/archived" className="font-semibold text-[#f40009] hover:underline">Archived van salesmen</Link></p>
 
       {adding && <RepModal onClose={() => setAdding(false)} />}
       {editing && <RepModal rep={editing} onClose={() => setEditing(null)} />}

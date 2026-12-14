@@ -15,6 +15,7 @@ export const NAV_RULES: NavRule[] = [
   { href: "/field", label: "Van Salesmen", perm: "trips.view" },
   { href: "/field/trips", label: "Trips", perm: "trips.view" },
   { href: "/field/issues", label: "Sync issues", perm: "trips.view" },
+  { href: "/field/archived", label: "Archived van salesmen", perm: "trips.view" },
   { href: "/van-app", label: "Van app", perm: "trips.manage" },
   { href: "/targets", label: "Sales targets", perm: "targets.view", notRep: true },
   { href: "/vehicles", label: "Vehicles", perm: "vehicles.view", notRep: true },
