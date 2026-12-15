@@ -16,7 +16,8 @@ type Machine = { id: number; name: string; provider: string | null; branch_id: n
 export function RepModal({ rep, onClose }: { rep?: Rep; onClose: () => void }) {
   const s = useSession();
   const queryClient = useQueryClient();
-  const branches = useOptions("/branches");
+  // Every branch this person may put a van salesman in, whatever branch is picked at the top (moving one is allowed).
+  const branches = useOptions("/branches-choices");
   const [form, setForm] = useState({
     name: rep?.name ?? "", email: rep?.email ?? "", phone: rep?.phone ?? "", password: "",
     branch_id: rep?.branch_id ? String(rep.branch_id) : s.branch ? String(s.branch.id) : "",
@@ -93,8 +94,9 @@ export function RepModal({ rep, onClose }: { rep?: Rep; onClose: () => void }) {
             label={rep ? "New password (optional)" : "Password"} type="password" value={form.password} onChange={(e) => set("password", e.target.value)} error={errors.password?.[0]}
             hint={rep ? "Leave empty to keep the current password." : "At least 8 characters. Share it with them privately."} required={!rep} autoComplete="new-password"
           />
-          {s.level === "branch" ? null : (
+          {branches.length > 1 && (
             <SelectField label="Branch" value={branchId} onChange={(v) => set("branch_id", v)} error={errors.branch_id?.[0]} required
+              hint={rep ? "To move them to another branch: they need no stock out (check them in first)." : undefined}
               options={[{ value: "", label: "Choose…" }, ...branches]} />
           )}
           <div className="sm:col-span-2">

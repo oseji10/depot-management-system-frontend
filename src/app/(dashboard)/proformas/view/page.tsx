@@ -100,7 +100,7 @@ function ProformaPage() {
           {open && s.can("sales.create") && <Button onClick={() => setConverting(true)}>Convert to sale</Button>}
           {open && <Button variant="ghost" busy={setStatus.isPending} onClick={() => setStatus.mutate("cancelled")}>Cancel proforma</Button>}
           {p.status === "cancelled" && <Button variant="secondary" busy={setStatus.isPending} onClick={() => setStatus.mutate("draft")}>Reopen as draft</Button>}
-          {p.status !== "converted" && <DeleteButton path={`/proformas/${p.id}`} noun="proforma" onDone={() => router.push("/proformas")} />}
+          {p.status !== "converted" && <DeleteButton path={`/proformas/${p.id}`} noun="proforma" message="It is deleted for good, with its lines. Only a proforma that became a sale is kept (cancel that one instead)." onDone={() => router.push("/proformas")} />}
           {setStatus.error && <p role="alert" className="w-full text-sm text-[#c23a3a]">{(setStatus.error as Error).message}</p>}
         </div>
       )}

@@ -103,6 +103,10 @@ function ViewTransfer({ id, onClose }: { id: number; onClose: () => void }) {
 function NewTransfer({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const warehouses = useOptions("/warehouses");
+  // Stock can go to any warehouse of the business, other branches included.
+  const dest = useQuery({ queryKey: ["transfer-destinations"], queryFn: () => api<{ data: { id: number; name: string; branch: string | null }[] }>("/stock-transfers/destinations") });
+  const multiBranch = new Set((dest.data?.data ?? []).map((w) => w.branch)).size > 1;
+  const destinations = (dest.data?.data ?? []).map((w) => ({ value: w.id, label: multiBranch && w.branch ? `${w.name} · ${w.branch}` : w.name }));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
@@ -133,7 +137,7 @@ function NewTransfer({ onClose }: { onClose: () => void }) {
       <form onSubmit={(e) => { e.preventDefault(); setErrors({}); setFormError(null); save.mutate(); }} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label="From warehouse" value={from} onChange={setFrom} required options={[{ value: "", label: "Select" }, ...warehouses]} error={errors.from_warehouse_id?.[0]} />
-          <SelectField label="To warehouse" value={to} onChange={setTo} required options={[{ value: "", label: "Select" }, ...warehouses.filter((w) => String(w.value) !== from)]} error={errors.to_warehouse_id?.[0]} />
+          <SelectField label="To warehouse" value={to} onChange={setTo} required options={[{ value: "", label: "Select" }, ...(destinations.length ? destinations : warehouses).filter((w) => String(w.value) !== from)]} error={errors.to_warehouse_id?.[0]} />
         </div>
 
         <LinesEditor lines={lines} setLines={setLines} errors={errors} stockIn={from} sign={-1} />
