@@ -2,6 +2,7 @@ import { formatDate, formatKobo } from "./format";
 import { METHOD_PAY_LABEL } from "./status";
 import { monthLabel } from "./payroll";
 import type { PayrollRun, Payslip, Sale } from "./types";
+import { keptLines, saleReturns } from "./sale-returns";
 
 /** "0803 123 4567" or "+234 803…" as the digits WhatsApp wants (country code, no plus). Empty if it does not look like a number. */
 export function whatsappNumber(raw?: string | null): string {
@@ -26,7 +27,8 @@ const money = (k: number) => formatKobo(k).replace(/ /g, " ");
  */
 export function saleMessage(sale: Sale, storeName: string, payTo: string[] = []): { text: string; invoice: boolean } {
   const live = sale.status !== "void";
-  const total = sale.total + (sale.deposit_total ?? 0);
+  // What the customer kept: returned goods are left off, and the total is of what they kept.
+  const total = saleReturns(sale).kept;
   const invoice = live && sale.balance_due > 0;
   const payments = (sale.payments ?? []).filter((p) => !p.voided_at);
   const out: string[] = [];
@@ -36,7 +38,7 @@ export function saleMessage(sale: Sale, storeName: string, payTo: string[] = [])
   out.push(new Date(sale.sold_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }));
   if (sale.customer?.name) out.push(`Customer: ${sale.customer.name}`);
   out.push("");
-  for (const l of sale.lines ?? []) out.push(`${l.quantity} ${l.unit?.name ?? ""} ${l.product?.name ?? ""} - ${money(l.line_total)}`.replace(/\s+/g, " "));
+  for (const l of keptLines(sale)) out.push(`${l.quantity} ${l.unit?.name ?? ""} ${l.product?.name ?? ""} - ${money(l.line_total)}`.replace(/\s+/g, " "));
   if (sale.discount_total > 0) out.push(`Discount: -${money(sale.discount_total)}`);
   if ((sale.deposit_total ?? 0) > 0) out.push(`Container deposit: ${money(sale.deposit_total ?? 0)}`);
   out.push("");

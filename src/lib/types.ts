@@ -613,7 +613,7 @@ export type Sale = {
   lines?: SaleLine[];
   payments?: SalePayment[];
   returned_total?: number;
-  returns?: { id: number; number: string; returned_at: string; credit_status?: "pending" | "issued" | "none"; credit_number?: string | null; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | "later" | null; settled?: number; open_amount?: number; lines?: { id: number; sale_line_id: number; quantity: number }[] }[];
+  returns?: { id: number; number: string; returned_at: string; credit_status?: "pending" | "issued" | "none"; credit_number?: string | null; total: number; applied_to_balance: number; refunded: number; exchange_credit?: number; refund_method: "cash" | "transfer" | "exchange" | "later" | null; settled?: number; open_amount?: number; lines?: { id: number; sale_line_id: number; quantity: number; line_total?: number }[] }[];
   /** On the sales list: credit notes on this sale, and how many still owe the customer something. */
   returns_count?: number;
   open_credit_notes?: number;

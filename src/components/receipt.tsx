@@ -1,5 +1,5 @@
 import { formatAmount, formatDateTime, formatKobo } from "../lib/format";
-import { saleReturns } from "../lib/sale-returns";
+import { keptLines, saleReturns } from "../lib/sale-returns";
 import { countIn } from "../lib/units";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "../lib/status";
 import type { Sale } from "../lib/types";
@@ -11,7 +11,9 @@ import { businessName, personName } from "../lib/customer-name";
 /** A till receipt. Narrow so it prints on a 80mm roll or A4 alike. `change` is only known right after the sale. */
 export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: Sale; storeName: string; change?: number; onLogoSettled?: () => void }) {
   const payments = (sale.payments ?? []).filter((p) => !p.voided_at);
+  // Returned goods are not on the receipt: it shows what the customer kept, and the total of that.
   const back = saleReturns(sale);
+  const lines = keptLines(sale);
 
   return (
     <article className="receipt-80 mx-auto w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-[13px] shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
@@ -45,7 +47,7 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
       <table className="mt-4 w-full border-t border-dashed border-line">
         <thead className="sr-only"><tr><th>Item</th><th>Amount</th></tr></thead>
         <tbody>
-          {sale.lines?.map((l) => (
+          {lines.map((l) => (
             <tr key={l.id} className="align-top">
               <td className="py-2 pr-2">
                 <span className="block font-medium">{l.product?.name}</span>
@@ -54,7 +56,6 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
                   {countIn(l.quantity, l.unit?.name)} × {formatAmount(l.unit_price)}
                   {l.unit_price < l.list_price && <> (was {formatAmount(l.list_price)})</>}
                 </span>
-                {(back.byLine.get(l.id) ?? 0) > 0 && <span className="block text-xs font-semibold">{back.byLine.get(l.id)} returned</span>}
               </td>
               <td className="py-2 text-right font-medium">{formatAmount(l.line_total)}</td>
             </tr>
@@ -66,13 +67,9 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
         {sale.discount_total > 0 && (
           <div className="flex justify-between text-ink-soft"><dt>Discount</dt><dd>−{formatAmount(sale.discount_total)}</dd></div>
         )}
-        {(sale.deposit_total ?? 0) > 0 && <div className="flex justify-between"><dt>Goods</dt><dd>{formatKobo(sale.total)}</dd></div>}
+        {(sale.deposit_total ?? 0) > 0 && <div className="flex justify-between"><dt>Goods</dt><dd>{formatKobo(sale.total - back.total)}</dd></div>}
         {(sale.deposit_total ?? 0) > 0 && <div className="flex justify-between"><dt>Container deposit</dt><dd>{formatKobo(sale.deposit_total ?? 0)}</dd></div>}
-        <div className={`flex justify-between font-bold ${back.any ? "" : "text-base"}`}><dt>Total</dt><dd>{formatKobo(sale.total + (sale.deposit_total ?? 0))}</dd></div>
-        {back.any && <>
-          <div className="flex justify-between"><dt>Returned <span className="text-xs">({back.numbers})</span></dt><dd>−{formatAmount(back.total)}</dd></div>
-          <div className="flex justify-between text-base font-bold"><dt>New total</dt><dd>{formatKobo(back.kept)}</dd></div>
-        </>}
+        <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{formatKobo(back.kept)}</dd></div>
         {payments.map((p) => (
           <div key={p.id} className="flex justify-between text-ink-soft"><dt>{METHOD_PAY_LABEL[p.method]}</dt><dd>{formatAmount(p.amount)}</dd></div>
         ))}

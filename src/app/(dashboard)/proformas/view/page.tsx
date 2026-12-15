@@ -3,7 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+const noSubscribe = () => () => {};
 import { DeleteButton } from "../../../../components/delete-button";
 import { ProformaDocument } from "../../../../components/proforma-document";
 import { ProformaSlip } from "../../../../components/proforma-slip";
@@ -15,7 +17,8 @@ import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import { formatDate, formatKobo } from "../../../../lib/format";
 import { PROFORMA_LABEL, PROFORMA_TONE } from "../../../../lib/status";
-import type { Paginated, Proforma, ProformaStatus, Warehouse } from "../../../../lib/types";
+import type { Paginated, Proforma, ProformaStatus, TransferAccount, Warehouse } from "../../../../lib/types";
+import { isIosHomeScreenApp, proformaFile } from "../../../../lib/proforma-pdf";
 
 function message(p: Proforma, storeName: string) {
   const out = [`*${storeName}*`, `PROFORMA INVOICE ${p.number}`];
@@ -55,6 +58,40 @@ function ProformaPage() {
   const doc = useQuery({ queryKey: ["proforma", id], enabled: !!id, queryFn: () => api<Proforma>(`/proformas/${id}`) });
   const p = doc.data;
 
+  // An iPad (or iPhone) using the app from its Home Screen cannot print the page: there both print buttons open the
+  // share sheet with the proforma as a PDF instead (Print, Save to Files, WhatsApp…). The PDF is made ahead, because the
+  // share sheet only opens straight from the tap.
+  const iosApp = useSyncExternalStore(noSubscribe, isIosHomeScreenApp, () => false);
+  const banks = useQuery({
+    queryKey: ["terminals", "available", undefined], enabled: s.can("sales.create") || s.can("proformas.manage"), staleTime: 5 * 60_000,
+    queryFn: () => api<{ accounts?: TransferAccount[] }>("/pos-terminals/available"),
+  });
+  const pdf = useRef<File | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  useEffect(() => {
+    pdf.current = null;
+    if (!p || !iosApp || banks.isLoading) return;
+    let live = true;
+    proformaFile(p, s.store, banks.data?.accounts ?? []).then((f) => { if (live) pdf.current = f; }).catch(() => undefined);
+    return () => { live = false; };
+  }, [p, iosApp, banks.isLoading, banks.data, s.store]);
+  const sharePdf = async () => {
+    setPdfError(null);
+    try {
+      const f = pdf.current ?? await proformaFile(p!, s.store, banks.data?.accounts ?? []);
+      if (typeof navigator.share === "function" && navigator.canShare?.({ files: [f] })) {
+        await navigator.share({ files: [f], title: f.name });
+        return;
+      }
+      // No share sheet: open the PDF itself (its page has Share → Print).
+      const url = URL.createObjectURL(f);
+      if (!window.open(url, "_blank")) window.location.href = url;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return; // they closed the share sheet
+      setPdfError(`${(e as Error).message || "The PDF could not be made."} Tap again.`);
+    }
+  };
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["proforma", id] });
     queryClient.invalidateQueries({ queryKey: ["list", "/proformas"] });
@@ -86,10 +123,17 @@ function ProformaPage() {
           {p.is_expired && <Badge tone="warn">Expired</Badge>}
           {p.converted_sale_id && <Link href={`/sales/view?id=${p.converted_sale_id}`} className="text-sm font-semibold text-[#f40009] hover:underline">Open the sale →</Link>}
           {actions}
-          <Button variant="secondary" onClick={printSlip} title="A short receipt-style copy for the 80mm till printer, without bank details"><Svg d={ICON.print} /> Print 80mm</Button>
-          <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print A4</Button>
+          {iosApp ? (
+            <Button onClick={() => void sharePdf()} title="Opens the share sheet with the proforma as a PDF: Print, Save to Files or send it"><Svg d={ICON.print} /> Print or share PDF</Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={printSlip} title="A short receipt-style copy for the 80mm till printer, without bank details"><Svg d={ICON.print} /> Print 80mm</Button>
+              <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print A4</Button>
+            </>
+          )}
         </div>
       </div>
+      {pdfError && <p role="alert" className="mx-auto mb-3 max-w-4xl rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a] print:hidden">{pdfError}</p>}
       <div className={slip ? "print:hidden" : ""}><ProformaDocument p={p} /></div>
       {slip && <div className="hidden print:block"><ProformaSlip p={p} onLogoSettled={slipReady} /></div>}
 
