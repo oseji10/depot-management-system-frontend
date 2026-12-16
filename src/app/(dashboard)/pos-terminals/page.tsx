@@ -70,7 +70,7 @@ export default function PosTerminalsPage() {
                   <p className="mt-1 text-xs font-medium text-[#c23a3a]">Another terminal has the same TID. Check the number on the machine.</p>
                 )}
               </td>
-              <td className="px-4 py-3.5">{t.branch ?? <span className="text-ink-soft">Any branch</span>}</td>
+              <td className="px-4 py-3.5">{t.branch ?? <span className="text-ink-soft">-</span>}</td>
               <td className="px-4 py-3.5 text-right">{t.payments}</td>
               <td className="px-4 py-3.5 text-right font-semibold">{formatKobo(t.total)}</td>
               <td className="px-4 py-3.5 text-ink-soft">{t.last_at ? formatDateTime(t.last_at) : "–"}</td>
