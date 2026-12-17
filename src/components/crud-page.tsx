@@ -10,6 +10,13 @@ import { DeleteButton } from "./delete-button";
 
 type Option = { value: string | number; label: string; alone?: boolean };
 
+/** "rebate category" -> "rebate categories", "box" -> "boxes", "price list" -> "price lists". */
+function plural(noun: string): string {
+  if (/[^aeiou]y$/i.test(noun)) return `${noun.slice(0, -1)}ies`;
+  if (/(s|x|z|ch|sh)$/i.test(noun)) return `${noun}es`;
+  return `${noun}s`;
+}
+
 export type FieldDef = {
   name: string;
   label: string;
@@ -97,7 +104,7 @@ export function CrudPage<T extends { id: number }>(p: Props<T>) {
         {p.searchable !== false && (
           <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={`Search ${p.title.toLowerCase()}`} />
         )}
-        {data && <span className="ml-auto pr-1 text-sm text-ink-soft">{data.total} {data.total === 1 ? p.noun : `${p.noun}s`}</span>}
+        {data && <span className="ml-auto pr-1 text-sm text-ink-soft">{data.total} {data.total === 1 ? p.noun : plural(p.noun)}</span>}
       </Toolbar>
 
       <TableCard>

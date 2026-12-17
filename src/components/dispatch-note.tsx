@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { formatDateTime } from "../lib/format";
 import type { TripReport } from "../lib/types";
 import { tripQty } from "../lib/units";
@@ -34,9 +35,24 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
   const small = paper === "receipt";
   const sign = (label: string) => <div><div className={`border-t border-black pt-1 ${small ? "mt-8" : ""}`}>{label}</div></div>;
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4 print:static print:overflow-visible print:bg-transparent print:p-0">
-      <style>{`@media print { @page { size: ${small ? "80mm auto; margin: 3mm" : "A4; margin: 14mm"}; } body * { visibility: hidden !important; } .dispatch-note, .dispatch-note * { visibility: visible !important; } .dispatch-note { position: absolute; left: 0; top: 0; width: 100% !important; max-width: none !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; } .dispatch-note * { color: #000 !important; border-color: #888 !important; } }`}</style>
+  if (typeof document === "undefined") return null;
+
+  // Hung straight off the body so that, when printing, everything else can be taken out of the page in one rule.
+  return createPortal(
+    <div className="gate-pass-sheet fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4 print:static print:overflow-visible print:bg-transparent print:p-0">
+      <style>{`@media print {
+        @page { size: ${small ? "80mm auto; margin: 3mm" : "A4; margin: 14mm"}; }
+        /* Everything but the pass is taken out of the page altogether. Hiding it instead (visibility) leaves its
+           height behind, and the printer puts that height on paper: the pass, then a blank sheet. */
+        html, body { height: auto !important; background: #fff !important; }
+        body > * { display: none !important; }
+        body > .gate-pass-sheet { display: block !important; position: static !important; inset: auto !important; padding: 0 !important; background: none !important; overflow: visible !important; }
+        .dispatch-note { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
+        .dispatch-note * { color: #000 !important; border-color: #888 !important; }
+        /* Nothing after the last line may spill onto a second sheet. */
+        .dispatch-note, .dispatch-note > * { break-inside: auto; }
+        .dispatch-note > *:last-child { margin-bottom: 0 !important; padding-bottom: 0 !important; break-after: avoid !important; page-break-after: avoid !important; }
+      }`}</style>
       <div className={`mx-auto mb-3 flex flex-wrap items-center justify-end gap-2 print:hidden ${small ? "max-w-sm" : "max-w-2xl"}`}>
         {justIssued && <p className="mr-auto rounded-lg bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-800">Stock issued. Print this for the gate.</p>}
         <div role="group" aria-label="Paper" className="inline-flex rounded-xl border border-line bg-white p-1 text-sm">
@@ -108,6 +124,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
           </div>
         )}
       </article>
-    </div>
+    </div>,
+    document.body,
   );
 }

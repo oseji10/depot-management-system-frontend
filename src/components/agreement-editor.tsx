@@ -1,14 +1,13 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useOptions } from "../hooks/options";
 import { askConfirm } from "./confirm";
 import { ApiError, api } from "../lib/api";
 import { METHOD_LABEL, TREATMENT_LABEL } from "../lib/status";
-import type { RebateAgreement } from "../lib/types";
+import type { Paginated, RebateAgreement, RebateCategory } from "../lib/types";
 import { Button, Card, ErrorNote, Field, ICON, SectionTitle, SelectField, Svg, inputClass } from "./ui";
 
 type TierRow = { from: string; rate: string };
@@ -29,7 +28,12 @@ const int = (v: string) => v.replace(/\D/g, "");
 export function AgreementEditor({ agreement }: { agreement?: RebateAgreement }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const categories = useOptions("/rebate-categories");
+  // Only the product groups still in use get a box in every cluster. A group switched off (or deleted) under
+  // Rebate categories drops out of here, but one that already has tiers stays, so nothing is set and then hidden.
+  const allCategories = useQuery({
+    queryKey: ["select-options", "/rebate-categories", "full"],
+    queryFn: async () => (await api<Paginated<RebateCategory>>("/rebate-categories?per_page=100")).data ?? [],
+  });
 
   const [name, setName] = useState(agreement?.name ?? "");
   const [from, setFrom] = useState(agreement?.effective_from ?? new Date().toISOString().slice(0, 10));
@@ -41,6 +45,11 @@ export function AgreementEditor({ agreement }: { agreement?: RebateAgreement }) 
   const [clusters, setClusters] = useState<ClusterForm[]>(() => toForm(agreement));
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  const usedIds = new Set(clusters.flatMap((c) => Object.entries(c.tiers).filter(([, rows]) => rows.length > 0).map(([cat]) => cat)));
+  const categories = (allCategories.data ?? [])
+    .filter((c) => c.is_active || usedIds.has(String(c.id)))
+    .map((c) => ({ value: c.id, label: c.is_active ? c.name : `${c.name} (switched off)` }));
 
   const patchCluster = (i: number, p: Partial<ClusterForm>) => setClusters((cur) => cur.map((c, idx) => (idx === i ? { ...c, ...p } : c)));
   const patchTier = (i: number, cat: string, j: number, p: Partial<TierRow>) =>
@@ -100,6 +109,12 @@ export function AgreementEditor({ agreement }: { agreement?: RebateAgreement }) 
       <Card>
         <SectionTitle n="2" title="Clusters and tiers"
           hint="A cluster is decided by last quarter's total volume. Within it, each product group has its own tiers by monthly cases." />
+
+        <p className="mb-3 text-xs text-ink-soft">
+          The product groups below come from{" "}
+          <Link href="/rebate-categories" className="font-semibold text-[#f40009] hover:underline">Rebate categories</Link>
+          {" "}— delete or switch one off there to stop it appearing in every cluster.
+        </p>
 
         {errors.clusters?.[0] && <div className="mb-3"><ErrorNote>{errors.clusters[0]}</ErrorNote></div>}
         {baseCount !== 1 && <p className="mb-3 text-xs text-[#c23a3a]">Exactly one cluster must have no threshold. It is the starting cluster, such as Standard.</p>}

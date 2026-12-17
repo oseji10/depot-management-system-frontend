@@ -29,7 +29,7 @@ type Analytics = {
   by_hour: { hour: number; amount: number; count: number }[];
   by_branch: { id: number; name: string; amount: number; count: number; expenses: number }[];
   products: { id: number; name: string; units: number; revenue: number; cost: number; profit: number }[];
-  profit_lines: { id: number; name: string; unit: string | null; quantity: number; cost_price: number; sell_price: number; cost: number; revenue: number; profit: number; carried_at: number | null; free_quantity: number }[];
+  profit_lines: { id: number; name: string; unit: string | null; quantity: number; cost_price: number; sell_price: number; cost: number; revenue: number; profit: number; priced: boolean; costed_at: number; costed_total: number; carried_at: number | null; free_quantity: number }[];
   customers: { top: Cust[]; top_orders: Cust[]; on_file: number; buyers: number; returning: number; new_buyers: number; new_on_file: number; walk_in_sales: number; walk_in_amount: number };
   expenses_by_category: { name: string; amount: number; count: number }[];
   basket: { items_per_sale: number; units_per_sale: number };
@@ -403,12 +403,18 @@ export default function AnalyticsPage() {
                 )}
               </div>
 
-              {/* Where the gross profit above came from, multiplied out so every figure can be checked by eye. */}
-              {!d.missing_cost && d.profit_lines.length > 0 && (
+              {/* How the profit was made, priced at what the depot pays for the goods, so every figure on the row
+                  multiplies out and agrees with the products page. */}
+              {d.profit_lines.length > 0 && (() => {
+                const atBuy = d.profit_lines.reduce((n, p) => n + p.profit, 0);
+                const asCosted = d.profit_lines.reduce((n, p) => n + (p.revenue - p.costed_total), 0);
+                const unpriced = d.profit_lines.filter((p) => !p.priced).length;
+                const off = d.profit_lines.filter((p) => p.priced && Math.abs(p.costed_at - p.cost_price) >= 100);
+                return (
                 <div className="rounded-2xl border border-line bg-white">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3.5">
                     <h3 className="font-semibold">How the profit was made</h3>
-                    <p className="text-xs text-ink-soft">Each row: what one cost, what one sold for, and the difference times the quantity.</p>
+                    <p className="text-xs text-ink-soft">Priced at what you buy them for. Each row: what one cost, what one sold for, and the difference times the quantity.</p>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[46rem] text-sm">
@@ -423,31 +429,20 @@ export default function AnalyticsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
-                        {d.profit_lines.map((p) => {
-                          // The stock is carried at a very different price from what this sale was costed at, so the
-                          // profit on this row is not real money earned.
-                          const wrong = p.carried_at !== null && p.carried_at > 0 && p.cost_price < p.carried_at * 0.9;
-                          return (
-                            <tr key={`${p.id}-${p.unit ?? ""}`} className={wrong || p.free_quantity > 0 ? "bg-[#fff6f6]" : undefined}>
-                              <td className="px-5 py-2.5">
-                                <span className="font-medium">{p.name}</span>
-                                {p.unit && <span className="text-ink-soft"> · {p.unit}</span>}
-                                {(wrong || p.free_quantity > 0) && (
-                                  <p className="mt-0.5 text-xs text-[#c23a3a]">
-                                    {p.free_quantity > 0
-                                      ? `${p.free_quantity.toLocaleString("en-NG")} sold with no cost recorded, so their whole price shows as profit.`
-                                      : `This stock is worth ${formatKobo(p.carried_at ?? 0)} each now, so it was costed too low when sold. This profit is not real.`}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="px-4 py-2.5 text-right tabular-nums">{p.quantity.toLocaleString("en-NG")}</td>
-                              <td className="px-4 py-2.5 text-right tabular-nums">{p.cost_price ? formatKobo(p.cost_price) : <span className="text-[#c23a3a]">none</span>}</td>
-                              <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.sell_price)}</td>
-                              <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.sell_price - p.cost_price)}</td>
-                              <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{formatKobo(p.profit)}</td>
-                            </tr>
-                          );
-                        })}
+                        {d.profit_lines.map((p) => (
+                          <tr key={`${p.id}-${p.unit ?? ""}`} className={!p.priced ? "bg-[#fff6f6]" : undefined}>
+                            <td className="px-5 py-2.5">
+                              <span className="font-medium">{p.name}</span>
+                              {p.unit && <span className="text-ink-soft"> · {p.unit}</span>}
+                              {!p.priced && <p className="mt-0.5 text-xs text-[#c23a3a]">No buying price on this product, so what the sale was costed at is used instead.</p>}
+                            </td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{p.quantity.toLocaleString("en-NG")}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.cost_price)}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.sell_price)}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.sell_price - p.cost_price)}</td>
+                            <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatKobo(p.profit)}</td>
+                          </tr>
+                        ))}
                       </tbody>
                       <tfoot>
                         <tr className="border-t-2 border-line font-semibold">
@@ -456,19 +451,25 @@ export default function AnalyticsPage() {
                           <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{formatKobo(d.profit_lines.reduce((n, p) => n + p.cost, 0))}</td>
                           <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{formatKobo(d.profit_lines.reduce((n, p) => n + p.revenue, 0))}</td>
                           <td />
-                          <td className="px-4 py-3 text-right tabular-nums">{formatKobo(d.profit_lines.reduce((n, p) => n + p.profit, 0))}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">{formatKobo(atBuy)}</td>
                         </tr>
                       </tfoot>
                     </table>
                   </div>
-                  <p className="border-t border-line px-5 py-3 text-xs text-ink-soft">
-                    Cost price is what the stock was carried at when it was sold, averaged over everything bought up to
-                    that point &mdash; not the price on the last delivery. The Total row adds the cost of goods and the
-                    sales under their price columns.
-                    {gap ? ` ${gap}.` : ""}
-                  </p>
+                  <div className="border-t border-line px-5 py-3 text-xs text-ink-soft">
+                    <p>Cost price is what you buy one for, the same figure as on the products page. The Total row adds the cost of goods and the sales under their price columns.</p>
+                    {Math.abs(atBuy - asCosted) >= 100 && (
+                      <p className="mt-1 text-[#c23a3a]">
+                        Your books cost these same sales at {formatKobo(asCosted)} of profit, not {formatKobo(atBuy)}.
+                        {off.length > 0 && <> The difference is stock that went out costed at the wrong price &mdash; {off.slice(0, 3).map((p) => `${p.name} at ${formatKobo(p.costed_at)} instead of ${formatKobo(p.cost_price)}`).join(", ")}{off.length > 3 ? ` and ${off.length - 3} more` : ""}.</>}
+                        {" "}Until the deliveries behind it are corrected, the Gross profit figure above follows the books, not this table.
+                      </p>
+                    )}
+                    {unpriced > 0 && <p className="mt-1 text-[#c23a3a]">{unpriced} row{unpriced === 1 ? " has" : "s have"} no buying price set on the product.</p>}
+                  </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
           )}
         </>

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { emptyLine, LinesEditor, toBaseQty, type StockLine } from "../../../components/lines-editor";
+import { formatQty } from "../../../lib/units";
 import { Button, Field, Modal, PageHeader, SelectField, TableLoading } from "../../../components/ui";
 import { useOptions } from "../../../hooks/options";
 import { useSession } from "../../../hooks/session";
@@ -90,7 +91,7 @@ function ViewTransfer({ id, onClose }: { id: number; onClose: () => void }) {
             {t.lines?.map((l) => (
               <li key={l.id} className="flex justify-between gap-3 px-3 py-2">
                 <span>{l.product?.name} <span className="text-ink-soft">· {l.product?.sku}</span></span>
-                <span className="font-medium">{l.quantity}</span>
+                <span className="font-medium">{formatQty(l.quantity, l.base_unit ?? null, null, l.packs ?? null)}</span>
               </li>
             ))}
           </ul>

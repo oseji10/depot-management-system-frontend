@@ -273,7 +273,7 @@ export type Transfer = {
   to_warehouse?: { id: number; name: string };
   creator?: { id: number; name: string };
   lines_count?: number;
-  lines?: (DocLine & { quantity: number })[];
+  lines?: (DocLine & { quantity: number; base_unit?: string | null; packs?: Pack[] })[];
 };
 
 export type CountLine = {
