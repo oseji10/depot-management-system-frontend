@@ -41,6 +41,7 @@ export const NAV_RULES: NavRule[] = [
   { href: "/stock-counts", label: "Stock counts", perm: "inventory.view" },
   { href: "/containers", label: "Crates & bottles", perm: "containers.view" },
   { href: "/rebates", label: "Rebates", perm: "rebates.view" },
+  { href: "/rebate-earnings", label: "Rebate earnings", perm: "rebates.view" },
   { href: "/rebate-agreements", label: "Rebate agreements", perm: "rebates.view" },
   { href: "/employees", label: "Employees", perm: "employees.view", notRep: true },
   { href: "/payroll", label: "Payroll", perm: "payroll.view", notRep: true },

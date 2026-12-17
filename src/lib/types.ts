@@ -497,6 +497,20 @@ export type RebateLine = {
   cases_to_next_tier?: number | null;
 };
 
+/** What rebates have earned the business over a period: the money, where it stands, and what earned it. */
+export type RebateEarnings = {
+  from: string;
+  to: string;
+  totals: { earned: number; settled: number; awaiting_settlement: number; draft: number; eligible: number; rate: number; claims: number; cases: number };
+  months: { month: string; rebate: number; eligible: number }[];
+  periods: {
+    id: number; number: string; period: string; period_start: string; period_end: string; agreement: string | null;
+    cluster: string; cases: number; eligible: number; rebate: number; rate: number;
+    status: "draft" | "approved" | "settled" | "void"; settled_on: string | null; settlement_method: string | null;
+  }[];
+  by_category: { name: string; cases: number; eligible: number; rebate: number }[];
+};
+
 export type RebateCalculation = {
   id: number;
   number: string;
