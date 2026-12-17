@@ -197,6 +197,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
       title: "Rebates",
       items: [
         { href: "/rebates", label: "Rebates", icon: "calc", show: s.can("rebates.view") },
+        { href: "/rebate-earnings", label: "Rebate earnings", icon: "reports", show: s.can("rebates.view") },
         { href: "/rebate-agreements", label: "Rebate agreements", icon: "agreement", show: s.can("rebates.view") },
       ],
     },

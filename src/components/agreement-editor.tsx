@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useOptions } from "../hooks/options";
+import { askConfirm } from "./confirm";
 import { ApiError, api } from "../lib/api";
 import { METHOD_LABEL, TREATMENT_LABEL } from "../lib/status";
 import type { RebateAgreement } from "../lib/types";
@@ -110,10 +111,21 @@ export function AgreementEditor({ agreement }: { agreement?: RebateAgreement }) 
                 <Field label="Cluster name" value={c.name} onChange={(e) => patchCluster(i, { name: e.target.value })} error={errors[`clusters.${i}.name`]?.[0]} />
                 <Field label="Last quarter volume above" inputMode="numeric" value={c.above} onChange={(e) => patchCluster(i, { above: int(e.target.value) })}
                   placeholder="Starting cluster" error={errors[`clusters.${i}.volume_above`]?.[0]} hint="Physical cases. Empty = starting cluster." />
-                {clusters.length > 1 && (
-                  <button type="button" onClick={() => setClusters((cur) => cur.filter((_, idx) => idx !== i))}
-                    className="min-h-11 rounded-lg px-3 text-sm font-semibold text-[#c23a3a] transition hover:bg-red-50">Remove cluster</button>
-                )}
+                <button type="button" disabled={clusters.length < 2}
+                  title={clusters.length < 2 ? "An agreement needs at least one cluster." : undefined}
+                  onClick={() => {
+                    const rows = Object.values(c.tiers).reduce((n, t) => n + t.length, 0);
+                    const go = () => setClusters((cur) => cur.filter((_, idx) => idx !== i));
+                    if (!rows) { go(); return; }
+                    void askConfirm({
+                      title: `Delete the ${c.name || "unnamed"} cluster?`,
+                      message: `Its ${rows} tier${rows === 1 ? " goes" : "s go"} with it. Nothing changes until you press Save changes.`,
+                      confirmLabel: "Delete cluster", danger: true,
+                    }).then((ok) => { if (ok) go(); });
+                  }}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#c23a3a]/40 px-3 text-sm font-semibold text-[#c23a3a] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:border-line disabled:text-ink-soft disabled:hover:bg-transparent">
+                  <Svg d={ICON.x} /> Delete cluster
+                </button>
               </div>
 
               <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -153,6 +165,7 @@ export function AgreementEditor({ agreement }: { agreement?: RebateAgreement }) 
           <Svg d={ICON.plus} /> Add a cluster
         </Button>
         <p className="mt-3 text-xs text-ink-soft">A tier starting at 0 is the fixed rate. A group with no tier at 0 earns nothing until it reaches its first tier.</p>
+        <p className="mt-1 text-xs text-ink-soft">Clusters added or deleted here are only written when you press <b>Save changes</b>. Months already calculated keep the rates they were worked out with.</p>
       </Card>
 
       {formError && !Object.keys(errors).length && <ErrorNote>{formError}</ErrorNote>}
