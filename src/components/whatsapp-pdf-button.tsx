@@ -43,7 +43,7 @@ function canShareFiles(): boolean {
 export function WhatsAppPdfButton({ make, cacheKey, phone, who, text, label, size = "md", className = "", link: linkAs }: {
   make: () => Promise<File>; cacheKey: string; phone?: string | null; who: string; text: string; label: string; size?: "sm" | "md"; className?: string;
   /** Send as a link in the person's chat: what the document is (decides who may share it) and the words before the link. */
-  link?: { kind: "payslip" | "receipt" | "invoice"; refId?: number; caption: string };
+  link?: { kind: "payslip" | "receipt" | "invoice" | "proforma"; refId?: number; caption: string };
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -124,20 +124,32 @@ export function WhatsAppPdfButton({ make, cacheKey, phone, who, text, label, siz
     finally { setBusy(false); }
   };
 
+  // One button the height of every other button on the row, with the "send the file itself" way attached to its side
+  // as a paperclip. Anything that has to be said afterwards hangs below it, so the row of buttons never changes shape.
+  const tall = size === "sm" ? "min-h-9" : "min-h-11";
+  const green = "border-[#25d366]/40 bg-[#25d366]/10 font-semibold text-[#128c4a] transition hover:bg-[#25d366]/20 disabled:opacity-60";
+
   return (
-    <span className="inline-flex flex-col gap-1">
+    <span className={`relative inline-flex items-stretch align-top ${className}`}>
       <button type="button" onClick={direct ? sendInChat : send} disabled={busy}
-        className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#25d366]/40 bg-[#25d366]/10 font-semibold text-[#128c4a] transition hover:bg-[#25d366]/20 disabled:opacity-60 ${size === "sm" ? "min-h-9 px-3 text-xs" : "min-h-11 px-4 text-sm"} ${className}`}>
+        className={`inline-flex items-center justify-center gap-2 border ${green} ${tall} ${size === "sm" ? "px-3 text-xs" : "px-4 text-sm"} ${direct ? "rounded-l-xl border-r-0" : "rounded-xl"}`}>
         <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true"><path d={ICON} /></svg>
         {busy ? "Making PDF…" : label}
       </button>
       {direct && (
-        <button type="button" onClick={send} disabled={busy} className="self-start text-[11px] font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-          Send the file itself
+        <button type="button" onClick={send} disabled={busy} title="Send the file itself" aria-label="Send the file itself"
+          className={`inline-flex items-center justify-center rounded-r-xl border border-l border-l-[#25d366]/40 ${green} ${tall} ${size === "sm" ? "px-2" : "px-2.5"}`}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+            <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+          </svg>
         </button>
       )}
-      {chatLink && <a href={chatLink} className="max-w-xs text-xs font-semibold text-[#128c4a] underline underline-offset-2">WhatsApp did not open? Tap here</a>}
-      {err && <span role="alert" className="max-w-xs text-xs font-medium text-[#c23a3a]">{err}</span>}
+      {(chatLink || err) && (
+        <span className="absolute left-0 top-full z-20 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-line bg-white p-2 shadow-lg">
+          {chatLink && <a href={chatLink} className="text-xs font-semibold text-[#128c4a] underline underline-offset-2">WhatsApp did not open? Tap here</a>}
+          {err && <span role="alert" className="text-xs font-medium text-[#c23a3a]">{err}</span>}
+        </span>
+      )}
 
       {saved && (
         <Modal title="Send the PDF on WhatsApp" onClose={() => setSaved(null)}>

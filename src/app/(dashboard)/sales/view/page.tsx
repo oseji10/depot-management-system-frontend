@@ -53,7 +53,7 @@ function SaleDetailPage() {
         title={sale.number}
         description={`${formatDateTime(sale.sold_at)} · ${CHANNEL_LABEL[sale.channel]} · ${sale.branch?.name ?? ""}`}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             <Link href={`/sales/receipt?id=${sale.id}`}><Button variant="secondary"><Svg d={ICON.print} /> Receipt</Button></Link>
             <ReceiptShareButton sale={sale} store={s.store} payTo={payTo} />
             {live && sale.balance_due > 0 && s.can("sales.create") && <Button onClick={() => setDialog("pay")}><Svg d={ICON.cash} /> {sale.payment_status === "unpaid" ? "Confirm payment received" : "Record payment"}</Button>}

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { SessionProvider } from "../hooks/session";
-import { API_URL, authHeaders, cacheSession, cachedSession, getStoreId, getToken, signOutLocally } from "../lib/auth";
+import { API_URL, authHeaders, cacheSession, cachedSession, getStoreId, getToken, hasChosenWorkspace, setWorkspace, signOutLocally } from "../lib/auth";
 import type { Session } from "../lib/types";
 import { OfflineProvider } from "./offline-provider";
 import { Providers } from "./providers";
@@ -25,7 +25,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
 
     const saved = cachedSession();
-    if (saved) setSession(saved);
+    if (saved) {
+      if (saved.main_branch && !hasChosenWorkspace()) setWorkspace(String(saved.main_branch.id), null);
+      setSession(saved);
+    }
     setProblem(null);
 
     try {
@@ -41,6 +44,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
       const fresh = (await res.json()) as Session;
       cacheSession(fresh);
+      // Someone who sees every branch starts in the main one, so the figures on screen are one branch's until they
+      // choose otherwise. Once they have used the switcher, their choice stands, "All branches" included.
+      if (fresh.main_branch && !hasChosenWorkspace()) setWorkspace(String(fresh.main_branch.id), null);
       setSession(fresh);
     } catch {
       if (!saved) setProblem("Could not reach the server. Check your connection and try again.");

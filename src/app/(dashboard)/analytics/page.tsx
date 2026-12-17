@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AreaChart, ChartCard, CHART_CSS, ColumnChart, Delta, Donut, RankBars, Stat } from "../../../components/charts";
-import { PageHeader } from "../../../components/ui";
+import { PageHeader, theadClass, thClass } from "../../../components/ui";
 import { useOptions } from "../../../hooks/options";
 import { useSession } from "../../../hooks/session";
 import { api } from "../../../lib/api";
@@ -401,6 +401,41 @@ export default function AnalyticsPage() {
                   </ChartCard>
                 )}
               </div>
+
+              {/* Where the gross profit above came from, so a figure that looks wrong can be traced to the product behind it. */}
+              {!d.missing_cost && d.products.length > 0 && (
+                <div className="rounded-2xl border border-line bg-white">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3.5">
+                    <h3 className="font-semibold">Where the profit came from</h3>
+                    <p className="text-xs text-ink-soft">Sales less what the goods cost, product by product. Cost is what the stock was worth when it was sold, not today&apos;s buying price.</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[40rem] text-sm">
+                      <thead className={theadClass}>
+                        <tr>
+                          <th scope="col" className={`${thClass} px-5`}>Product</th>
+                          <th scope="col" className={`${thClass} text-right`}>Sales</th>
+                          <th scope="col" className={`${thClass} text-right`}>Cost of goods</th>
+                          <th scope="col" className={`${thClass} text-right`}>Profit</th>
+                          <th scope="col" className={`${thClass} text-right`}>Margin</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {[...d.products].sort((a, b) => Math.abs(b.profit) - Math.abs(a.profit)).map((p) => (
+                          <tr key={p.id}>
+                            <td className="px-5 py-2.5 font-medium">{p.name}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.revenue)}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{p.cost ? formatKobo(p.cost) : <span className="text-[#c23a3a]">no cost recorded</span>}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{formatKobo(p.profit)}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{pctOf(p.profit, p.revenue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {gap && <p className="border-t border-line px-5 py-3 text-xs text-[#c23a3a]">{gap}. Their whole price counts as profit until the stock is received with its cost price.</p>}
+                </div>
+              )}
             </div>
           )}
         </>

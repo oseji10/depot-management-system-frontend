@@ -14,6 +14,8 @@ export type Session = {
   branch: { id: number; name: string; code: string } | null;
   /** Branch logins: every branch they may switch between. */
   branches?: { id: number; name: string }[];
+  /** Owners and super admins: the branch the app opens on before they pick another. */
+  main_branch?: { id: number; name: string } | null;
   subscription?: SubscriptionState | null;
   level: Level;
   /** Set for van salesmen: the van they sell from. */
@@ -473,6 +475,10 @@ export type RebateAgreement = {
   note: string | null;
   clusters_count?: number;
   clusters?: RebateCluster[];
+  /** True for the one agreement the system works to today. */
+  in_use?: boolean;
+  /** How many rebate payouts have been worked out from it; while this is above zero it cannot be deleted. */
+  calculations_count?: number;
 };
 
 export type RebateLine = {

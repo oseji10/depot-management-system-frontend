@@ -11,13 +11,13 @@ import { ProformaDocument } from "../../../../components/proforma-document";
 import { ProformaSlip } from "../../../../components/proforma-slip";
 import { withSuspense } from "../../../../components/suspense-page";
 import { Badge, Button, ICON, Modal, SelectField, Svg } from "../../../../components/ui";
-import { WhatsAppButton } from "../../../../components/whatsapp-button";
+import { WhatsAppPdfButton } from "../../../../components/whatsapp-pdf-button";
 import { useIdParam } from "../../../../hooks/id-param";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import { formatDate, formatKobo } from "../../../../lib/format";
 import { PROFORMA_LABEL, PROFORMA_TONE } from "../../../../lib/status";
-import type { Paginated, Proforma, ProformaStatus, TransferAccount, Warehouse } from "../../../../lib/types";
+import type { Paginated, Proforma, ProformaStatus, Warehouse } from "../../../../lib/types";
 import { isIosHomeScreenApp, proformaFile } from "../../../../lib/proforma-pdf";
 
 function message(p: Proforma, storeName: string) {
@@ -62,25 +62,23 @@ function ProformaPage() {
   // share sheet with the proforma as a PDF instead (Print, Save to Files, WhatsApp…). The PDF is made ahead, because the
   // share sheet only opens straight from the tap.
   const iosApp = useSyncExternalStore(noSubscribe, isIosHomeScreenApp, () => false);
-  const banks = useQuery({
-    queryKey: ["terminals", "available", undefined], enabled: s.can("sales.create") || s.can("proformas.manage"), staleTime: 5 * 60_000,
-    queryFn: () => api<{ accounts?: TransferAccount[] }>("/pos-terminals/available"),
-  });
   const pdf = useRef<File | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   useEffect(() => {
     pdf.current = null;
-    if (!p || !iosApp || banks.isLoading) return;
+    if (!p || !iosApp) return;
     let live = true;
-    proformaFile(p, s.store, banks.data?.accounts ?? []).then((f) => { if (live) pdf.current = f; }).catch(() => undefined);
+    proformaFile(p, s.store).then((f) => { if (live) pdf.current = f; }).catch(() => undefined);
     return () => { live = false; };
-  }, [p, iosApp, banks.isLoading, banks.data, s.store]);
+  }, [p, iosApp, s.store]);
   const sharePdf = async () => {
     setPdfError(null);
     try {
-      const f = pdf.current ?? await proformaFile(p!, s.store, banks.data?.accounts ?? []);
+      const f = pdf.current ?? await proformaFile(p!, s.store);
       if (typeof navigator.share === "function" && navigator.canShare?.({ files: [f] })) {
-        await navigator.share({ files: [f], title: f.name });
+        // The PDF alone. Sent with a title or text as well, iOS treats the words as a second item and saving
+        // puts a .txt next to the PDF.
+        await navigator.share({ files: [f] });
         return;
       }
       // No share sheet: open the PDF itself (its page has Share → Print).
@@ -109,7 +107,10 @@ function ProformaPage() {
 
   const actions = (
     <>
-      <WhatsAppButton phone={p.customer_phone} text={message(p, s.store?.name ?? "")} label="WhatsApp" />
+      <WhatsAppPdfButton label="WhatsApp (PDF)" phone={p.customer_phone} who={p.customer_name}
+        text={message(p, s.store?.name ?? "")} cacheKey={`proforma:${p.id}:${p.total}:${p.lines?.length ?? 0}`}
+        make={() => proformaFile(p, s.store)}
+        link={{ kind: "proforma", refId: p.id, caption: "Proforma invoice" }} />
       {manage && open && <Link href={`/proformas/edit?id=${p.id}`}><Button variant="secondary">Edit</Button></Link>}
     </>
   );

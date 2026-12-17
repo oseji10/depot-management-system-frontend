@@ -1,7 +1,7 @@
 import { formatAmount, formatDate } from "./format";
 import { receiptPdf } from "./pdf";
 import { fetchLogo, type StoreHead } from "./receipt-pdf";
-import type { Proforma, TransferAccount } from "./types";
+import type { Proforma } from "./types";
 import { isPieceName } from "./units";
 
 const naira = (k: number) => `N${formatAmount(k)}`;
@@ -16,22 +16,19 @@ function split(description: string): [string, string] {
 }
 
 /**
- * The proforma as a PDF file: what to share, save or print where the browser cannot print the page itself (an iPad
- * using the app from its Home Screen). Same content as the printed one: items, totals, how to pay, notes and terms.
+ * The proforma as a PDF file: what is sent on WhatsApp, and what is shared, saved or printed where the browser cannot
+ * print the page itself (an iPad using the app from its Home Screen). Same content as the printed one: items, totals,
+ * notes and terms. The bank details on the printed A4 copy are left out here, as asked: this is the copy that goes
+ * to the customer from a tablet.
  */
-export async function proformaFile(p: Proforma, store: StoreHead, accounts: TransferAccount[] = []): Promise<File> {
+export async function proformaFile(p: Proforma, store: StoreHead): Promise<File> {
   const totals: { label: string; value: string; bold?: boolean }[] = [{ label: "Subtotal", value: naira(p.subtotal) }];
   if (p.discount > 0) totals.push({ label: "Discount", value: `-${naira(p.discount)}` });
   if (p.delivery_fee > 0) totals.push({ label: "Delivery", value: naira(p.delivery_fee) });
   totals.push({ label: "Total amount", value: naira(p.total), bold: true });
 
-  const pay = accounts.filter((a) => a.account_number).slice(0, 3)
-    .map((a) => `${a.bank_name ?? a.name}: ${a.account_number}${a.account_name ? ` (${a.account_name})` : ""}`);
-  const note = [
-    pay.length ? `Please pay into: ${pay.join("; ")}. Use ${p.number} as your payment reference.` : "",
-    p.notes ?? "",
-    p.terms ? `Terms: ${p.terms}` : "",
-  ].filter(Boolean).join(" ");
+  // The PDF writer has no line breaks inside a paragraph, so these run on as one line.
+  const note = [p.notes ?? "", p.terms ? `Terms: ${p.terms}` : ""].filter(Boolean).join(" ");
 
   const blob = receiptPdf({
     business: { name: store?.name ?? "", lines: [store?.address, store?.phone && `Tel: ${store.phone}`, store?.email && `Email: ${store.email}`].filter(Boolean) as string[] },

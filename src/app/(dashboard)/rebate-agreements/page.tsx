@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { DeleteButton } from "../../../components/delete-button";
 import { Badge, Button, ErrorNote, ICON, PageHeader, Svg, TableCard, TableEmpty, TableError, TableLoading, theadClass, thClass } from "../../../components/ui";
 import { useSession } from "../../../hooks/session";
 import { api } from "../../../lib/api";
@@ -54,13 +55,14 @@ export default function RebateAgreementsPage() {
             <th scope="col" className={thClass}>Tier method</th>
             <th scope="col" className={thClass}>Clusters</th>
             <th scope="col" className={thClass}>Status</th>
+            <th scope="col" className={thClass}>In use</th>
             <th><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {isLoading && <TableLoading cols={6} />}
-          {error && <TableError cols={6} message={(error as Error).message} />}
-          {data?.data.length === 0 && <TableEmpty cols={6} title="No agreements yet" icon={ICON.doc} hint="Load the Coca-Cola chart above, or create your own." />}
+          {isLoading && <TableLoading cols={7} />}
+          {error && <TableError cols={7} message={(error as Error).message} />}
+          {data?.data.length === 0 && <TableEmpty cols={7} title="No agreements yet" icon={ICON.doc} hint="Load the Coca-Cola chart above, or create your own." />}
           {data?.data.map((a) => (
             <tr key={a.id} className="transition-colors hover:bg-[#fff5f5]">
               <td className="px-5 py-3.5 font-semibold">{a.name}</td>
@@ -68,8 +70,20 @@ export default function RebateAgreementsPage() {
               <td className="px-4 py-3.5">{METHOD_LABEL[a.method]}</td>
               <td className="px-4 py-3.5">{a.clusters_count}</td>
               <td className="px-4 py-3.5"><Badge tone={a.is_active ? "good" : "neutral"}>{a.is_active ? "Active" : "Inactive"}</Badge></td>
-              <td className="px-4 py-3.5 text-right">
-                <Link href={`/rebate-agreements/view?id=${a.id}`} className="font-semibold text-[#f40009] hover:underline">{canConfigure ? "Open and edit" : "View"}</Link>
+              <td className="px-4 py-3.5">
+                {a.in_use
+                  ? <Badge tone="good">In use now</Badge>
+                  : <span className="text-xs text-ink-soft">{a.calculations_count ? `${a.calculations_count} payout${a.calculations_count === 1 ? "" : "s"} worked out` : "Not in use"}</span>}
+              </td>
+              <td className="px-4 py-3.5">
+                <div className="flex items-center justify-end gap-3">
+                  <Link href={`/rebate-agreements/view?id=${a.id}`} className="font-semibold text-[#f40009] hover:underline">{canConfigure ? "Open and edit" : "View"}</Link>
+                  {canConfigure && !a.calculations_count && (
+                    <DeleteButton size="sm" path={`/rebate-agreements/${a.id}`} noun="rebate agreement"
+                      message={`"${a.name}" and all its clusters and tiers will be deleted for good. Nothing has been worked out from it yet.${a.in_use ? " It is the one the system is working to today, so rebates cannot be calculated until another agreement covers this period." : ""}`}
+                      onDone={() => queryClient.invalidateQueries({ queryKey: ["list", "/rebate-agreements"] })} />
+                  )}
+                </div>
               </td>
             </tr>
           ))}

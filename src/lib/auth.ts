@@ -11,6 +11,7 @@ const STORE = "depot.store";
 const SESSION = "depot.session";
 const BRANCH = "depot.branch";
 const WAREHOUSE = "depot.warehouse";
+const PICKED = "depot.workspace.picked";
 
 function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -29,12 +30,20 @@ export const getWarehouseId = () => (typeof window === "undefined" ? null : read
 export function setWorkspace(branch: string | null, warehouse: string | null) {
   write(BRANCH, branch && /^\d+$/.test(branch) ? branch : null);
   write(WAREHOUSE, warehouse && /^\d+$/.test(warehouse) ? warehouse : null);
+  write(PICKED, "1");
 }
+
+/**
+ * Whether this person has used the branch switcher since signing in. Until they have, no branch and "All branches"
+ * look the same in storage, so the app needs this to know it may open on the main branch by itself.
+ */
+export const hasChosenWorkspace = () => (typeof window === "undefined" ? true : read(PICKED) === "1");
 
 export function signIn(token: string, session?: Session) {
   write(TOKEN, token);
   write(STORE, null);
   setWorkspace(null, null);
+  write(PICKED, null);
   if (session) cacheSession(session);
 }
 
