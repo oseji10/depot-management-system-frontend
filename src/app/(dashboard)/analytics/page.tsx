@@ -406,15 +406,12 @@ export default function AnalyticsPage() {
               {/* How the profit was made, priced at what the depot pays for the goods, so every figure on the row
                   multiplies out and agrees with the products page. */}
               {d.profit_lines.length > 0 && (() => {
-                const atBuy = d.profit_lines.reduce((n, p) => n + p.profit, 0);
-                const asCosted = d.profit_lines.reduce((n, p) => n + (p.revenue - p.costed_total), 0);
                 const unpriced = d.profit_lines.filter((p) => !p.priced).length;
-                const off = d.profit_lines.filter((p) => p.priced && Math.abs(p.costed_at - p.cost_price) >= 100);
                 return (
                 <div className="rounded-2xl border border-line bg-white">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3.5">
                     <h3 className="font-semibold">How the profit was made</h3>
-                    <p className="text-xs text-ink-soft">Priced at what you buy them for. Each row: what one cost, what one sold for, and the difference times the quantity.</p>
+                    <p className="text-xs text-ink-soft">Each row: what one cost, what one sold for, and the difference times the quantity.</p>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[46rem] text-sm">
@@ -430,11 +427,11 @@ export default function AnalyticsPage() {
                       </thead>
                       <tbody className="divide-y divide-line">
                         {d.profit_lines.map((p) => (
-                          <tr key={`${p.id}-${p.unit ?? ""}`} className={!p.priced ? "bg-[#fff6f6]" : undefined}>
+                          <tr key={`${p.id}-${p.unit ?? ""}`}>
                             <td className="px-5 py-2.5">
                               <span className="font-medium">{p.name}</span>
                               {p.unit && <span className="text-ink-soft"> · {p.unit}</span>}
-                              {!p.priced && <p className="mt-0.5 text-xs text-[#c23a3a]">No buying price on this product, so what the sale was costed at is used instead.</p>}
+                              {!p.priced && <p className="mt-0.5 text-xs text-ink-soft">No buying price set yet</p>}
                             </td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{p.quantity.toLocaleString("en-NG")}</td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.cost_price)}</td>
@@ -451,22 +448,16 @@ export default function AnalyticsPage() {
                           <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{formatKobo(d.profit_lines.reduce((n, p) => n + p.cost, 0))}</td>
                           <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{formatKobo(d.profit_lines.reduce((n, p) => n + p.revenue, 0))}</td>
                           <td />
-                          <td className="px-4 py-3 text-right tabular-nums">{formatKobo(atBuy)}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">{formatKobo(d.profit_lines.reduce((n, p) => n + p.profit, 0))}</td>
                         </tr>
                       </tfoot>
                     </table>
                   </div>
-                  <div className="border-t border-line px-5 py-3 text-xs text-ink-soft">
-                    <p>Cost price is what you buy one for, the same figure as on the products page. The Total row adds the cost of goods and the sales under their price columns.</p>
-                    {Math.abs(atBuy - asCosted) >= 100 && (
-                      <p className="mt-1 text-[#c23a3a]">
-                        Your books cost these same sales at {formatKobo(asCosted)} of profit, not {formatKobo(atBuy)}.
-                        {off.length > 0 && <> The difference is stock that went out costed at the wrong price &mdash; {off.slice(0, 3).map((p) => `${p.name} at ${formatKobo(p.costed_at)} instead of ${formatKobo(p.cost_price)}`).join(", ")}{off.length > 3 ? ` and ${off.length - 3} more` : ""}.</>}
-                        {" "}Until the deliveries behind it are corrected, the Gross profit figure above follows the books, not this table.
-                      </p>
-                    )}
-                    {unpriced > 0 && <p className="mt-1 text-[#c23a3a]">{unpriced} row{unpriced === 1 ? " has" : "s have"} no buying price set on the product.</p>}
-                  </div>
+                  <p className="border-t border-line px-5 py-3 text-xs text-ink-soft">
+                    Cost price is what you buy one for, the same figure as on the products page. Multiply the
+                    difference by the quantity and you have the profit on that line.
+                    {unpriced > 0 && <> {unpriced === 1 ? "One product has" : `${unpriced} products have`} no buying price set yet, so what the stock was costed at is used for {unpriced === 1 ? "it" : "them"}.</>}
+                  </p>
                 </div>
                 );
               })()}
