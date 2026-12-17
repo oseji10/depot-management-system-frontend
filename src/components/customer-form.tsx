@@ -155,7 +155,7 @@ export function CustomerModal({ customer, onClose, onSaved }: { customer?: Custo
 
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" busy={save.isPending} disabled={(!form.first_name.trim() && !form.business_name.trim()) || !form.phone.trim() || !form.address.trim()}>{customer ? "Save changes" : "Add customer"}</Button>
+          <Button type="submit" busy={save.isPending} disabled={(!form.first_name.trim() && !form.business_name.trim()) || !form.phone.trim() }>{customer ? "Save changes" : "Add customer"}</Button>
         </div>
       </form>
     </Modal>
