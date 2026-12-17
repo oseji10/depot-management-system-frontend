@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { formatDateTime } from "../lib/format";
+import { ROLL, useRoll } from "../lib/paper";
 import type { TripReport } from "../lib/types";
 import { tripQty } from "../lib/units";
 import { BusinessHeader } from "./business-header";
+import { RollPicker } from "./roll-picker";
 import { Button, ICON, Svg } from "./ui";
 
 type Load = TripReport["loads"][number];
@@ -26,6 +28,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
     try { return (localStorage.getItem("depot.gatepass.paper") as Paper) || "a4"; } catch { return "a4"; }
   });
   const choose = (p: Paper) => { setPaper(p); try { localStorage.setItem("depot.gatepass.paper", p); } catch { /* private mode */ } };
+  const roll = useRoll();
   const issue = load.kind === "issue";
   const rows = load.lines.map((x) => {
     const row = report.lines.find((l) => l.name === x.product);
@@ -41,13 +44,13 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
   return createPortal(
     <div className="gate-pass-sheet fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4 print:static print:overflow-visible print:bg-transparent print:p-0">
       <style>{`@media print {
-        @page { size: ${small ? "80mm auto; margin: 3mm" : "A4; margin: 14mm"}; }
+        @page { size: ${small ? `${ROLL[roll].paper} auto; margin: 2mm` : "A4; margin: 14mm"}; }
         /* Everything but the pass is taken out of the page altogether. Hiding it instead (visibility) leaves its
            height behind, and the printer puts that height on paper: the pass, then a blank sheet. */
         html, body { height: auto !important; background: #fff !important; }
         body > * { display: none !important; }
         body > .gate-pass-sheet { display: block !important; position: static !important; inset: auto !important; padding: 0 !important; background: none !important; overflow: visible !important; }
-        .dispatch-note { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
+        .dispatch-note { width: ${small ? ROLL[roll].print : "100%"} !important; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; ${small ? `font-size: ${ROLL[roll].font} !important;` : ""} }
         .dispatch-note * { color: #000 !important; border-color: #888 !important; }
         /* Nothing after the last line may spill onto a second sheet. */
         .dispatch-note, .dispatch-note > * { break-inside: auto; }
@@ -56,16 +59,18 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
       <div className={`mx-auto mb-3 flex flex-wrap items-center justify-end gap-2 print:hidden ${small ? "max-w-sm" : "max-w-2xl"}`}>
         {justIssued && <p className="mr-auto rounded-lg bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-800">Stock issued. Print this for the gate.</p>}
         <div role="group" aria-label="Paper" className="inline-flex rounded-xl border border-line bg-white p-1 text-sm">
-          {([["a4", "A4"], ["receipt", "Receipt 80mm"]] as const).map(([k, l]) => (
+          {([["a4", "A4"], ["receipt", `Receipt ${ROLL[roll].paper}`]] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={paper === k} onClick={() => choose(k)}
               className={`rounded-lg px-3 py-1.5 ${paper === k ? "bg-ink font-semibold text-white" : "text-ink-soft hover:bg-paper"}`}>{l}</button>
           ))}
         </div>
+        {small && <RollPicker />}
         <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button>
         <Button variant="secondary" onClick={onClose}>{justIssued ? "Done" : "Close"}</Button>
       </div>
 
-      <article className={`dispatch-note mx-auto rounded-2xl border border-line bg-white shadow-sm ${small ? "max-w-[80mm] p-4 text-xs" : "max-w-2xl p-8 text-sm"}`}>
+      <article className={`dispatch-note mx-auto rounded-2xl border border-line bg-white shadow-sm ${small ? "p-4 text-xs" : "max-w-2xl p-8 text-sm"}`}
+        style={small ? { maxWidth: ROLL[roll].paper } : undefined}>
         <header className={small ? "border-b border-dashed border-line pb-3 text-center" : "flex items-start justify-between gap-4 border-b border-line pb-4"}>
           <div className={small ? "" : "min-w-0 flex-1 text-left [&>div]:text-left [&_img]:mx-0"}><BusinessHeader /></div>
           <div className={small ? "mt-2" : "text-right"}>

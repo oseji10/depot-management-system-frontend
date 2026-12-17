@@ -4,12 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BusinessHeader } from "../../../../components/business-header";
+import { RollPicker } from "../../../../components/roll-picker";
 import { withSuspense } from "../../../../components/suspense-page";
 import { Button, ICON, Svg } from "../../../../components/ui";
 import { useIdParam } from "../../../../hooks/id-param";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import { formatDateTime, formatKobo } from "../../../../lib/format";
+import { rollCss, useRoll } from "../../../../lib/paper";
 import type { FuelVoucher } from "../../../../lib/types";
 
 /** A slip for the till printer (80mm roll, A4 works too) with lines for the cashier or manager, the driver and the station to sign. */
@@ -26,6 +28,7 @@ function VoucherPrint() {
     return () => clearTimeout(t);
   }, [logoUrl]);
 
+  const roll = useRoll();
   const ready = !!doc.data && (!logoUrl || logoSettled);
   useEffect(() => {
     if (ready && new URLSearchParams(window.location.search).get("print") === "1") setTimeout(() => window.print(), 300);
@@ -40,19 +43,11 @@ function VoucherPrint() {
     <div>
       <div className="mx-auto mb-5 flex max-w-sm items-center justify-between gap-2 print:hidden">
         <Link href="/fuel" className="text-sm font-semibold text-[#f40009] hover:underline">← Back to fuel</Link>
-        <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button>
+        <div className="flex items-center gap-2"><RollPicker /><Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button></div>
       </div>
 
       <article className="voucher-80 mx-auto w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-[13px] shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
-        <style>{`
-          @media print {
-            @page { size: 80mm auto; margin: 0; }
-            html, body { width: 80mm !important; margin: 0 !important; background: #fff !important; }
-            .voucher-80 { width: 72mm !important; max-width: 72mm !important; margin: 0 4mm !important; padding: 2mm 0 10mm !important; font-size: 12px !important; line-height: 1.25 !important; color: #000 !important; break-inside: avoid; }
-            .voucher-80 * { color: #000 !important; border-color: #000 !important; }
-            .voucher-80 img { filter: grayscale(1) contrast(1.6); }
-          }
-        `}</style>
+        <style>{rollCss(roll, "voucher-80")}</style>
 
         <header className="text-center">
           <BusinessHeader onLogoSettled={() => setLogoSettled(true)} />

@@ -1,4 +1,5 @@
 import { formatAmount, formatDateTime, formatKobo } from "../lib/format";
+import { rollCss, useRoll } from "../lib/paper";
 import { keptLines, saleReturns } from "../lib/sale-returns";
 import { countIn } from "../lib/units";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL } from "../lib/status";
@@ -8,8 +9,12 @@ import { businessName, personName } from "../lib/customer-name";
 
 // useSession is only used for the business logo and contact line, so a receipt always matches the signed-in business.
 
-/** A till receipt. Narrow so it prints on a 80mm roll or A4 alike. `change` is only known right after the sale. */
+/**
+ * A till receipt. Narrow so it prints on a till roll or A4 alike; the roll width is whatever this machine is set to,
+ * so the same receipt comes out whole on an 80mm printer and on a 58mm one. `change` is only known right after the sale.
+ */
 export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: Sale; storeName: string; change?: number; onLogoSettled?: () => void }) {
+  const roll = useRoll();
   const payments = (sale.payments ?? []).filter((p) => !p.voided_at);
   // Returned goods are not on the receipt: it shows what the customer kept, and the total of that.
   const back = saleReturns(sale);
@@ -17,17 +22,8 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
 
   return (
     <article className="receipt-80 mx-auto w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-[13px] shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
-      {/* 80mm thermal roll (e.g. XPrinter XP-80T): paper is 80mm wide with a 72mm printable strip, any length. Only applies while printing. */}
-      <style>{`
-        @media print {
-          @page { size: 80mm auto; margin: 0; }
-          html, body { width: 80mm !important; margin: 0 !important; background: #fff !important; }
-          .receipt-80 { width: 72mm !important; max-width: 72mm !important; margin: 0 4mm !important; padding: 2mm 0 10mm !important; font-size: 12px !important; line-height: 1.25 !important; color: #000 !important; break-inside: avoid; }
-          .receipt-80 * { color: #000 !important; border-color: #000 !important; }
-          .receipt-80 img { filter: grayscale(1) contrast(1.6); image-rendering: crisp-edges; }
-          .receipt-80 .text-xs, .receipt-80 .text-\[11px\] { font-size: 11px !important; }
-        }
-      `}</style>
+      {/* The till roll this machine prints on (80mm prints across 72mm, 58mm across 48mm). Only applies while printing. */}
+      <style>{rollCss(roll, "receipt-80")}</style>
       <header className="text-center">
         <BusinessHeader onLogoSettled={onLogoSettled} branch={sale.branch?.name} />
         <p className="mt-3 font-mono text-sm font-semibold">{sale.number}</p>

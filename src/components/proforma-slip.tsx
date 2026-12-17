@@ -1,26 +1,20 @@
 import { formatAmount, formatDate, formatKobo } from "../lib/format";
+import { rollCss, useRoll } from "../lib/paper";
 import type { Proforma } from "../lib/types";
 import { countIn } from "../lib/units";
 import { BusinessHeader } from "./business-header";
 import { split } from "./proforma-document";
 
 /**
- * The proforma as a till slip for an 80mm roll (e.g. XPrinter XP-80T), laid out like a receipt. It has no bank
+ * The proforma as a till slip, laid out like a receipt, on whichever roll this machine prints on. It has no bank
  * details: those stay on the A4 proforma. Only shown while printing it.
  */
 export function ProformaSlip({ p, onLogoSettled }: { p: Proforma; onLogoSettled?: () => void }) {
+  const roll = useRoll();
+
   return (
     <article className="slip-80 mx-auto w-full max-w-sm bg-white p-6 text-[13px]">
-      <style>{`
-        @media print {
-          @page { size: 80mm auto; margin: 0; }
-          html, body { width: 80mm !important; margin: 0 !important; background: #fff !important; }
-          .slip-80 { width: 72mm !important; max-width: 72mm !important; margin: 0 4mm !important; padding: 2mm 0 10mm !important; font-size: 12px !important; line-height: 1.25 !important; color: #000 !important; }
-          .slip-80 * { color: #000 !important; border-color: #000 !important; }
-          .slip-80 img { filter: grayscale(1) contrast(1.6); image-rendering: crisp-edges; }
-          .slip-80 .text-xs { font-size: 11px !important; }
-        }
-      `}</style>
+      <style>{rollCss(roll, "slip-80")}</style>
       <header className="text-center">
         <BusinessHeader onLogoSettled={onLogoSettled} />
         <p className="mt-3 text-sm font-bold tracking-wide">PROFORMA INVOICE</p>

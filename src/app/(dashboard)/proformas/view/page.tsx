@@ -9,12 +9,14 @@ const noSubscribe = () => () => {};
 import { DeleteButton } from "../../../../components/delete-button";
 import { ProformaDocument } from "../../../../components/proforma-document";
 import { ProformaSlip } from "../../../../components/proforma-slip";
+import { RollPicker } from "../../../../components/roll-picker";
 import { withSuspense } from "../../../../components/suspense-page";
 import { Badge, Button, ICON, Modal, SelectField, Svg } from "../../../../components/ui";
 import { WhatsAppPdfButton } from "../../../../components/whatsapp-pdf-button";
 import { useIdParam } from "../../../../hooks/id-param";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
+import { ROLL, useRoll } from "../../../../lib/paper";
 import { formatDate, formatKobo } from "../../../../lib/format";
 import { PROFORMA_LABEL, PROFORMA_TONE } from "../../../../lib/status";
 import type { Paginated, Proforma, ProformaStatus, Warehouse } from "../../../../lib/types";
@@ -38,7 +40,7 @@ function ProformaPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [converting, setConverting] = useState(false);
-  // Printing on the 80mm roll: the slip replaces the A4 page for that one print, once its logo has loaded.
+  // Printing on the till roll: the slip replaces the A4 page for that one print, once its logo has loaded.
   const [slip, setSlip] = useState(false);
   const printed = useRef(false);
   const printSlip = () => { printed.current = false; setSlip(true); };
@@ -62,6 +64,7 @@ function ProformaPage() {
   // share sheet with the proforma as a PDF instead (Print, Save to Files, WhatsApp…). The PDF is made ahead, because the
   // share sheet only opens straight from the tap.
   const iosApp = useSyncExternalStore(noSubscribe, isIosHomeScreenApp, () => false);
+  const roll = useRoll();
   const pdf = useRef<File | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   useEffect(() => {
@@ -128,7 +131,8 @@ function ProformaPage() {
             <Button onClick={() => void sharePdf()} title="Opens the share sheet with the proforma as a PDF: Print, Save to Files or send it"><Svg d={ICON.print} /> Print or share PDF</Button>
           ) : (
             <>
-              <Button variant="secondary" onClick={printSlip} title="A short receipt-style copy for the 80mm till printer, without bank details"><Svg d={ICON.print} /> Print 80mm</Button>
+              <RollPicker />
+              <Button variant="secondary" onClick={printSlip} title={`A short receipt-style copy for the ${ROLL[roll].paper} till printer, without bank details`}><Svg d={ICON.print} /> Print {ROLL[roll].paper}</Button>
               <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print A4</Button>
             </>
           )}

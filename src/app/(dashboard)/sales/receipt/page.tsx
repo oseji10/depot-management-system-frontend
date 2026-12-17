@@ -1,5 +1,6 @@
 "use client";
 
+import { RollPicker } from "../../../../components/roll-picker";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -40,7 +41,8 @@ function ReceiptPage() {
     <div>
       <div className="mx-auto mb-5 flex max-w-sm items-center justify-between gap-2 print:hidden">
         <Link href={`/sales/view?id=${id}`} className="text-sm font-semibold text-[#f40009] hover:underline">← Back to sale</Link>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RollPicker />
           <ReceiptShareButton sale={doc.data} store={s.store} payTo={payTo} />
           <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button>
         </div>
