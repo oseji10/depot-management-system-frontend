@@ -432,7 +432,7 @@ export default function AnalyticsPage() {
                             <td className="px-5 py-2.5">
                               <span className="font-medium">{p.name}</span>
                               {p.unit && <span className="text-ink-soft"> · {p.unit}</span>}
-                              {!p.priced && <p className="mt-0.5 text-xs text-ink-soft">No buying price set yet</p>}
+                              {!p.priced && <p className="mt-0.5 text-xs text-ink-soft">No price set on the product yet</p>}
                             </td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{p.quantity.toLocaleString("en-NG")}</td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.cost_price)}</td>
@@ -459,7 +459,7 @@ export default function AnalyticsPage() {
                   <p className="border-t border-line px-5 py-3 text-xs text-ink-soft">
                     Cost price and selling price are the two figures on the products page. Multiply the difference
                     by the quantity, take off any discount given at the counter, and you have the profit on that line.
-                    {unpriced > 0 && <> {unpriced === 1 ? "One product has" : `${unpriced} products have`} no buying price set yet, so what the stock was costed at is used for {unpriced === 1 ? "it" : "them"}.</>}
+                    {unpriced > 0 && <> {unpriced === 1 ? "One product has" : `${unpriced} products have`} no cost or selling price set on the product yet, so what {unpriced === 1 ? "it was" : "they were"} costed and charged at is used instead.</>}
                   </p>
                 </div>
                 );
