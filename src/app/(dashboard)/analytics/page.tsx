@@ -29,7 +29,7 @@ type Analytics = {
   by_hour: { hour: number; amount: number; count: number }[];
   by_branch: { id: number; name: string; amount: number; count: number; expenses: number }[];
   products: { id: number; name: string; units: number; revenue: number; cost: number; profit: number }[];
-  profit_lines: { id: number; name: string; unit: string | null; quantity: number; cost_price: number; sell_price: number; cost: number; revenue: number; profit: number; priced: boolean; costed_at: number; costed_total: number; carried_at: number | null; free_quantity: number }[];
+  profit_lines: { id: number; name: string; unit: string | null; quantity: number; cost_price: number; sell_price: number; cost: number; revenue: number; profit: number; discount: number; priced: boolean; costed_at: number; costed_total: number; carried_at: number | null; free_quantity: number }[];
   customers: { top: Cust[]; top_orders: Cust[]; on_file: number; buyers: number; returning: number; new_buyers: number; new_on_file: number; walk_in_sales: number; walk_in_amount: number };
   expenses_by_category: { name: string; amount: number; count: number }[];
   basket: { items_per_sale: number; units_per_sale: number };
@@ -411,10 +411,10 @@ export default function AnalyticsPage() {
                 <div className="rounded-2xl border border-line bg-white">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3.5">
                     <h3 className="font-semibold">How the profit was made</h3>
-                    <p className="text-xs text-ink-soft">Each row: what one cost, what one sold for, and the difference times the quantity.</p>
+                    <p className="text-xs text-ink-soft">Each row: what one cost, what the price list says it sells for, and what was given away.</p>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[46rem] text-sm">
+                    <table className="w-full min-w-[52rem] text-sm">
                       <thead className={theadClass}>
                         <tr>
                           <th scope="col" className={`${thClass} px-5`}>Product</th>
@@ -422,6 +422,7 @@ export default function AnalyticsPage() {
                           <th scope="col" className={`${thClass} text-right`}>Cost price</th>
                           <th scope="col" className={`${thClass} text-right`}>Selling price</th>
                           <th scope="col" className={`${thClass} text-right`}>Profit each</th>
+                          <th scope="col" className={`${thClass} text-right`}>Discount given</th>
                           <th scope="col" className={`${thClass} text-right`}>Total profit</th>
                         </tr>
                       </thead>
@@ -437,6 +438,7 @@ export default function AnalyticsPage() {
                             <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.cost_price)}</td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.sell_price)}</td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.sell_price - p.cost_price)}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums text-ink-soft">{p.discount > 0 ? `−${formatKobo(p.discount)}` : "—"}</td>
                             <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatKobo(p.profit)}</td>
                           </tr>
                         ))}
@@ -448,14 +450,15 @@ export default function AnalyticsPage() {
                           <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{formatKobo(d.profit_lines.reduce((n, p) => n + p.cost, 0))}</td>
                           <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{formatKobo(d.profit_lines.reduce((n, p) => n + p.revenue, 0))}</td>
                           <td />
+                          <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{(() => { const g = d.profit_lines.reduce((n, p) => n + p.discount, 0); return g > 0 ? `−${formatKobo(g)}` : "—"; })()}</td>
                           <td className="px-4 py-3 text-right tabular-nums">{formatKobo(d.profit_lines.reduce((n, p) => n + p.profit, 0))}</td>
                         </tr>
                       </tfoot>
                     </table>
                   </div>
                   <p className="border-t border-line px-5 py-3 text-xs text-ink-soft">
-                    Cost price is what you buy one for, the same figure as on the products page. Multiply the
-                    difference by the quantity and you have the profit on that line.
+                    Cost price and selling price are the two figures on the products page. Multiply the difference
+                    by the quantity, take off any discount given at the counter, and you have the profit on that line.
                     {unpriced > 0 && <> {unpriced === 1 ? "One product has" : `${unpriced} products have`} no buying price set yet, so what the stock was costed at is used for {unpriced === 1 ? "it" : "them"}.</>}
                   </p>
                 </div>

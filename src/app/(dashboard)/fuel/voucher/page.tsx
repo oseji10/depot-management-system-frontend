@@ -11,7 +11,7 @@ import { useIdParam } from "../../../../hooks/id-param";
 import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import { formatDateTime, formatKobo } from "../../../../lib/format";
-import { rollCss, useRoll } from "../../../../lib/paper";
+import { getRoll, printSheet, rollCss, useRoll } from "../../../../lib/paper";
 import type { FuelVoucher } from "../../../../lib/types";
 
 /** A slip for the till printer (80mm roll, A4 works too) with lines for the cashier or manager, the driver and the station to sign. */
@@ -31,7 +31,7 @@ function VoucherPrint() {
   const roll = useRoll();
   const ready = !!doc.data && (!logoUrl || logoSettled);
   useEffect(() => {
-    if (ready && new URLSearchParams(window.location.search).get("print") === "1") setTimeout(() => window.print(), 300);
+    if (ready && new URLSearchParams(window.location.search).get("print") === "1") setTimeout(() => printSheet("voucher-80", getRoll()), 300);
   }, [ready]);
 
   if (!doc.data) return <p className="text-sm text-ink-soft">{doc.error ? (doc.error as Error).message : "Loading…"}</p>;
@@ -43,7 +43,7 @@ function VoucherPrint() {
     <div>
       <div className="mx-auto mb-5 flex max-w-sm items-center justify-between gap-2 print:hidden">
         <Link href="/fuel" className="text-sm font-semibold text-[#f40009] hover:underline">← Back to fuel</Link>
-        <div className="flex items-center gap-2"><RollPicker /><Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button></div>
+        <div className="flex items-center gap-2"><RollPicker /><Button onClick={() => printSheet("voucher-80", roll)}><Svg d={ICON.print} /> Print</Button></div>
       </div>
 
       <article className="voucher-80 mx-auto w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-[13px] shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">

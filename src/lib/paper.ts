@@ -64,15 +64,81 @@ export function useRoll(): Roll {
  * sheet after it.
  */
 export function rollCss(roll: Roll, cls: string): string {
+  // The same geometry twice: once for the printer, once for the off-screen copy whose height decides the page
+  // length. Measuring it at any other width would give the wrong length.
+  return `@media print {
+  html, body { width: ${ROLL[roll].paper} !important; margin: 0 !important; background: #fff !important; }
+${slipRules(roll, cls, "")}
+}
+.paper-measure { width: ${ROLL[roll].paper}; }
+${slipRules(roll, cls, ".paper-measure ")}`;
+}
+
+/** The printed shape of a till slip: how wide, how small the type, how the figures wrap. */
+function slipRules(roll: Roll, cls: string, at: string): string {
   const r = ROLL[roll];
 
-  return `@media print {
-  @page { size: ${r.paper} auto; margin: 0; }
-  html, body { width: ${r.paper} !important; margin: 0 !important; background: #fff !important; }
-  .${cls} { width: ${r.print} !important; max-width: ${r.print} !important; margin: 0 ${r.margin} !important; padding: 2mm 0 10mm !important; font-size: ${r.font} !important; line-height: 1.25 !important; color: #000 !important; break-inside: avoid; }
-  .${cls} * { color: #000 !important; border-color: #000 !important; }
-  .${cls} img { filter: grayscale(1) contrast(1.6); image-rendering: crisp-edges; }
-  .${cls} .text-xs, .${cls} .text-\\[11px\\] { font-size: ${r.small} !important; }
-  .${cls} .whitespace-nowrap { white-space: normal !important; }
-}`;
+  return `  ${at}.${cls} { width: ${r.print} !important; max-width: ${r.print} !important; margin: 0 ${r.margin} !important; padding: 2mm 0 4mm !important; font-size: ${r.font} !important; line-height: 1.25 !important; color: #000 !important; break-inside: avoid; }
+  ${at}.${cls} * { color: #000 !important; border-color: #000 !important; }
+  ${at}.${cls} img { filter: grayscale(1) contrast(1.6); image-rendering: crisp-edges; }
+  ${at}.${cls} .text-xs, ${at}.${cls} .text-\\[11px\\] { font-size: ${r.small} !important; }
+  ${at}.${cls} .whitespace-nowrap { white-space: normal !important; }`;
+}
+
+
+/**
+ * Print a slip at exactly its own length.
+ *
+ * `@page { size: 80mm auto }` looks right and does nothing: a page size takes one or two lengths, never `auto`, so
+ * the browser throws the whole rule away and the printer falls back to its own default page — which is how a short
+ * receipt came out followed by a long blank feed, and how a gate pass got torn through its signature block. Both
+ * printers behave the same way because it was never the printer.
+ *
+ * So the length is measured here instead. The slip is copied off-screen at its printed width, its height read, and a
+ * page of exactly that size is handed to the printer: ink stops where the slip stops.
+ */
+export function printSheet(cls: string, page: Roll | "A4") {
+  const id = "depot-page-size";
+  document.getElementById(id)?.remove();
+
+  if (page !== "A4") {
+    const mm = sheetHeightMm(cls);
+    if (mm > 0) {
+      const style = document.createElement("style");
+      style.id = id;
+      style.textContent = `@media print { @page { size: ${ROLL[page].paper} ${mm}mm; margin: 0; } }`;
+      // The end of the body, so it comes after the slip's own rules and wins.
+      document.body.appendChild(style);
+    }
+  } else {
+    const style = document.createElement("style");
+    style.id = id;
+    style.textContent = "@media print { @page { size: A4; margin: 14mm; } }";
+    document.body.appendChild(style);
+  }
+
+  // The rule is for this slip only: left behind, it would set the page for whatever is printed next.
+  const clear = () => { document.getElementById(id)?.remove(); window.removeEventListener("afterprint", clear); };
+  window.addEventListener("afterprint", clear);
+
+  window.print();
+}
+
+/** How long the slip comes out, in whole millimetres, measured at its printed width. */
+export function sheetHeightMm(cls: string): number {
+  const slip = document.querySelector<HTMLElement>(`.${cls}`);
+  if (!slip) return 0;
+
+  // Measured on a copy, off to the side: the slip on screen is never disturbed and nothing flickers.
+  const box = document.createElement("div");
+  box.className = "paper-measure";
+  box.setAttribute("aria-hidden", "true");
+  box.style.cssText = "position:fixed;left:-10000px;top:0;";
+  box.appendChild(slip.cloneNode(true));
+  document.body.appendChild(box);
+  const px = box.firstElementChild?.getBoundingClientRect().height ?? 0;
+  box.remove();
+
+  // CSS pixels to millimetres, then a little feed so the last line clears the tear bar.
+  return px > 0 ? Math.ceil((px * 25.4) / 96) + 3 : 0;
 }

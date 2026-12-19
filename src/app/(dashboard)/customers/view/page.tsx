@@ -84,16 +84,19 @@ function CustomerDetailPage() {
             <th scope="col" className={`${thClass} px-5`}>Sale</th>
             <th scope="col" className={`${thClass} text-right`}>Total</th>
             <th scope="col" className={thClass}>Payment</th>
+            <th scope="col" className={`${thClass} text-right`}><span className="sr-only">Receipt</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {sales.isLoading && <TableLoading cols={3} rows={3} />}
-          {sales.data?.data.length === 0 && <TableEmpty cols={3} title="No orders yet" icon={ICON.cart} />}
+          {sales.isLoading && <TableLoading cols={4} rows={3} />}
+          {sales.data?.data.length === 0 && <TableEmpty cols={4} title="No orders yet" icon={ICON.cart} />}
           {sales.data?.data.map((r) => (
             <tr key={r.id} className={r.status === "void" ? "opacity-60" : ""}>
               <td className="px-5 py-3.5"><Link href={`/sales/view?id=${r.id}`} className="font-mono text-xs font-bold text-[#f40009] hover:underline">{r.number}</Link><span className="block text-xs text-ink-soft">{formatDateTime(r.sold_at)}</span></td>
               <td className="px-4 py-3.5 text-right font-semibold">{formatKobo(r.total)}</td>
               <td className="px-4 py-3.5">{r.status === "void" ? <Badge tone="bad">Void</Badge> : <Badge tone={PAYMENT_TONE[r.payment_status]}>{PAYMENT_LABEL[r.payment_status]}</Badge>}</td>
+              {/* Straight to the receipt: a salesman standing with the customer is usually there to print it again. */}
+              <td className="px-4 py-3.5 text-right">{r.status !== "void" && <Link href={`/sales/receipt?id=${r.id}`} className="text-xs font-semibold text-ink-soft hover:text-ink hover:underline">Receipt</Link>}</td>
             </tr>
           ))}
         </tbody>

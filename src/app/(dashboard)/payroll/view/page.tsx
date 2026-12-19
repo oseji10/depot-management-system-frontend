@@ -55,6 +55,11 @@ function RunPage() {
         }
       />
 
+      {r.partial && (
+        <p className="mb-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-soft">
+          This run covers every branch. You are seeing your own branch&apos;s payslips and totals; head office sees the whole run.
+        </p>
+      )}
       <div className="mb-4 grid grid-cols-3 gap-3">
         <Stat label="Gross pay" value={formatKobo(r.total_gross)} />
         <Stat label="Deductions" value={formatKobo(r.total_deductions)} tone="amber" />

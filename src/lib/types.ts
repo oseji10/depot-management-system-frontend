@@ -976,6 +976,8 @@ export type Payslip = {
 export type PayrollRun = {
   id: number; number: string; period: string; status: "draft" | "approved" | "paid" | "void"; branch_id: number | null;
   total_gross: number; total_deductions: number; total_net: number; note: string | null; pay_method: string | null; paid_at: string | null;
+  /** Set when the run covers every branch but the viewer is only shown their own branch's payslips. */
+  partial?: boolean;
   approved_at: string | null; void_reason: string | null; payslips?: Payslip[];
 };
 

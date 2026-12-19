@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { formatDateTime } from "../lib/format";
-import { ROLL, useRoll } from "../lib/paper";
+import { printSheet, ROLL, useRoll } from "../lib/paper";
 import type { TripReport } from "../lib/types";
 import { tripQty } from "../lib/units";
 import { BusinessHeader } from "./business-header";
@@ -36,7 +36,8 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
   });
   const passNo = `${report.trip.number}-${load.id}`;
   const small = paper === "receipt";
-  const sign = (label: string) => <div><div className={`border-t border-black pt-1 ${small ? "mt-8" : ""}`}>{label}</div></div>;
+  // On a roll every millimetre is paper off the reel, so a signing space is a signing space, not an A4 margin.
+  const sign = (label: string) => <div><div className={`border-t border-black pt-1 ${small ? "mt-5" : ""}`}>{label}</div></div>;
 
   if (typeof document === "undefined") return null;
 
@@ -44,7 +45,6 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
   return createPortal(
     <div className="gate-pass-sheet fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4 print:static print:overflow-visible print:bg-transparent print:p-0">
       <style>{`@media print {
-        @page { size: ${small ? `${ROLL[roll].paper} auto; margin: 2mm` : "A4; margin: 14mm"}; }
         /* Everything but the pass is taken out of the page altogether. Hiding it instead (visibility) leaves its
            height behind, and the printer puts that height on paper: the pass, then a blank sheet. */
         html, body { height: auto !important; background: #fff !important; }
@@ -55,7 +55,8 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         /* Nothing after the last line may spill onto a second sheet. */
         .dispatch-note, .dispatch-note > * { break-inside: auto; }
         .dispatch-note > *:last-child { margin-bottom: 0 !important; padding-bottom: 0 !important; break-after: avoid !important; page-break-after: avoid !important; }
-      }`}</style>
+      }
+      ${small ? `.paper-measure { width: ${ROLL[roll].paper}; } .paper-measure .dispatch-note { width: ${ROLL[roll].print}; max-width: none; margin: 0; padding: 0; font-size: ${ROLL[roll].font}; box-shadow: none; border: 0; }` : ""}`}</style>
       <div className={`mx-auto mb-3 flex flex-wrap items-center justify-end gap-2 print:hidden ${small ? "max-w-sm" : "max-w-2xl"}`}>
         {justIssued && <p className="mr-auto rounded-lg bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-800">Stock issued. Print this for the gate.</p>}
         <div role="group" aria-label="Paper" className="inline-flex rounded-xl border border-line bg-white p-1 text-sm">
@@ -65,7 +66,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
           ))}
         </div>
         {small && <RollPicker />}
-        <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print</Button>
+        <Button onClick={() => printSheet("dispatch-note", small ? roll : "A4")}><Svg d={ICON.print} /> Print</Button>
         <Button variant="secondary" onClick={onClose}>{justIssued ? "Done" : "Close"}</Button>
       </div>
 
@@ -114,8 +115,8 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
 
         {issue ? (
           <>
-            <p className={`mt-5 ${small ? "" : "text-xs"}`}>Time out at gate: ____________________</p>
-            <div className={`mt-10 grid gap-8 text-xs ${small ? "grid-cols-1 gap-4" : "grid-cols-3"}`}>
+            <p className={`mt-5 ${small ? "mt-3" : "text-xs"}`}>Time out at gate: ____________________</p>
+            <div className={`mt-10 grid gap-8 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-3"}`}>
               {sign("Released by (store)")}
               {sign("Driver / van salesman")}
               {sign("Gate security")}
@@ -123,7 +124,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
             <p className="mt-4 text-center text-[11px] text-ink-soft">Security: count the goods against this pass before letting the vehicle out.</p>
           </>
         ) : (
-          <div className={`mt-12 grid gap-10 text-xs ${small ? "grid-cols-1 gap-4" : "grid-cols-2"}`}>
+          <div className={`mt-12 grid gap-10 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-2"}`}>
             {sign("Received by (name, signature)")}
             {sign("Returned by driver (name, signature)")}
           </div>
