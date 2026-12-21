@@ -132,11 +132,17 @@ export function printSheet(cls: string, page: Roll | "A4") {
  * bar before anyone can tear the slip off. Ask for a page exactly as long as the slip and neither is paid for, so
  * the tail is pushed onto a second page: the gate pass comes out cut, with the signatures on a separate strip.
  *
- * Measured against the real gate pass: 8mm survives a printer that keeps 4mm, 12mm survives 6mm, 16mm survives 8mm.
- * The depot's printer cut a pass that had 3mm of slack, so it keeps more than that, and the cost of guessing low is
- * a gate pass nobody can sign. 16mm is about a finger's width of feed, which is wanted for tearing off in any case.
+ * The cutter is the binding one. On a thermal printer the blade sits above the print head — a dozen millimetres or
+ * so on the machines in use — so the paper has to keep feeding after the last line is printed or the blade comes
+ * down on the text itself and the slip is cut before it has finished. The page therefore ends well clear of the
+ * last line, and that clearance is what feeds past the blade.
+ *
+ * Measured against the real sixteen-line gate pass: 8mm survives a printer that keeps 4mm of its own, 16mm survives
+ * 8mm. Either would do for that, but 16mm left only 16mm of tail for a blade that needs more, which is why the
+ * signatures were still being cut through. 28mm clears both with room to spare, and is the ordinary amount of blank
+ * any till receipt carries at the end so there is something to tear by.
  */
-const FEED_MM = 16;
+const FEED_MM = 28;
 
 /** How long the slip comes out, in whole millimetres, measured at its printed width. */
 export function sheetHeightMm(cls: string): number {
