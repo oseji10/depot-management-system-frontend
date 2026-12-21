@@ -823,7 +823,8 @@ export type Expense = {
   number: string;
   expense_date: string;
   amount: number; // kobo
-  method: "cash" | "bank";
+  /** imprest: spent out of the float a driver was given for a trip. */
+  method: "cash" | "bank" | "imprest";
   paid_to: string | null;
   description: string | null;
   status: "posted" | "void";
@@ -832,7 +833,7 @@ export type Expense = {
   category?: { id: number; name: string };
   branch?: { id: number; name: string };
   creator?: { id: number; name: string };
-  trip?: { id: number; number: string } | null;
+  trip?: { id: number; number: string; rep?: { id: number; name: string } | null } | null;
 };
 
 export type ExpenseList = Paginated<Expense> & { summary: { total: number; count: number; by_category: { name: string; total: number }[] } };

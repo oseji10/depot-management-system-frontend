@@ -70,7 +70,7 @@ export function rollCss(roll: Roll, cls: string): string {
   html, body { width: ${ROLL[roll].paper} !important; margin: 0 !important; background: #fff !important; }
 ${slipRules(roll, cls, "")}
 }
-.paper-measure { width: ${ROLL[roll].paper}; }
+.paper-measure { width: ${ROLL[roll].paper}; display: flow-root; }
 ${slipRules(roll, cls, ".paper-measure ")}`;
 }
 
@@ -124,6 +124,14 @@ export function printSheet(cls: string, page: Roll | "A4") {
   window.print();
 }
 
+/**
+ * Paper a printer will not print on. Every thermal printer keeps a few millimetres at the head and foot of the
+ * page for itself, and that comes out of the page we ask for, not off the end of the reel. Ask for a page exactly
+ * as long as the slip and the last line has nowhere to go: it is pushed onto a second page, and the pass comes out
+ * cut in two with the security note on a scrap. This covers the margin on the printers in use with room to spare.
+ */
+const FEED_MM = 8;
+
 /** How long the slip comes out, in whole millimetres, measured at its printed width. */
 export function sheetHeightMm(cls: string): number {
   const slip = document.querySelector<HTMLElement>(`.${cls}`);
@@ -136,9 +144,10 @@ export function sheetHeightMm(cls: string): number {
   box.style.cssText = "position:fixed;left:-10000px;top:0;";
   box.appendChild(slip.cloneNode(true));
   document.body.appendChild(box);
-  const px = box.firstElementChild?.getBoundingClientRect().height ?? 0;
+  // The box, not the slip inside it: a margin on the last line collapses out of the slip's own height and the
+  // measurement comes up short by exactly that line. The box is a flow root, so it keeps the margin inside.
+  const px = box.getBoundingClientRect().height;
   box.remove();
 
-  // CSS pixels to millimetres, then a little feed so the last line clears the tear bar.
-  return px > 0 ? Math.ceil((px * 25.4) / 96) + 3 : 0;
+  return px > 0 ? Math.ceil((px * 25.4) / 96) + FEED_MM : 0;
 }

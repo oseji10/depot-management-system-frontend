@@ -1,11 +1,11 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useOptions } from "../hooks/options";
 import { useSession } from "../hooks/session";
 import { ApiError, api } from "../lib/api";
-import { nairaToKobo } from "../lib/format";
+import { formatKobo, nairaToKobo } from "../lib/format";
 import { useOffline } from "./offline-provider";
 import { Button, ErrorNote, Field, Modal, MoneyField, SelectField } from "./ui";
 
@@ -27,7 +27,8 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
 
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<"cash" | "bank">("cash");
+  const [method, setMethod] = useState<"cash" | "bank" | "imprest">("cash");
+  const [trip, setTrip] = useState("");
   const [paidTo, setPaidTo] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
@@ -35,20 +36,30 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [problem, setProblem] = useState<string | null>(null);
 
+  // Trips a driver is still out on with imprest unspent: what the office charges a driver's spending to.
+  const openTrips = useQuery({
+    queryKey: ["imprests", "open-trips"],
+    queryFn: () => api<{ data: { id: number; number: string; driver: string | null; balance: number }[] }>("/imprests/open-trips"),
+    enabled: !offline && method === "imprest",
+  });
+  const chosenTrip = openTrips.data?.data.find((t) => String(t.id) === trip);
+
   const needsBranch = !offline && s.level === "store";
   const kobo = nairaToKobo(amount);
   const categoryName = categories.find((c) => String(c.value) === category)?.label ?? "Expense";
 
   const save = useMutation({
     mutationFn: async () => {
-      const common = { category_id: Number(category), amount: kobo, method: offline ? ("cash" as const) : method, paid_to: paidTo || null, description: description || null };
+      const common = { category_id: Number(category), amount: kobo, paid_to: paidTo || null, description: description || null };
 
       if (offline) {
-        await offline.enqueueExpense({ ...common, category: categoryName, paid_to: paidTo, description });
+        // On the phone it always goes down as the driver's own spending; the depot books it against their imprest.
+        await offline.enqueueExpense({ ...common, method: "cash" as const, category: categoryName, paid_to: paidTo, description });
         return offline.online ? "Saved and being sent to the depot." : "Saved on this phone. It will be sent when you have a signal.";
       }
 
-      await api("/expenses", { method: "POST", body: { ...common, expense_date: date, client_ref: clientRef.current, ...(needsBranch ? { branch_id: Number(branch) } : {}) } });
+      await api("/expenses", { method: "POST", body: { ...common, method, expense_date: date, client_ref: clientRef.current,
+        ...(method === "imprest" ? { trip_id: Number(trip) } : {}), ...(needsBranch ? { branch_id: Number(branch) } : {}) } });
       return "Expense recorded.";
     },
     onSuccess: (note) => {
@@ -69,7 +80,20 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
         <SelectField label="What was it for?" value={category} onChange={setCategory} error={errors.category_id?.[0]} required options={[{ value: "", label: "Choose…" }, ...categories]} />
         <MoneyField label="Amount" value={amount} onChange={setAmount} error={errors.amount?.[0]} required autoFocus />
         {!offline && (
-          <SelectField label="Paid from" value={method} onChange={(v) => setMethod(v as "cash" | "bank")} options={[{ value: "cash", label: "Cash on hand" }, { value: "bank", label: "Bank" }]} error={errors.method?.[0]} />
+          <SelectField label="Paid from" value={method} onChange={(v) => setMethod(v as "cash" | "bank" | "imprest")} options={[{ value: "cash", label: "Cash on hand" }, { value: "bank", label: "Bank" }, { value: "imprest", label: "A driver's imprest" }]} error={errors.method?.[0]} />
+        )}
+        {!offline && method === "imprest" && (
+          <>
+            <SelectField label="Whose imprest?" value={trip} onChange={setTrip} required error={errors.trip_id?.[0]}
+              options={[{ value: "", label: openTrips.isLoading ? "Loading…" : "Choose a driver…" },
+                ...(openTrips.data?.data ?? []).map((t) => ({ value: String(t.id), label: `${t.driver ?? "Driver"} · ${t.number} · ${formatKobo(t.balance)} left` }))]} />
+            {openTrips.data && openTrips.data.data.length === 0 && <ErrorNote>No driver is out with imprest at the moment. Give a driver imprest on their trip first.</ErrorNote>}
+            {chosenTrip && kobo > chosenTrip.balance && (
+              <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                This is more than the {formatKobo(chosenTrip.balance)} left on that imprest. It will be recorded, and the driver is owed the difference when the trip is closed.
+              </p>
+            )}
+          </>
         )}
         <Field label="Paid to (optional)" value={paidTo} onChange={(e) => setPaidTo(e.target.value)} placeholder={offline ? "Filling station, park attendant…" : "Who received the money"} error={errors.paid_to?.[0]} maxLength={120} />
         <Field label="Note (optional)" value={description} onChange={(e) => setDescription(e.target.value)} error={errors.description?.[0]} maxLength={255} />
@@ -79,7 +103,7 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
         {(problem || errors.trip) && <ErrorNote>{problem ?? errors.trip[0]}</ErrorNote>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" busy={save.isPending} disabled={!category || kobo <= 0 || (needsBranch && !branch) || (!!offline && !offline.snapshot)}>Save expense</Button>
+          <Button type="submit" busy={save.isPending} disabled={!category || kobo <= 0 || (needsBranch && !branch) || (!offline && method === "imprest" && !trip) || (!!offline && !offline.snapshot)}>Save expense</Button>
         </div>
       </form>
     </Modal>

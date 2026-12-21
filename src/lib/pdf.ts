@@ -125,6 +125,12 @@ export type ReceiptPdfInput = {
   business: { name: string; lines: string[] };
   title: string; // RECEIPT or INVOICE
   meta: [string, string][]; // label / value pairs under the number
+  /**
+   * How the meta rows are set out. "split" (the default) puts the label left and the value against the right
+   * edge, which suits a till receipt. "left" lines the values up in a column just after the labels, so a block of
+   * customer details reads straight down the left-hand side instead of being flung to both margins.
+   */
+  metaAlign?: "split" | "left";
   number: string;
   when: string;
   items: { name: string; detail: string; total: string }[];
@@ -180,7 +186,21 @@ export function receiptPdf(r: ReceiptPdfInput, logo?: Logo | null): Blob {
   put(`${r.title} ${r.number}`, 9.5, { bold: true, align: "c" });
   put(r.when, 8, { align: "c" });
   y += 2;
-  r.meta.forEach(([a, b]) => pair(a, b, 8));
+  if (r.metaAlign === "left") {
+    // One column for the labels, the values starting where the longest label ends.
+    const labelW = Math.max(...r.meta.map(([a]) => helvWidth(plain(a), 8, true))) + 7;
+    r.meta.forEach(([a, b]) => {
+      const rows = wrap(b, 8, inner - labelW);
+      rows.forEach((row, i) => {
+        y += 8;
+        if (i === 0) ops.push({ t: "text", s: plain(a), x: M2, y, size: 8, bold: true, align: "l" });
+        ops.push({ t: "text", s: row, x: M2 + labelW, y, size: 8, bold: false, align: "l" });
+        y += 2.5;
+      });
+    });
+  } else {
+    r.meta.forEach(([a, b]) => pair(a, b, 8));
+  }
   rule();
   if (r.groups) {
     r.groups.forEach((g, i) => {

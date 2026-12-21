@@ -33,10 +33,13 @@ export async function proformaFile(p: Proforma, store: StoreHead): Promise<File>
   const blob = receiptPdf({
     business: { name: store?.name ?? "", lines: [store?.address, store?.phone && `Tel: ${store.phone}`, store?.email && `Email: ${store.email}`].filter(Boolean) as string[] },
     title: "PROFORMA INVOICE", number: p.number, when: formatDate(p.issued_on),
+    // Who it is for reads straight down the left-hand side: the address no longer has to be smuggled into the
+    // label to escape being right-aligned, so it is an ordinary row like the rest.
+    metaAlign: "left",
     meta: [
       ["Customer", p.customer_name],
       ...(p.customer_phone ? [["Phone", p.customer_phone] as [string, string]] : []),
-      ...(p.customer_address ? [[`Address: ${p.customer_address}`, ""] as [string, string]] : []),
+      ...(p.customer_address ? [["Address", p.customer_address] as [string, string]] : []),
       ["Valid", p.valid_until ? `until ${formatDate(p.valid_until)}` : "until stock or prices change"],
     ],
     items: (p.lines ?? []).map((l) => {

@@ -55,8 +55,10 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         /* Nothing after the last line may spill onto a second sheet. */
         .dispatch-note, .dispatch-note > * { break-inside: auto; }
         .dispatch-note > *:last-child { margin-bottom: 0 !important; padding-bottom: 0 !important; break-after: avoid !important; page-break-after: avoid !important; }
+        /* If a pass ever does run past one page, it breaks between items, never through the signatures. */
+        .gate-pass-sign, .gate-pass-sign + * { break-inside: avoid !important; page-break-inside: avoid !important; }
       }
-      ${small ? `.paper-measure { width: ${ROLL[roll].paper}; } .paper-measure .dispatch-note { width: ${ROLL[roll].print}; max-width: none; margin: 0; padding: 0; font-size: ${ROLL[roll].font}; box-shadow: none; border: 0; }` : ""}`}</style>
+      ${small ? `.paper-measure { width: ${ROLL[roll].paper}; display: flow-root; } .paper-measure .dispatch-note { width: ${ROLL[roll].print}; max-width: none; margin: 0; padding: 0; font-size: ${ROLL[roll].font}; box-shadow: none; border: 0; }` : ""}`}</style>
       <div className={`mx-auto mb-3 flex flex-wrap items-center justify-end gap-2 print:hidden ${small ? "max-w-sm" : "max-w-2xl"}`}>
         {justIssued && <p className="mr-auto rounded-lg bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-800">Stock issued. Print this for the gate.</p>}
         <div role="group" aria-label="Paper" className="inline-flex rounded-xl border border-line bg-white p-1 text-sm">
@@ -116,7 +118,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         {issue ? (
           <>
             <p className={`mt-5 ${small ? "mt-3" : "text-xs"}`}>Time out at gate: ____________________</p>
-            <div className={`mt-10 grid gap-8 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-3"}`}>
+            <div className={`gate-pass-sign mt-10 grid gap-8 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-3"}`}>
               {sign("Released by (store)")}
               {sign("Driver / van salesman")}
               {sign("Gate security")}
@@ -124,7 +126,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
             <p className="mt-4 text-center text-[11px] text-ink-soft">Security: count the goods against this pass before letting the vehicle out.</p>
           </>
         ) : (
-          <div className={`mt-12 grid gap-10 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-2"}`}>
+          <div className={`gate-pass-sign mt-12 grid gap-10 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-2"}`}>
             {sign("Received by (name, signature)")}
             {sign("Returned by driver (name, signature)")}
           </div>

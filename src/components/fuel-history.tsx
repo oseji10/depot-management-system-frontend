@@ -1,11 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { formatDate, formatKobo } from "../lib/format";
+import { useSession } from "../hooks/session";
 import { DateInput } from "./date-input";
-import { Badge, Button, Stat, TableEmpty, TableError, TableLoading } from "./ui";
+import { Badge, Button, ErrorNote, Field, Modal, Stat, TableEmpty, TableError, TableLoading } from "./ui";
 
 type StationSummary = {
   id: number; name: string; location: string | null; is_active: boolean; tracks_litres: boolean;
@@ -14,6 +15,8 @@ type StationSummary = {
 };
 type Entry = {
   id: number; type: "top_up" | "redeemed" | "reversal"; amount: number; litres: number | null; entry_date: string; method: string | null; reference: string | null;
+  /** Set on a top-up that has been taken back off the station. */
+  reversed_at?: string | null; reverse_reason?: string | null;
   station?: { id: number; name: string }; creator?: { id: number; name: string } | null;
   voucher?: { id: number; number: string; recipient_name: string | null; driver?: { id: number; name: string } | null } | null;
 };
@@ -38,6 +41,8 @@ export function FuelHistory({ stations }: { stations: { id: number; name: string
   const [from, setFrom] = useState(ymd(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [to, setTo] = useState(ymd(today));
   const [station, setStation] = useState("");
+  const [undo, setUndo] = useState<Entry | null>(null);
+  const canManage = useSession().can("fuel.manage");
   const [type, setType] = useState("");
   const [page, setPage] = useState(1);
   const q = useQuery({
@@ -102,10 +107,10 @@ export function FuelHistory({ stations }: { stations: { id: number; name: string
         <h3 className="border-b border-line px-4 py-3 text-sm font-semibold">Every top-up and voucher ({d ? `${formatDate(d.from)} – ${formatDate(d.to)}` : "…"})</h3>
         <table className="w-full min-w-[52rem] text-left text-sm">
           <thead className={head}>
-            <tr><th className={th}>Date</th><th className={th}>Station</th><th className={th}>What</th><th className={th}>Details</th><th className={`${th} text-right`}>Litres</th><th className={`${th} text-right`}>Amount</th></tr>
+            <tr><th className={th}>Date</th><th className={th}>Station</th><th className={th}>What</th><th className={th}>Details</th><th className={`${th} text-right`}>Litres</th><th className={`${th} text-right`}>Amount</th><th className={`${th} text-right`}><span className="sr-only">Correct</span></th></tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {q.isLoading ? <TableLoading cols={6} /> : (d?.entries.data.length ?? 0) === 0 ? <TableEmpty cols={6} title="Nothing in this period" hint="Change the dates or the station." />
+            {q.isLoading ? <TableLoading cols={7} /> : (d?.entries.data.length ?? 0) === 0 ? <TableEmpty cols={7} title="Nothing in this period" hint="Change the dates or the station." />
               : d!.entries.data.map((e) => (
                 <tr key={e.id}>
                   <td className="px-4 py-3 whitespace-nowrap">{formatDate(e.entry_date)}</td>
@@ -118,10 +123,16 @@ export function FuelHistory({ stations }: { stations: { id: number; name: string
                   </td>
                   <td className={`px-4 py-3 text-right tabular-nums ${e.amount < 0 ? "" : "text-emerald-700"}`}>{e.litres !== null ? `${e.litres > 0 ? "+" : ""}${L(e.litres)}` : "–"}</td>
                   <td className={`px-4 py-3 text-right font-semibold tabular-nums ${e.amount < 0 ? "" : "text-emerald-700"}`}>{e.amount > 0 ? "+" : "−"}{formatKobo(Math.abs(e.amount))}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    {e.type === "top_up" && (e.reversed_at
+                      ? <span className="text-xs text-ink-soft" title={e.reverse_reason ?? undefined}>Taken back</span>
+                      : canManage && <Button size="sm" variant="secondary" onClick={() => setUndo(e)}>Take back</Button>)}
+                  </td>
                 </tr>
               ))}
           </tbody>
         </table>
+        {undo && <TakeBackModal entry={undo} onClose={() => setUndo(null)} />}
         {d && d.entries.last_page > 1 && (
           <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 text-sm text-ink-soft">
             <span>Page {d.entries.current_page} of {d.entries.last_page} · {d.entries.total} entries</span>
@@ -133,5 +144,39 @@ export function FuelHistory({ stations }: { stations: { id: number; name: string
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Take a top-up back off a station.
+ *
+ * Topping up the wrong station is easy to do and there was no way back from it: the litres simply sat on the wrong
+ * station's books. This puts the money and the litres back, and leaves the original on the history marked as undone.
+ */
+function TakeBackModal({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: () => api(`/fuel-entries/${entry.id}/reverse`, { method: "POST", body: { reason: reason.trim() } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["fuel"] }); onClose(); },
+  });
+
+  return (
+    <Modal title="Take back this top-up" onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
+        <p className="text-sm text-ink-soft">
+          {formatKobo(entry.amount)}{entry.litres ? ` and ${L(entry.litres)}` : ""} goes back off {entry.station?.name ?? "this station"}.
+          The top-up stays on the history with your reason, so the books show what happened. If vouchers have already
+          drawn on it, void those first.
+        </p>
+        <Field label="Why is it being taken back?" value={reason} onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Topped up the wrong station" required autoFocus />
+        {save.error && <ErrorNote>{(save.error as Error).message}</ErrorNote>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>Leave it</Button>
+          <Button type="submit" variant="danger" busy={save.isPending} disabled={reason.trim().length < 3}>Take it back</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

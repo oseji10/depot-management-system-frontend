@@ -122,11 +122,11 @@ export default function ExpensesPage() {
                 <span className="font-mono text-xs font-bold text-[#f40009]">{r.number}</span>
                 <span className="block text-xs text-ink-soft">{formatDate(r.expense_date)}{r.paid_to ? ` · ${r.paid_to}` : ""}{r.creator && !offline ? ` · ${r.creator.name}` : ""}</span>
                 {r.description && <span className="block text-xs text-ink-soft">{r.description}</span>}
-                {r.trip && <span className="block text-xs text-ink-soft">On trip {r.trip.number}</span>}
+                {r.trip && <span className="block text-xs text-ink-soft">On trip {r.trip.number}{r.trip.rep?.name ? ` · ${r.trip.rep.name}` : ""}</span>}
               </td>
               <td className="px-4 py-3.5">{r.category?.name}</td>
               {s.level !== "branch" && !offline && <td className="px-4 py-3.5 text-ink-soft">{r.branch?.name}</td>}
-              <td className="px-4 py-3.5 text-ink-soft">{r.method === "cash" ? "Cash" : "Bank"} {r.status === "void" && <Badge tone="bad">Void</Badge>}</td>
+              <td className="px-4 py-3.5 text-ink-soft">{r.method === "cash" ? "Cash" : r.method === "imprest" ? "Driver imprest" : "Bank"} {r.status === "void" && <Badge tone="bad">Void</Badge>}</td>
               <td className="px-4 py-3.5 text-right font-semibold tabular-nums">{formatKobo(r.amount)}</td>
               {s.can("expenses.manage") && (
                 <td className="px-4 py-3.5 text-right">{r.status === "posted" && <button type="button" onClick={() => setVoiding(r)} className="text-sm font-semibold text-[#c23a3a] hover:underline">Void</button>}{r.status === "void" && <DeleteButton size="sm" path={`/expenses/${r.id}`} noun="expense" onDone={() => queryClient.invalidateQueries({ queryKey: ["expenses"] })} />}</td>
