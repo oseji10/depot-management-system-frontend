@@ -50,11 +50,13 @@ export async function saleReceiptFile(sale: Sale, store: StoreHead, payTo: strin
     business: { name: store?.name ?? "", lines: [store?.address, store?.phone && `Tel: ${store.phone}`, store?.email && `Email: ${store.email}`].filter(Boolean) as string[] },
     title: sale.status === "void" ? "VOID RECEIPT" : invoice ? "INVOICE" : "RECEIPT",
     number: sale.number, when: formatDateTime(sale.sold_at),
+    // Reads down the left-hand side, like the proforma.
+    metaAlign: "left" as const,
     meta: [["Customer", sale.customer ? personName(sale.customer) : "Walk-in"],
       ...(sale.customer && businessName(sale.customer) ? [["Business", businessName(sale.customer)!] as [string, string]] : []),
       ...(sale.customer?.phone ? [["Phone", sale.customer.phone] as [string, string]] : []),
       // A long address wraps on the left (values on the right do not wrap).
-      ...(sale.customer?.address ? [[`Address: ${sale.customer.address}`, ""] as [string, string]] : []),
+      ...(sale.customer?.address ? [["Address", sale.customer.address] as [string, string]] : []),
       ["Served by", sale.creator?.name ?? "-"], ["Type", CHANNEL_LABEL[sale.channel] ?? sale.channel]],
     items: keptLines(sale).map((l) => ({
       name: l.product?.name ?? "Item", total: formatAmount(l.line_total),

@@ -31,13 +31,18 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
         {sale.status === "void" && <p className="mt-2 inline-block rounded-md border-2 border-[#c23a3a] px-2 py-0.5 text-sm font-bold tracking-widest text-[#c23a3a]">VOID</p>}
       </header>
 
-      <dl className="mt-4 space-y-0.5 border-t border-dashed border-line pt-3 text-xs text-ink-soft">
-        <div className="flex justify-between gap-3"><dt>Customer</dt><dd className="text-right font-medium text-ink">{sale.customer ? personName(sale.customer) : "Walk-in"}</dd></div>
-        {sale.customer && businessName(sale.customer) && <div className="flex justify-between gap-3"><dt>Business</dt><dd className="text-right font-medium text-ink">{businessName(sale.customer)}</dd></div>}
-        {sale.customer?.phone && <div className="flex justify-between gap-3"><dt>Phone</dt><dd className="font-medium text-ink">{sale.customer.phone}</dd></div>}
-        {sale.customer?.address && <div className="flex justify-between gap-3"><dt className="shrink-0">Address</dt><dd className="text-right font-medium text-ink">{sale.customer.address}</dd></div>}
-        <div className="flex justify-between"><dt>Served by</dt><dd className="font-medium text-ink">{sale.creator?.name ?? "–"}</dd></div>
-        <div className="flex justify-between"><dt>Type</dt><dd className="font-medium text-ink">{CHANNEL_LABEL[sale.channel]}</dd></div>
+      {/*
+        Who it was for reads straight down the left-hand side. Pushing the values to the right edge put a long
+        customer name on its own line and left every value sitting beside the wrong label, which is unreadable on a
+        narrow roll. A fixed label column keeps each value next to the thing it answers.
+      */}
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-dashed border-line pt-3 text-xs text-ink-soft">
+        <dt>Customer</dt><dd className="font-medium text-ink">{sale.customer ? personName(sale.customer) : "Walk-in"}</dd>
+        {sale.customer && businessName(sale.customer) && <><dt>Business</dt><dd className="font-medium text-ink">{businessName(sale.customer)}</dd></>}
+        {sale.customer?.phone && <><dt>Phone</dt><dd className="font-medium text-ink">{sale.customer.phone}</dd></>}
+        {sale.customer?.address && <><dt className="shrink-0">Address</dt><dd className="font-medium text-ink">{sale.customer.address}</dd></>}
+        <dt>Served by</dt><dd className="font-medium text-ink">{sale.creator?.name ?? "–"}</dd>
+        <dt>Type</dt><dd className="font-medium text-ink">{CHANNEL_LABEL[sale.channel]}</dd>
       </dl>
 
       <table className="mt-4 w-full border-t border-dashed border-line">

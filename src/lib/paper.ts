@@ -125,12 +125,18 @@ export function printSheet(cls: string, page: Roll | "A4") {
 }
 
 /**
- * Paper a printer will not print on. Every thermal printer keeps a few millimetres at the head and foot of the
- * page for itself, and that comes out of the page we ask for, not off the end of the reel. Ask for a page exactly
- * as long as the slip and the last line has nowhere to go: it is pushed onto a second page, and the pass comes out
- * cut in two with the security note on a scrap. This covers the margin on the printers in use with room to spare.
+ * Slack on the end of the page, in millimetres.
+ *
+ * Two things need it. A thermal printer keeps a few millimetres at the head and foot of every page for itself, and
+ * that is taken out of the page we ask for rather than off the reel; and the last line has to travel past the tear
+ * bar before anyone can tear the slip off. Ask for a page exactly as long as the slip and neither is paid for, so
+ * the tail is pushed onto a second page: the gate pass comes out cut, with the signatures on a separate strip.
+ *
+ * Measured against the real gate pass: 8mm survives a printer that keeps 4mm, 12mm survives 6mm, 16mm survives 8mm.
+ * The depot's printer cut a pass that had 3mm of slack, so it keeps more than that, and the cost of guessing low is
+ * a gate pass nobody can sign. 16mm is about a finger's width of feed, which is wanted for tearing off in any case.
  */
-const FEED_MM = 8;
+const FEED_MM = 16;
 
 /** How long the slip comes out, in whole millimetres, measured at its printed width. */
 export function sheetHeightMm(cls: string): number {

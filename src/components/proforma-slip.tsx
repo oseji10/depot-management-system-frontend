@@ -22,10 +22,12 @@ export function ProformaSlip({ p, onLogoSettled }: { p: Proforma; onLogoSettled?
         <p className="text-xs">{formatDate(p.issued_on)}{p.valid_until ? ` · valid until ${formatDate(p.valid_until)}` : ""}</p>
       </header>
 
-      <dl className="mt-4 space-y-0.5 border-t border-dashed border-line pt-3 text-xs">
-        <div className="flex justify-between gap-3"><dt>For</dt><dd className="text-right font-medium">{p.customer_name}</dd></div>
-        {p.customer_phone && <div className="flex justify-between gap-3"><dt>Phone</dt><dd className="font-medium">{p.customer_phone}</dd></div>}
-        {p.customer_address && <div className="flex justify-between gap-3"><dt className="shrink-0">Address</dt><dd className="text-right font-medium">{p.customer_address}</dd></div>}
+      {/* Label column on the left, values beside them: a long name wraps under itself instead of pulling the
+          rows out of line. Same as the receipt. */}
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-dashed border-line pt-3 text-xs">
+        <dt>For</dt><dd className="font-medium">{p.customer_name}</dd>
+        {p.customer_phone && <><dt>Phone</dt><dd className="font-medium">{p.customer_phone}</dd></>}
+        {p.customer_address && <><dt className="shrink-0">Address</dt><dd className="font-medium">{p.customer_address}</dd></>}
       </dl>
 
       <table className="mt-4 w-full border-t border-dashed border-line">
