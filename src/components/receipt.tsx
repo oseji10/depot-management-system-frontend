@@ -81,7 +81,7 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
         {back.exchange > 0 && <div className="flex justify-between"><dt>Kept as exchange credit</dt><dd>{formatAmount(back.exchange)}</dd></div>}
         {change > 0 && <div className="flex justify-between font-medium"><dt>Change given</dt><dd>{formatAmount(change)}</dd></div>}
         {/* Goods came back and nothing has been paid out or credited for them yet, so the customer is still owed. */}
-        {owedBack > 0 && <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Owed back to customer</dt><dd>{formatKobo(owedBack)}</dd></div>}
+        {owedBack > 0 && <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Returned to customer</dt><dd>{formatKobo(owedBack)}</dd></div>}
         {sale.balance_due > 0 && sale.status === "completed" && (
           <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Balance owed</dt><dd>{formatKobo(sale.balance_due)}</dd></div>
         )}
