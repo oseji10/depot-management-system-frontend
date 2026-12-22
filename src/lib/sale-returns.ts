@@ -3,12 +3,14 @@ import type { Sale, SaleLine } from "./types";
 const HOW: Record<string, string> = { cash: "cash", transfer: "transfer", exchange: "exchange" };
 
 /**
- * What returns did to a sale, for its receipt. Only returns whose credit note was issued count (and those made before
- * credit notes were separate): a return still waiting for its credit, or closed with none, has not changed what the
- * customer bought or paid.
+ * What returns did to a sale, for its receipt.
+ *
+ * Every recorded return counts, whatever was decided about the money. Goods coming back and credit being issued are
+ * two different questions: only credit notes used to count here, so a crate handed back and closed with no credit
+ * stayed on the receipt as though the customer had walked out with it, and the total never moved.
  */
 export function saleReturns(sale: Sale) {
-  const returns = (sale.returns ?? []).filter((r) => (r.credit_status ?? "issued") === "issued");
+  const returns = sale.returns ?? [];
   const byLine = new Map<number, number>();
   const valueByLine = new Map<number, number>();
   for (const r of returns) for (const l of r.lines ?? []) {
@@ -26,6 +28,10 @@ export function saleReturns(sale: Sale) {
     refunds: returns.filter((r) => r.refunded > 0).map((r) => ({ label: `Refunded${r.refund_method ? ` (${HOW[r.refund_method] ?? r.refund_method})` : ""}`, amount: r.refunded })),
     exchange: returns.reduce((n, r) => n + (r.exchange_credit ?? 0), 0),
     offDebt: returns.reduce((n, r) => n + r.applied_to_balance, 0),
+    /** Returns that have come back but been settled no way at all — the customer is still owed for these. */
+    unsettled: returns
+      .filter((r) => r.refunded === 0 && (r.exchange_credit ?? 0) === 0 && r.applied_to_balance === 0)
+      .reduce((n, r) => n + r.total, 0),
   };
 }
 

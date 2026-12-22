@@ -308,7 +308,7 @@ export default function AnalyticsPage() {
                   <tbody className="divide-y divide-line">
                     {d.products.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-ink-soft">No product sales in this period.</td></tr>}
                     {d.products.map((p) => (
-                      <tr key={p.id}><td className="px-4 py-2.5 font-medium">{p.name}</td><td className="px-4 py-2.5 text-right tabular-nums">{p.units.toLocaleString("en-NG")}</td><td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.revenue)}</td>{!d.missing_cost && <><td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.profit)}</td><td className="px-4 py-2.5 text-right tabular-nums">{pctOf(p.profit, p.revenue)}</td></>}</tr>
+                      <tr key={p.id}><td className="px-4 py-2.5 font-medium">{p.name}</td><td className="px-4 py-2.5 text-right">{p.units_text ?? p.units.toLocaleString("en-NG")}</td><td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.revenue)}</td>{!d.missing_cost && <><td className="px-4 py-2.5 text-right tabular-nums">{formatKobo(p.profit)}</td><td className="px-4 py-2.5 text-right tabular-nums">{pctOf(p.profit, p.revenue)}</td></>}</tr>
                     ))}
                   </tbody>
                 </table>

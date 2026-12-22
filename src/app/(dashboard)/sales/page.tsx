@@ -121,8 +121,9 @@ export default function SalesPage() {
               <td className="px-4 py-3.5">{r.customer?.name ?? <span className="text-ink-soft">Walk-in</span>}</td>
               {s.level !== "branch" && <td className="px-4 py-3.5 text-ink-soft">{r.branch?.name}</td>}
               <td className="px-4 py-3.5 text-right font-semibold">
-                {formatKobo(r.total)}
-                {(r.returned_total ?? 0) > 0 && <span className="block text-xs font-normal text-ink-soft">{formatKobo(r.total - r.returned_total!)} after returns</span>}
+                {/* What the customer kept, as the sale itself shows it — the figure before returns reads as money owed. */}
+                {formatKobo(r.total - (r.returned_total ?? 0))}
+                {(r.returned_total ?? 0) > 0 && <span className="block text-xs font-normal text-ink-soft">{formatKobo(r.total)} before returns</span>}
               </td>
               <td className={`px-4 py-3.5 text-right ${r.balance_due > 0 ? "font-semibold text-amber-700" : "text-ink-soft"}`}>{r.balance_due > 0 ? formatKobo(r.balance_due) : "–"}</td>
               <td className="px-4 py-3.5">

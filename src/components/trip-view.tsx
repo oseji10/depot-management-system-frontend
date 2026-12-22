@@ -8,6 +8,7 @@ import { PAYMENT_LABEL, PAYMENT_TONE } from "../lib/status";
 import type { TripReport } from "../lib/types";
 import { tripQty } from "../lib/units";
 import { DispatchNote } from "./dispatch-note";
+import { ExpenseModal } from "./expense-modal";
 import { ImprestModal } from "./imprest-modal";
 import { Badge, Button, Card, ICON, Stat, TableCard, theadClass, thClass } from "./ui";
 
@@ -16,6 +17,7 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
   const { money: m, totals: t } = report;
   const s = useSession();
   const [giving, setGiving] = useState(false);
+  const [spending, setSpending] = useState(false);
   const [printing, setPrinting] = useState<TripReport["loads"][number] | null>(null);
   const imp = report.imprest;
   const open = report.trip.status === "open";
@@ -56,7 +58,18 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
       )}
 
       {(imp.issued > 0 || (open && !mine && s.can("imprest.manage"))) && (
-        <Card title="Imprest (running money)" action={open && !mine && s.can("imprest.manage") ? <Button size="sm" variant="secondary" onClick={() => setGiving(true)}>Give imprest</Button> : undefined}>
+        <Card
+          title="Imprest (running money)"
+          action={
+            open && (imp.issued > 0 || (!mine && s.can("imprest.manage"))) ? (
+              <div className="flex gap-2">
+                {/* The driver records what he spent out of it; the office can record it for him. */}
+                {imp.issued > 0 && <Button size="sm" variant="secondary" onClick={() => setSpending(true)}>Record spending</Button>}
+                {!mine && s.can("imprest.manage") && <Button size="sm" variant="secondary" onClick={() => setGiving(true)}>Give imprest</Button>}
+              </div>
+            ) : undefined
+          }
+        >
           <div className="grid gap-4 sm:grid-cols-3">
             <div><p className="text-sm text-ink-soft">Given</p><p className="text-lg font-bold">{formatKobo(imp.issued)}</p></div>
             <div><p className="text-sm text-ink-soft">Spent</p><p className="text-lg font-bold">{formatKobo(imp.spent)}</p></div>
@@ -82,6 +95,7 @@ export function TripView({ report, mine = false }: { report: TripReport; mine?: 
         </Card>
       )}
       {giving && <ImprestModal tripId={report.trip.id} driver={report.rep.name} onClose={() => setGiving(false)} />}
+      {spending && <ExpenseModal trip={{ id: report.trip.id }} onClose={() => setSpending(false)} />}
 
       <TableCard min={open ? "0px" : "44rem"}>
         <thead className={theadClass}>

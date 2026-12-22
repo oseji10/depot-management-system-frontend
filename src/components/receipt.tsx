@@ -19,6 +19,9 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
   // Returned goods are not on the receipt: it shows what the customer kept, and the total of that.
   const back = saleReturns(sale);
   const lines = keptLines(sale);
+  // What the customer paid above the goods they kept, where none of it has been refunded or credited back yet.
+  const paid = payments.reduce((n, p) => n + p.amount, 0);
+  const owedBack = Math.max(0, Math.min(back.unsettled, paid - change - back.kept));
 
   return (
     <article className="receipt-80 mx-auto w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-[13px] shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
@@ -77,6 +80,8 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
         {back.refunds.map((r, i) => <div key={i} className="flex justify-between font-medium"><dt>{r.label}</dt><dd>−{formatAmount(r.amount)}</dd></div>)}
         {back.exchange > 0 && <div className="flex justify-between"><dt>Kept as exchange credit</dt><dd>{formatAmount(back.exchange)}</dd></div>}
         {change > 0 && <div className="flex justify-between font-medium"><dt>Change given</dt><dd>{formatAmount(change)}</dd></div>}
+        {/* Goods came back and nothing has been paid out or credited for them yet, so the customer is still owed. */}
+        {owedBack > 0 && <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Owed back to customer</dt><dd>{formatKobo(owedBack)}</dd></div>}
         {sale.balance_due > 0 && sale.status === "completed" && (
           <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Balance owed</dt><dd>{formatKobo(sale.balance_due)}</dd></div>
         )}

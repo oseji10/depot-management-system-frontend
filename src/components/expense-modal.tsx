@@ -15,7 +15,11 @@ const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? cry
  * Log money spent. A van salesman's expense is saved on the phone first (it works with no signal) and comes off the cash
  * they hand in; everyone else records it straight to the books.
  */
-export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSaved?: (note: string) => void }) {
+/**
+ * `trip` records the spending against that trip's imprest, with no "Paid from" to choose. It is how a van salesman
+ * enters what he spent out of the running money he was given, and how the office enters it for him.
+ */
+export function ExpenseModal({ onClose, onSaved, trip }: { onClose: () => void; onSaved?: (note: string) => void; trip?: { id: number; label?: string } }) {
   const s = useSession();
   const offline = useOffline();
   const queryClient = useQueryClient();
@@ -27,8 +31,8 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
 
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<"cash" | "bank" | "imprest">("cash");
-  const [trip, setTrip] = useState("");
+  const [method, setMethod] = useState<"cash" | "bank" | "imprest">(trip ? "imprest" : "cash");
+  const [tripId, setTripId] = useState(trip ? String(trip.id) : "");
   const [paidTo, setPaidTo] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
@@ -40,9 +44,9 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
   const openTrips = useQuery({
     queryKey: ["imprests", "open-trips"],
     queryFn: () => api<{ data: { id: number; number: string; driver: string | null; balance: number }[] }>("/imprests/open-trips"),
-    enabled: !offline && method === "imprest",
+    enabled: !offline && method === "imprest" && !trip,
   });
-  const chosenTrip = openTrips.data?.data.find((t) => String(t.id) === trip);
+  const chosenTrip = openTrips.data?.data.find((t) => String(t.id) === tripId);
 
   const needsBranch = !offline && s.level === "store";
   const kobo = nairaToKobo(amount);
@@ -59,7 +63,7 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
       }
 
       await api("/expenses", { method: "POST", body: { ...common, method, expense_date: date, client_ref: clientRef.current,
-        ...(method === "imprest" ? { trip_id: Number(trip) } : {}), ...(needsBranch ? { branch_id: Number(branch) } : {}) } });
+        ...(method === "imprest" ? { trip_id: Number(tripId) } : {}), ...(needsBranch ? { branch_id: Number(branch) } : {}) } });
       return "Expense recorded.";
     },
     onSuccess: (note) => {
@@ -79,12 +83,12 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
         {offline && !offline.snapshot && <ErrorNote>Connect once to download the expense categories, then you can log expenses with no signal.</ErrorNote>}
         <SelectField label="What was it for?" value={category} onChange={setCategory} error={errors.category_id?.[0]} required options={[{ value: "", label: "Choose…" }, ...categories]} />
         <MoneyField label="Amount" value={amount} onChange={setAmount} error={errors.amount?.[0]} required autoFocus />
-        {!offline && (
+        {!offline && !trip && (
           <SelectField label="Paid from" value={method} onChange={(v) => setMethod(v as "cash" | "bank" | "imprest")} options={[{ value: "cash", label: "Cash on hand" }, { value: "bank", label: "Bank" }, { value: "imprest", label: "A driver's imprest" }]} error={errors.method?.[0]} />
         )}
-        {!offline && method === "imprest" && (
+        {!offline && method === "imprest" && !trip && (
           <>
-            <SelectField label="Whose imprest?" value={trip} onChange={setTrip} required error={errors.trip_id?.[0]}
+            <SelectField label="Whose imprest?" value={tripId} onChange={setTripId} required error={errors.trip_id?.[0]}
               options={[{ value: "", label: openTrips.isLoading ? "Loading…" : "Choose a driver…" },
                 ...(openTrips.data?.data ?? []).map((t) => ({ value: String(t.id), label: `${t.driver ?? "Driver"} · ${t.number} · ${formatKobo(t.balance)} left` }))]} />
             {openTrips.data && openTrips.data.data.length === 0 && <ErrorNote>No driver is out with imprest at the moment. Give a driver imprest on their trip first.</ErrorNote>}
@@ -103,7 +107,7 @@ export function ExpenseModal({ onClose, onSaved }: { onClose: () => void; onSave
         {(problem || errors.trip) && <ErrorNote>{problem ?? errors.trip[0]}</ErrorNote>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" busy={save.isPending} disabled={!category || kobo <= 0 || (needsBranch && !branch) || (!offline && method === "imprest" && !trip) || (!!offline && !offline.snapshot)}>Save expense</Button>
+          <Button type="submit" busy={save.isPending} disabled={!category || kobo <= 0 || (needsBranch && !branch) || (!offline && method === "imprest" && !tripId) || (!!offline && !offline.snapshot)}>Save expense</Button>
         </div>
       </form>
     </Modal>
