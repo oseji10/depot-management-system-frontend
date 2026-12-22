@@ -37,7 +37,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
   const passNo = `${report.trip.number}-${load.id}`;
   const small = paper === "receipt";
   // On a roll every millimetre is paper off the reel, so a signing space is a signing space, not an A4 margin.
-  const sign = (label: string) => <div><div className={`border-t border-black pt-1 ${small ? "mt-5" : ""}`}>{label}</div></div>;
+  const sign = (label: string) => <div><div className={`gate-pass-rule border-t border-black pt-1 ${small ? "mt-5" : ""}`}>{label}</div></div>;
 
   if (typeof document === "undefined") return null;
 
@@ -55,9 +55,25 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         /* Nothing after the last line may spill onto a second sheet. */
         .dispatch-note, .dispatch-note > * { break-inside: auto; }
         .dispatch-note > *:last-child { margin-bottom: 0 !important; padding-bottom: 0 !important; break-after: avoid !important; page-break-after: avoid !important; }
-        /* If a pass ever does run past one page, it breaks between items, never through the signatures. */
-        .gate-pass-sign, .gate-pass-sign + * { break-inside: avoid !important; page-break-inside: avoid !important; }
       }
+      /*
+        A gate pass on a roll is set tight on purpose. The printer decides its own page length and may ignore the
+        one we ask for, so the only thing that reliably keeps the signatures on the same piece of paper as the
+        goods is for the pass to be short. Nothing is dropped, only the air between the lines.
+      */
+      .dispatch-roll { line-height: 1.2; }
+      .dispatch-roll img { max-height: 30px !important; }
+      .dispatch-roll header { padding-bottom: 4px !important; }
+      .dispatch-roll header p, .dispatch-roll header div { margin-top: 0 !important; margin-bottom: 0 !important; }
+      .dispatch-roll dl { margin-top: 4px !important; row-gap: 0 !important; }
+      .dispatch-roll table { margin-top: 4px !important; }
+      .dispatch-roll thead th { padding-top: 2px !important; padding-bottom: 2px !important; }
+      .dispatch-roll tbody td { padding-top: 1px !important; padding-bottom: 1px !important; }
+      .dispatch-roll .gate-pass-count { margin-top: 2px !important; }
+      .dispatch-roll .gate-pass-time { margin-top: 6px !important; }
+      .dispatch-roll .gate-pass-sign { margin-top: 6px !important; }
+      .dispatch-roll .gate-pass-sign .gate-pass-rule { margin-top: 16px !important; }
+      .dispatch-roll .gate-pass-note { margin-top: 6px !important; }
       ${small ? `.paper-measure { width: ${ROLL[roll].paper}; display: flow-root; } .paper-measure .dispatch-note { width: ${ROLL[roll].print}; max-width: none; margin: 0; padding: 0; font-size: ${ROLL[roll].font}; box-shadow: none; border: 0; }` : ""}`}</style>
       <div className={`mx-auto mb-3 flex flex-wrap items-center justify-end gap-2 print:hidden ${small ? "max-w-sm" : "max-w-2xl"}`}>
         {justIssued && <p className="mr-auto rounded-lg bg-green-50 px-3 py-1.5 text-sm font-semibold text-green-800">Stock issued. Print this for the gate.</p>}
@@ -72,7 +88,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         <Button variant="secondary" onClick={onClose}>{justIssued ? "Done" : "Close"}</Button>
       </div>
 
-      <article className={`dispatch-note mx-auto rounded-2xl border border-line bg-white shadow-sm ${small ? "p-4 text-xs" : "max-w-2xl p-8 text-sm"}`}
+      <article className={`dispatch-note ${small ? "dispatch-roll" : ""} mx-auto rounded-2xl border border-line bg-white shadow-sm ${small ? "p-4 text-xs" : "max-w-2xl p-8 text-sm"}`}
         style={small ? { maxWidth: ROLL[roll].paper } : undefined}>
         <header className={small ? "border-b border-dashed border-line pb-3 text-center" : "flex items-start justify-between gap-4 border-b border-line pb-4"}>
           <div className={small ? "" : "min-w-0 flex-1 text-left [&>div]:text-left [&_img]:mx-0"}><BusinessHeader /></div>
@@ -111,19 +127,19 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-right text-xs text-ink-soft">{rows.length} line{rows.length === 1 ? "" : "s"}</p>
+        <p className="gate-pass-count mt-2 text-right text-xs text-ink-soft">{rows.length} line{rows.length === 1 ? "" : "s"}</p>
 
         {load.note && <p className="mt-3 text-xs italic">Note: {load.note}</p>}
 
         {issue ? (
           <>
-            <p className={`mt-5 ${small ? "mt-3" : "text-xs"}`}>Time out at gate: ____________________</p>
+            <p className={`gate-pass-time mt-5 ${small ? "mt-3" : "text-xs"}`}>Time out at gate: ____________________</p>
             <div className={`gate-pass-sign mt-10 grid gap-8 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-3"}`}>
               {sign("Released by (store)")}
               {sign("Driver / van salesman")}
               {sign("Gate security")}
             </div>
-            <p className="mt-4 text-center text-[11px] text-ink-soft">Security: count the goods against this pass before letting the vehicle out.</p>
+            <p className="gate-pass-note mt-4 text-center text-[11px] text-ink-soft">Security: count the goods against this pass before letting the vehicle out.</p>
           </>
         ) : (
           <div className={`gate-pass-sign mt-12 grid gap-10 text-xs ${small ? "mt-4 grid-cols-1 gap-1" : "grid-cols-2"}`}>

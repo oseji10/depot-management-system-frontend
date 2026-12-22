@@ -27,7 +27,7 @@ function SaleDetailPage() {
   const s = useSession();
   const payTo = usePayTo();
   const queryClient = useQueryClient();
-  const [dialog, setDialog] = useState<"pay" | "void" | "return" | "customer" | "add" | null>(null);
+  const [dialog, setDialog] = useState<"pay" | "void" | "return" | "customer" | "add" | "credit" | null>(null);
   const [settling, setSettling] = useState<number | null>(null);
 
   const doc = useQuery({ queryKey: ["sale", id], queryFn: () => api<Sale>(`/sales/${id}`) });
@@ -59,6 +59,7 @@ function SaleDetailPage() {
             {live && sale.balance_due > 0 && s.can("sales.create") && <Button onClick={() => setDialog("pay")}><Svg d={ICON.cash} /> {sale.payment_status === "unpaid" ? "Confirm payment received" : "Record payment"}</Button>}
             {live && s.can("sales.amend") && <Button variant="secondary" onClick={() => setDialog("add")}><Svg d={ICON.plus} /> Add items</Button>}
             {live && s.can("sales.refund") && !!sale.lines?.length && <Button variant="secondary" onClick={() => setDialog("return")}>Return items</Button>}
+            {live && sale.approval_status === "pending" && s.can("sales.approve_credit") && <Button onClick={() => setDialog("credit")}>Decide on the credit</Button>}
             {live && s.can("sales.refund") && <Button variant="danger" onClick={() => setDialog("void")}>Void sale</Button>}
           </div>
         }
@@ -66,6 +67,8 @@ function SaleDetailPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {live ? <Badge tone={PAYMENT_TONE[sale.payment_status]}>{PAYMENT_LABEL[sale.payment_status]}</Badge> : <Badge tone="bad">Void</Badge>}
+        {live && sale.approval_status === "pending" && <Badge tone="warn">Credit awaiting approval</Badge>}
+        {live && sale.approval_status === "rejected" && <Badge tone="bad">Credit turned down</Badge>}
         {sale.customer ? <Link href={`/customers/view?id=${sale.customer.id}`} className="text-sm font-semibold text-[#f40009] hover:underline">{sale.customer.name}</Link> : <span className="text-sm text-ink-soft">Walk-in customer</span>}
         {live && s.can("sales.refund") && (
           <button type="button" onClick={() => setDialog("customer")} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-ink-soft ring-1 ring-line transition hover:text-[#f40009] hover:ring-[#ff3b3f]/40">
@@ -157,6 +160,7 @@ function SaleDetailPage() {
       {dialog === "pay" && <PayModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {settling !== null && <SettleCreditNote id={settling} onClose={() => setSettling(null)} onDone={refresh} />}
       {dialog === "return" && <ReturnModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog === "credit" && <CreditModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "void" && <VoidModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "add" && <AddItemsModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "customer" && <CustomerChangeModal sale={sale} onClose={() => setDialog(null)} onDone={refresh} />}
@@ -305,3 +309,35 @@ function VoidModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => void;
 }
 
 export default withSuspense(SaleDetailPage);
+
+/**
+ * Agree to the credit on a sale, or turn it down.
+ *
+ * The goods have already gone and the books are already posted, so this records the depot's decision; it moves
+ * nothing. A sale that is turned down stays as it is until somebody voids it deliberately.
+ */
+function CreditModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => void; onDone: () => void }) {
+  const [note, setNote] = useState("");
+  const decide = useMutation({
+    mutationFn: (decision: "approved" | "rejected") =>
+      api(`/sales/${sale.id}/credit-decision`, { method: "POST", body: { decision, note: note.trim() || null } }),
+    onSuccess: () => { onDone(); onClose(); },
+  });
+
+  return (
+    <Modal title="Credit on this sale" onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-ink-soft">
+          {sale.customer?.name ?? "This customer"} owes {formatKobo(sale.balance_due)} on {sale.number}.
+          Deciding here records whether the depot agreed to that credit; it does not move stock or money.
+        </p>
+        <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Long-standing customer, pays weekly" />
+        {decide.error && <ErrorNote>{(decide.error as Error).message}</ErrorNote>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" busy={decide.isPending} onClick={() => decide.mutate("rejected")}>Turn it down</Button>
+          <Button busy={decide.isPending} onClick={() => decide.mutate("approved")}>Approve the credit</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

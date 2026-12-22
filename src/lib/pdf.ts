@@ -199,7 +199,16 @@ export function receiptPdf(r: ReceiptPdfInput, logo?: Logo | null): Blob {
       });
     });
   } else {
-    r.meta.forEach(([a, b]) => pair(a, b, 8));
+      // A label too wide for its column gets its own line with the value under it. Without this it is squeezed into
+    // the narrow label column and comes out a letter at a time down the page.
+    r.meta.forEach(([a, b]) => {
+      if (helvWidth(plain(a), 8, true) > inner * 0.45) {
+        y += 8; ops.push({ t: "text", s: plain(a), x: M2, y, size: 8, bold: true, align: "l" }); y += 2.5;
+        wrap(b, 8, inner).forEach((row) => { y += 8; ops.push({ t: "text", s: row, x: M2, y, size: 8, bold: false, align: "l" }); y += 2.5; });
+      } else {
+        pair(a, b, 8);
+      }
+    });
   }
   rule();
   if (r.groups) {

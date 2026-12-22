@@ -10,7 +10,7 @@ import { CustomerModal } from "./customer-form";
 import { ICON, Svg, inputClass } from "./ui";
 import { businessName, personName } from "../lib/customer-name";
 
-/** Walk-in by default; search by name or phone to pick someone; add a new customer without leaving the till. */
+/** Every sale is made out to someone: search by name or phone, or add a new customer without leaving the till. */
 export function CustomerPicker({ value, onChange }: { value: Customer | null; onChange: (c: Customer | null) => void }) {
   const s = useSession();
   const [open, setOpen] = useState(false);
@@ -50,7 +50,7 @@ export function CustomerPicker({ value, onChange }: { value: Customer | null; on
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{value ? personName(value) : "Select or add customer"}{value && businessName(value) && <span className="ml-1.5 text-xs font-normal text-ink-soft">{businessName(value)}</span>}</span>
           <span className="block truncate text-xs text-ink-soft">
-            {value ? `${value.phone ?? "No phone"} · ${value.credit_limit ? `credit ${formatKobo(Math.max(value.credit_limit - (value.outstanding ?? 0), 0))} left` : "cash only"}` : "Or leave empty for a walk-in who pays now"}
+            {value ? `${value.phone ?? "No phone"} · ${value.credit_limit ? `credit ${formatKobo(Math.max(value.credit_limit - (value.outstanding ?? 0), 0))} left` : "cash only"}` : "Every sale goes to a customer"}
           </span>
         </span>
         <Svg d={ICON.chevron} className="size-4 shrink-0 text-ink-soft" />
@@ -62,12 +62,6 @@ export function CustomerPicker({ value, onChange }: { value: Customer | null; on
             <input autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search name or phone" aria-label="Search customers" className={`${inputClass} min-h-10`} />
           </div>
           <ul role="listbox" className="max-h-64 overflow-y-auto p-1.5">
-            <li>
-              <button type="button" onClick={() => pick(null)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-[#fff5f5]">
-                <span className="grid size-8 place-items-center rounded-full bg-paper text-ink-soft"><Svg d={ICON.people} className="size-4" /></span>
-                <span><span className="block font-semibold">Walk-in customer</span><span className="text-xs text-ink-soft">Pays in full now</span></span>
-              </button>
-            </li>
             {results.data?.data.map((c) => (
               <li key={c.id}>
                 <button type="button" onClick={() => pick(c)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-[#fff5f5]">

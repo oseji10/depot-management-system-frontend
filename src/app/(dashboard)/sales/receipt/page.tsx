@@ -12,7 +12,7 @@ import { useSession } from "../../../../hooks/session";
 import { api } from "../../../../lib/api";
 import type { Sale } from "../../../../lib/types";
 import { useIdParam } from "../../../../hooks/id-param";
-import { getRoll, printSheet, useRoll } from "../../../../lib/paper";
+import { getRoll, printSheet, SHORT_FEED_MM, useRoll } from "../../../../lib/paper";
 import { withSuspense } from "../../../../components/suspense-page";
 
 function ReceiptPage() {
@@ -34,7 +34,7 @@ function ReceiptPage() {
 
   // The till opens this page with ?print=1 so the print dialog appears straight away.
   useEffect(() => {
-    if (ready && new URLSearchParams(window.location.search).get("print") === "1") setTimeout(() => printSheet("receipt-80", getRoll()), 300);
+    if (ready && new URLSearchParams(window.location.search).get("print") === "1") setTimeout(() => printSheet("receipt-80", getRoll(), SHORT_FEED_MM), 300);
   }, [ready]);
 
   if (!doc.data) return <p className="text-sm text-ink-soft">{doc.error ? (doc.error as Error).message : "Loading…"}</p>;
@@ -46,7 +46,7 @@ function ReceiptPage() {
         <div className="flex flex-wrap items-center gap-2">
           <RollPicker />
           <ReceiptShareButton sale={doc.data} store={s.store} payTo={payTo} />
-          <Button onClick={() => printSheet("receipt-80", roll)}><Svg d={ICON.print} /> Print</Button>
+          <Button onClick={() => printSheet("receipt-80", roll, SHORT_FEED_MM)}><Svg d={ICON.print} /> Print</Button>
         </div>
       </div>
       <Receipt sale={doc.data} storeName={s.store?.name ?? ""} onLogoSettled={() => setLogoSettled(true)} />

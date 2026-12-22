@@ -272,6 +272,9 @@ export type Transfer = {
   from_warehouse?: { id: number; name: string };
   to_warehouse?: { id: number; name: string };
   creator?: { id: number; name: string };
+  /** Set once the whole transfer has been put onto a van salesman. */
+  van_loaded_at?: string | null;
+  van_trip_id?: number | null;
   lines_count?: number;
   lines?: (DocLine & { quantity: number; base_unit?: string | null; packs?: Pack[] })[];
 };
@@ -615,6 +618,11 @@ export type Sale = {
   channel: "counter" | "phone" | "delivery";
   status: "completed" | "void";
   payment_status: "paid" | "partial" | "unpaid";
+  /** Credit that has left the depot waits for someone to agree to it. */
+  approval_status?: "approved" | "pending" | "rejected";
+  approved_by?: number | null;
+  approved_at?: string | null;
+  approval_note?: string | null;
   sold_at: string;
   subtotal: number;
   discount_total: number;
@@ -704,6 +712,8 @@ export type DashboardSummary = {
   stores: number | null;
   branches: number;
   warehouses: number;
+  /** Vans are warehouses in the books; counted on their own so they do not inflate the depot warehouse figure. */
+  vans?: number;
   users: number;
   low_stock: number | null;
   on_road?: number | null;

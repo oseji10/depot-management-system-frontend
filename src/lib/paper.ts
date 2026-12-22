@@ -97,12 +97,12 @@ function slipRules(roll: Roll, cls: string, at: string): string {
  * So the length is measured here instead. The slip is copied off-screen at its printed width, its height read, and a
  * page of exactly that size is handed to the printer: ink stops where the slip stops.
  */
-export function printSheet(cls: string, page: Roll | "A4") {
+export function printSheet(cls: string, page: Roll | "A4", feedMm: number = FEED_MM) {
   const id = "depot-page-size";
   document.getElementById(id)?.remove();
 
   if (page !== "A4") {
-    const mm = sheetHeightMm(cls);
+    const mm = sheetHeightMm(cls, feedMm);
     if (mm > 0) {
       const style = document.createElement("style");
       style.id = id;
@@ -144,8 +144,15 @@ export function printSheet(cls: string, page: Roll | "A4") {
  */
 const FEED_MM = 28;
 
+/**
+ * What every other slip gets. A till receipt or a fuel voucher is short and has never come out cut, so they keep
+ * the small tail they have always had; only the gate pass, which is long and gets signed at the gate, pays for the
+ * extra feed.
+ */
+export const SHORT_FEED_MM = 3;
+
 /** How long the slip comes out, in whole millimetres, measured at its printed width. */
-export function sheetHeightMm(cls: string): number {
+export function sheetHeightMm(cls: string, feedMm: number = FEED_MM): number {
   const slip = document.querySelector<HTMLElement>(`.${cls}`);
   if (!slip) return 0;
 
@@ -161,5 +168,5 @@ export function sheetHeightMm(cls: string): number {
   const px = box.getBoundingClientRect().height;
   box.remove();
 
-  return px > 0 ? Math.ceil((px * 25.4) / 96) + FEED_MM : 0;
+  return px > 0 ? Math.ceil((px * 25.4) / 96) + feedMm : 0;
 }

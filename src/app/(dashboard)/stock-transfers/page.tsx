@@ -81,6 +81,7 @@ export default function TransfersPage() {
 function ViewTransfer({ id, onClose }: { id: number; onClose: () => void }) {
   const doc = useQuery({ queryKey: ["transfer", id], queryFn: () => api<Transfer>(`/stock-transfers/${id}`) });
   const t = doc.data;
+  const canLoad = useSession().can("trips.manage");
 
   return (
     <Modal title={t ? `${t.number}: ${t.from_warehouse?.name} → ${t.to_warehouse?.name}` : "Transfer"} onClose={onClose}>
@@ -95,9 +96,37 @@ function ViewTransfer({ id, onClose }: { id: number; onClose: () => void }) {
               </li>
             ))}
           </ul>
+          {/*
+            Stock reaches the other branch on a van, so the branch would otherwise load the very same goods onto the
+            very same driver product by product. This puts the whole transfer on his van in one go.
+          */}
+          {canLoad && (t.van_loaded_at
+            ? <p className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink-soft">Already loaded onto a van salesman.</p>
+            : <LoadOntoVan transfer={t} onDone={onClose} />)}
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Hand a whole transfer to a van salesman, so he can sell it without it being ticked off item by item. */
+function LoadOntoVan({ transfer, onDone }: { transfer: Transfer; onDone: () => void }) {
+  const [rep, setRep] = useState("");
+  const qc = useQueryClient();
+  const reps = useQuery({ queryKey: ["reps", "for-transfer"], queryFn: () => api<{ data: { id: number; name: string }[] }>("/reps?per_page=100") });
+  const load = useMutation({
+    mutationFn: () => api(`/stock-transfers/${transfer.id}/load-van`, { method: "POST", body: { rep_id: Number(rep) } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["transfer"] }); void qc.invalidateQueries({ queryKey: ["trips"] }); onDone(); },
+  });
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); load.mutate(); }} className="space-y-3 rounded-xl border border-line p-3.5">
+      <p className="text-sm font-semibold">Load all of this onto a van salesman</p>
+      <SelectField label="Van salesman" value={rep} onChange={setRep} required
+        options={[{ value: "", label: reps.isLoading ? "Loading…" : "Choose…" }, ...(reps.data?.data ?? []).map((r) => ({ value: String(r.id), label: r.name }))]} />
+      {load.error && <p className="text-sm text-[#c23a3a]">{(load.error as Error).message}</p>}
+      <Button type="submit" busy={load.isPending} disabled={!rep}>Load the whole transfer</Button>
+    </form>
   );
 }
 

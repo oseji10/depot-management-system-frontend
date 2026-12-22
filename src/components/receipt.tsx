@@ -37,7 +37,7 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
         narrow roll. A fixed label column keeps each value next to the thing it answers.
       */}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-dashed border-line pt-3 text-xs text-ink-soft">
-        <dt>Customer</dt><dd className="font-medium text-ink">{sale.customer ? personName(sale.customer) : "Walk-in"}</dd>
+        <dt>Customer</dt><dd className="font-medium text-ink">{sale.customer ? personName(sale.customer) : "—"}</dd>
         {sale.customer && businessName(sale.customer) && <><dt>Business</dt><dd className="font-medium text-ink">{businessName(sale.customer)}</dd></>}
         {sale.customer?.phone && <><dt>Phone</dt><dd className="font-medium text-ink">{sale.customer.phone}</dd></>}
         {sale.customer?.address && <><dt className="shrink-0">Address</dt><dd className="font-medium text-ink">{sale.customer.address}</dd></>}
