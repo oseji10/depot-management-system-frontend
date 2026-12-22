@@ -131,6 +131,8 @@ export type ReceiptPdfInput = {
    * customer details reads straight down the left-hand side instead of being flung to both margins.
    */
   metaAlign?: "split" | "left";
+  /** "roll" (default) is the 80mm till slip; "a4" is the same document on a portrait A4 sheet. */
+  page?: "roll" | "a4";
   number: string;
   when: string;
   items: { name: string; detail: string; total: string }[];
@@ -143,7 +145,10 @@ export type ReceiptPdfInput = {
 
 /** A narrow one-page receipt (80 mm wide, as long as it needs to be), so it reads well in WhatsApp and prints on a till roll. */
 export function receiptPdf(r: ReceiptPdfInput, logo?: Logo | null): Blob {
-  const W2 = 227, M2 = 12, inner = W2 - 2 * M2;
+  // A till roll by default. "a4" lays the same document out on a full portrait sheet, for when it has to be filed
+  // or emailed rather than torn off a printer.
+  const A4 = r.page === "a4";
+  const W2 = A4 ? 595 : 227, M2 = A4 ? 48 : 12, inner = W2 - 2 * M2;
   type Op = { t: "text"; s: string; x: number; y: number; size: number; bold: boolean; align: "l" | "r" | "c" } | { t: "rule"; y: number; dashed?: boolean };
   const ops: Op[] = [];
   let y = M2;
@@ -225,7 +230,8 @@ export function receiptPdf(r: ReceiptPdfInput, logo?: Logo | null): Blob {
   if (r.note) { y += 3; put(r.note, 8, { bold: true }); }
   rule();
   put(r.footer ?? "Thank you for your patronage.", 8, { align: "c" });
-  const H2 = Math.ceil(y + M2);
+  // A roll is exactly as long as the slip; an A4 sheet is a sheet, however little is on it.
+  const H2 = A4 ? 842 : Math.ceil(y + M2);
 
   let c = "";
   const X = (op: Extract<Op, { t: "text" }>) => {

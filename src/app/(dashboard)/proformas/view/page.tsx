@@ -64,6 +64,28 @@ function ProformaPage() {
   // share sheet with the proforma as a PDF instead (Print, Save to Files, WhatsApp…). The PDF is made ahead, because the
   // share sheet only opens straight from the tap.
   const iosApp = useSyncExternalStore(noSubscribe, isIosHomeScreenApp, () => false);
+  // The same bank details the printed A4 page carries, for the A4 download only.
+  const banks = useQuery({ queryKey: ["pos-terminals", "available"], queryFn: () => api<{ accounts?: { bank_name?: string | null; account_name?: string | null; account_number?: string | null }[] }>("/pos-terminals/available") });
+  const [a4Error, setA4Error] = useState<string | null>(null);
+
+  /** The A4 copy as a PDF, downloaded or shared. Added alongside the existing buttons; none of them change. */
+  const a4Pdf = async () => {
+    setA4Error(null);
+    try {
+      const f = await proformaFile(p!, s.store, { a4: true, accounts: (banks.data?.accounts ?? []).filter((a) => a.account_number).slice(0, 3) });
+      if (typeof navigator.share === "function" && navigator.canShare?.({ files: [f] })) {
+        await navigator.share({ files: [f] });
+        return;
+      }
+      const url = URL.createObjectURL(f);
+      const a = document.createElement("a");
+      a.href = url; a.download = f.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      setA4Error(`${(e as Error).message || "The A4 PDF could not be made."} Tap again.`);
+    }
+  };
   const roll = useRoll();
   const pdf = useRef<File | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -128,17 +150,22 @@ function ProformaPage() {
           {p.converted_sale_id && <Link href={`/sales/view?id=${p.converted_sale_id}`} className="text-sm font-semibold text-[#f40009] hover:underline">Open the sale →</Link>}
           {actions}
           {iosApp ? (
-            <Button onClick={() => void sharePdf()} title="Opens the share sheet with the proforma as a PDF: Print, Save to Files or send it"><Svg d={ICON.print} /> Print or share PDF</Button>
+            <>
+              <Button onClick={() => void sharePdf()} title="Opens the share sheet with the proforma as a PDF: Print, Save to Files or send it"><Svg d={ICON.print} /> Print or share PDF</Button>
+              <Button variant="secondary" onClick={() => void a4Pdf()} title="The A4 copy, with bank details, as a PDF"><Svg d={ICON.print} /> A4 PDF</Button>
+            </>
           ) : (
             <>
               <RollPicker />
               <Button variant="secondary" onClick={printSlip} title={`A short receipt-style copy for the ${ROLL[roll].paper} till printer, without bank details`}><Svg d={ICON.print} /> Print {ROLL[roll].paper}</Button>
               <Button onClick={() => window.print()}><Svg d={ICON.print} /> Print A4</Button>
+              <Button variant="secondary" onClick={() => void a4Pdf()} title="The A4 copy, with bank details, as a PDF">Download A4 PDF</Button>
             </>
           )}
         </div>
       </div>
       {pdfError && <p role="alert" className="mx-auto mb-3 max-w-4xl rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a] print:hidden">{pdfError}</p>}
+      {a4Error && <p role="alert" className="mx-auto mb-3 max-w-4xl rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a] print:hidden">{a4Error}</p>}
       <div className={slip ? "print:hidden" : ""}><ProformaDocument p={p} /></div>
       {slip && <div className="hidden print:block"><ProformaSlip p={p} onLogoSettled={slipReady} /></div>}
 

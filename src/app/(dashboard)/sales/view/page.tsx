@@ -93,8 +93,12 @@ function SaleDetailPage() {
       )}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Stat label="Total" value={formatKobo(sale.total + (sale.deposit_total ?? 0))} tone="neutral"
-          note={((sale.deposit_total ?? 0) > 0 || sale.discount_total > 0 || returned > 0) && <>{(sale.deposit_total ?? 0) > 0 && <span className="block">includes {formatKobo(sale.deposit_total ?? 0)} container deposit</span>}{sale.discount_total > 0 && <span className="block">after {formatKobo(sale.discount_total)} discount</span>}{returned > 0 && <span className="block font-semibold text-[#c40008]">{formatKobo(returned)} returned · {formatKobo(sale.total - returned)} kept</span>}</>} />
+        {/*
+          Once goods have come back, the headline is what the customer actually kept. Showing the full charge with
+          the return tucked underneath had people reading 10,950 off a sale the customer had handed half of back on.
+        */}
+        <Stat label={returned > 0 ? "Total kept" : "Total"} value={formatKobo(sale.total - returned + (sale.deposit_total ?? 0))} tone="neutral"
+          note={((sale.deposit_total ?? 0) > 0 || sale.discount_total > 0 || returned > 0) && <>{returned > 0 && <span className="block font-semibold text-[#c40008]">{formatKobo(sale.total + (sale.deposit_total ?? 0))} charged, {formatKobo(returned)} returned</span>}{(sale.deposit_total ?? 0) > 0 && <span className="block">includes {formatKobo(sale.deposit_total ?? 0)} container deposit</span>}{sale.discount_total > 0 && <span className="block">after {formatKobo(sale.discount_total)} discount</span>}</>} />
         <Stat label="Paid" value={formatKobo(live ? sale.amount_paid : 0)} tone="red"
           note={paidBack > 0 ? <span className="block font-semibold">{formatKobo(paidBack)} paid back to the customer</span> : exchange > 0 ? <span className="block">{formatKobo(exchange)} kept as exchange credit</span> : undefined} />
         <Stat label="Still owed" value={formatKobo(sale.balance_due)} tone={sale.balance_due > 0 ? "amber" : "good"} />

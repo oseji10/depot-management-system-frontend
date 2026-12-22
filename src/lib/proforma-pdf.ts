@@ -6,6 +6,23 @@ import { isPieceName } from "./units";
 
 const naira = (k: number) => `N${formatAmount(k)}`;
 
+export type PayToAccount = { bank_name?: string | null; account_name?: string | null; account_number?: string | null };
+
+/**
+ * Where to pay, for the A4 copy only.
+ *
+ * The tablet's till-roll copy leaves bank details off on purpose, and that stays as it is. The A4 copy is the one
+ * that gets filed or emailed, so it carries them, the same as the printed A4 page does.
+ */
+function payInto(accounts: PayToAccount[]): string {
+  if (accounts.length === 0) return "";
+  const each = accounts
+    .map((a) => [a.bank_name, a.account_name, a.account_number].filter(Boolean).join(" - "))
+    .filter(Boolean);
+
+  return each.length === 0 ? "" : `Please pay into one of these accounts: ${each.join("; ")}.`;
+}
+
 /** "Coke 50cl · Crate" → ["Coke 50cl", "Crate"] (as the printed proforma shows it); a typed line has no unit. */
 function split(description: string): [string, string] {
   const text = description.replace(/(\S+) \1(?= · |$)/i, "$1");
@@ -21,7 +38,7 @@ function split(description: string): [string, string] {
  * notes and terms. The bank details on the printed A4 copy are left out here, as asked: this is the copy that goes
  * to the customer from a tablet.
  */
-export async function proformaFile(p: Proforma, store: StoreHead): Promise<File> {
+export async function proformaFile(p: Proforma, store: StoreHead, opts: { a4?: boolean; accounts?: PayToAccount[] } = {}): Promise<File> {
   const totals: { label: string; value: string; bold?: boolean }[] = [{ label: "Subtotal", value: naira(p.subtotal) }];
   if (p.discount > 0) totals.push({ label: "Discount", value: `-${naira(p.discount)}` });
   if (p.delivery_fee > 0) totals.push({ label: "Delivery", value: naira(p.delivery_fee) });
@@ -47,11 +64,12 @@ export async function proformaFile(p: Proforma, store: StoreHead): Promise<File>
       return { name: what, detail: `${l.quantity.toLocaleString("en-NG")}${unit ? ` ${unit}` : ""} x ${naira(l.unit_price)}`, total: naira(l.line_total) };
     }),
     totals,
-    note: note || undefined,
+    note: [note, opts.a4 ? payInto(opts.accounts ?? []) : ""].filter(Boolean).join("  ") || undefined,
     footer: `Thank you for your business and continued trust in ${store?.name ?? "us"}.`,
+    page: opts.a4 ? "a4" : "roll",
   }, await fetchLogo(store));
 
-  return new File([blob], `${p.number}.pdf`, { type: "application/pdf" });
+  return new File([blob], `${p.number}${opts.a4 ? "-A4" : ""}.pdf`, { type: "application/pdf" });
 }
 
 /** An iPhone or iPad running the app from its Home Screen: there the page cannot be printed, only shared. */

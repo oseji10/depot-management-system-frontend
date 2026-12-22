@@ -269,8 +269,8 @@ export type Transfer = {
   number: string;
   note: string | null;
   posted_at: string;
-  from_warehouse?: { id: number; name: string };
-  to_warehouse?: { id: number; name: string };
+  from_warehouse?: { id: number; name: string; branch_id?: number | null };
+  to_warehouse?: { id: number; name: string; branch_id?: number | null };
   creator?: { id: number; name: string };
   /** Set once the whole transfer has been put onto a van salesman. */
   van_loaded_at?: string | null;
@@ -645,6 +645,10 @@ export type Sale = {
   /** On the sales list: credit notes on this sale, and how many still owe the customer something. */
   returns_count?: number;
   open_credit_notes?: number;
+  /** Returns on this sale still waiting for a credit decision. */
+  awaiting_credit?: number;
+  /** Returns on this sale that actually produced a credit note. */
+  issued_credit_notes?: number;
 };
 
 export type SalesSummary = {
@@ -724,7 +728,8 @@ export type DashboardSummary = {
     outstanding: number;
     unpaid_orders: number;
     daily: { date: string; total: number; orders: number }[];
-    top_products: { product_id: number; name: string; units: number; revenue: number }[];
+    /** units is the count in base units; units_text writes it out in whole variations. */
+    top_products: { product_id: number; name: string; units: number; units_text?: string; revenue: number }[];
   } | null;
 };
 

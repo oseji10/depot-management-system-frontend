@@ -128,7 +128,18 @@ export default function SalesPage() {
               <td className="px-4 py-3.5">
                 <span className="flex flex-wrap gap-1">
                   {r.status === "void" ? <Badge tone="bad">Void</Badge> : <Badge tone={PAYMENT_TONE[r.payment_status]}>{PAYMENT_LABEL[r.payment_status]}</Badge>}
-                  {(r.returns_count ?? 0) > 0 && <Link href="/credit-notes"><Badge tone={(r.open_credit_notes ?? 0) > 0 ? "warn" : "neutral"}>{(r.open_credit_notes ?? 0) > 0 ? "Credit note open" : "Credit note"}</Badge></Link>}
+                  {/* Goods coming back is not the same as a credit note being issued: a return can be closed with
+                      nothing credited, and labelling that "Credit note" sent people looking for one that was never
+                      written. */}
+                  {(r.returns_count ?? 0) > 0 && (
+                    (r.awaiting_credit ?? 0) > 0
+                      ? <Link href="/returns"><Badge tone="warn">Credit not issued</Badge></Link>
+                      : (r.open_credit_notes ?? 0) > 0
+                        ? <Link href="/credit-notes"><Badge tone="warn">Credit note open</Badge></Link>
+                        : (r.issued_credit_notes ?? 0) > 0
+                          ? <Link href="/credit-notes"><Badge tone="neutral">Credit note</Badge></Link>
+                          : <Link href="/returns"><Badge tone="neutral">Returned</Badge></Link>
+                  )}
                 </span>
               </td>
               <td className="px-4 py-3.5 text-right"><Link href={`/sales/view?id=${r.id}`} className="text-sm font-semibold text-[#f40009] hover:underline">Open</Link></td>

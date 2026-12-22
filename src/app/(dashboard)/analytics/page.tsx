@@ -28,7 +28,7 @@ type Analytics = {
   by_weekday: { day: number; amount: number; count: number }[];
   by_hour: { hour: number; amount: number; count: number }[];
   by_branch: { id: number; name: string; amount: number; count: number; expenses: number }[];
-  products: { id: number; name: string; units: number; revenue: number; cost: number; profit: number }[];
+  products: { id: number; name: string; units: number; units_text?: string; revenue: number; cost: number; profit: number }[];
   profit_lines: { id: number; name: string; unit: string | null; quantity: number; cost_price: number; sell_price: number; cost: number; revenue: number; profit: number; discount: number; priced: boolean; costed_at: number; costed_total: number; carried_at: number | null; free_quantity: number }[];
   customers: { top: Cust[]; top_orders: Cust[]; on_file: number; buyers: number; returning: number; new_buyers: number; new_on_file: number; walk_in_sales: number; walk_in_amount: number };
   expenses_by_category: { name: string; amount: number; count: number }[];
@@ -282,11 +282,11 @@ export default function AnalyticsPage() {
               <ChartCard wide title="Items sold" value={T.units.toLocaleString("en-NG")} sub={dl("units")} table={{ head: ["Date", "Items sold"], rows: d.series.map((r) => [label(r.date, g), r.units]) }}>
                 <ColumnChart items={cols("units")} kind="count" name="Items sold" />
               </ChartCard>
-              <ChartCard title="Best sellers by revenue" sub="Top 10" table={{ head: ["Product", "Revenue", "Sold"], rows: d.products.map((p) => [p.name, formatKobo(p.revenue), p.units]) }}>
-                <RankBars items={d.products.slice(0, 10).map((p) => ({ label: p.name, value: p.revenue, note: `${p.units.toLocaleString("en-NG")} sold` }))} />
+              <ChartCard title="Best sellers by revenue" sub="Top 10" table={{ head: ["Product", "Revenue", "Sold"], rows: d.products.map((p) => [p.name, formatKobo(p.revenue), p.units_text ?? String(p.units)]) }}>
+                <RankBars items={d.products.slice(0, 10).map((p) => ({ label: p.name, value: p.revenue, note: `${p.units_text ?? p.units.toLocaleString("en-NG")} sold` }))} />
               </ChartCard>
-              <ChartCard title="Best sellers by quantity" sub="Counted the way they were sold (2 Larges = 2)" table={{ head: ["Product", "Sold"], rows: [...d.products].sort((a, b) => b.units - a.units).map((p) => [p.name, p.units]) }}>
-                <RankBars kind="count" items={[...d.products].sort((a, b) => b.units - a.units).slice(0, 10).map((p) => ({ label: p.name, value: p.units }))} />
+              <ChartCard title="Best sellers by quantity" sub="In whole variations, largest first" table={{ head: ["Product", "Sold"], rows: [...d.products].sort((a, b) => b.units - a.units).map((p) => [p.name, p.units_text ?? String(p.units)]) }}>
+                <RankBars kind="count" items={[...d.products].sort((a, b) => b.units - a.units).slice(0, 10).map((p) => ({ label: p.name, value: p.units, note: p.units_text }))} />
               </ChartCard>
               {!d.missing_cost && (
                 <ChartCard wide title="Most profitable products" sub="Revenue minus cost of goods" table={{ head: ["Product", "Profit", "Margin"], rows: [...d.products].sort((a, b) => b.profit - a.profit).map((p) => [p.name, formatKobo(p.profit), pctOf(p.profit, p.revenue)]) }}>

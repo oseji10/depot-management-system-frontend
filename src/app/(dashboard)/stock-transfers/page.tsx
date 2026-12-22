@@ -113,7 +113,14 @@ function ViewTransfer({ id, onClose }: { id: number; onClose: () => void }) {
 function LoadOntoVan({ transfer, onDone }: { transfer: Transfer; onDone: () => void }) {
   const [rep, setRep] = useState("");
   const qc = useQueryClient();
-  const reps = useQuery({ queryKey: ["reps", "for-transfer"], queryFn: () => api<{ data: { id: number; name: string }[] }>("/reps?per_page=100") });
+  // /reps answers with a plain list, not a paged envelope. Reading data off it gave an empty dropdown.
+  // Only salesmen in the branch the goods arrived at can be loaded from its warehouse.
+  const reps = useQuery({
+    queryKey: ["reps", "for-transfer", transfer.to_warehouse?.id],
+    queryFn: () => api<{ id: number; name: string; branch_id: number | null; van?: { name: string } | null }[]>("/reps"),
+  });
+  const branchId = transfer.to_warehouse?.branch_id ?? null;
+  const choices = (reps.data ?? []).filter((r) => branchId === null || r.branch_id === branchId);
   const load = useMutation({
     mutationFn: () => api(`/stock-transfers/${transfer.id}/load-van`, { method: "POST", body: { rep_id: Number(rep) } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["transfer"] }); void qc.invalidateQueries({ queryKey: ["trips"] }); onDone(); },
@@ -123,7 +130,8 @@ function LoadOntoVan({ transfer, onDone }: { transfer: Transfer; onDone: () => v
     <form onSubmit={(e) => { e.preventDefault(); load.mutate(); }} className="space-y-3 rounded-xl border border-line p-3.5">
       <p className="text-sm font-semibold">Load all of this onto a van salesman</p>
       <SelectField label="Van salesman" value={rep} onChange={setRep} required
-        options={[{ value: "", label: reps.isLoading ? "Loading…" : "Choose…" }, ...(reps.data?.data ?? []).map((r) => ({ value: String(r.id), label: r.name }))]} />
+        options={[{ value: "", label: reps.isLoading ? "Loading…" : choices.length === 0 ? "No van salesman in that branch" : "Choose…" },
+          ...choices.map((r) => ({ value: String(r.id), label: r.van?.name ? `${r.name} · ${r.van.name}` : r.name }))]} />
       {load.error && <p className="text-sm text-[#c23a3a]">{(load.error as Error).message}</p>}
       <Button type="submit" busy={load.isPending} disabled={!rep}>Load the whole transfer</Button>
     </form>
