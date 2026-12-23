@@ -10,6 +10,7 @@ import { useSession } from "../../../../hooks/session";
 import { ApiError, api } from "../../../../lib/api";
 import { formatDateTime, formatKobo, koboToInput, nairaToKobo } from "../../../../lib/format";
 import { CHANNEL_LABEL, METHOD_PAY_LABEL, PAYMENT_LABEL, PAYMENT_TONE } from "../../../../lib/status";
+import { keptLines } from "../../../../lib/sale-returns";
 import type { ReturnableLine, Sale, TerminalChoice, TransferAccount } from "../../../../lib/types";
 import { terminalOf } from "../../../../components/terminal-select";
 import { ReceiptShareButton } from "../../../../components/receipt-share-button";
@@ -101,7 +102,7 @@ function SaleDetailPage() {
           note={((sale.deposit_total ?? 0) > 0 || sale.discount_total > 0 || returned > 0) && <>{returned > 0 && <span className="block font-semibold text-[#c40008]">{formatKobo(sale.total + (sale.deposit_total ?? 0))} charged, {formatKobo(returned)} returned</span>}{(sale.deposit_total ?? 0) > 0 && <span className="block">includes {formatKobo(sale.deposit_total ?? 0)} container deposit</span>}{sale.discount_total > 0 && <span className="block">after {formatKobo(sale.discount_total)} discount</span>}</>} />
         <Stat label="Paid" value={formatKobo(live ? sale.amount_paid : 0)} tone="red"
           note={paidBack > 0 ? <span className="block font-semibold">{formatKobo(paidBack)} paid back to the customer</span> : exchange > 0 ? <span className="block">{formatKobo(exchange)} kept as exchange credit</span> : undefined} />
-        <Stat label="Still owed" value={formatKobo(sale.balance_due)} tone={sale.balance_due > 0 ? "amber" : "good"} />
+        <Stat label="Still to pay" value={formatKobo(sale.balance_due)} tone={sale.balance_due > 0 ? "amber" : "good"} />
       </div>
 
       <TableCard min="36rem">
@@ -114,7 +115,8 @@ function SaleDetailPage() {
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {sale.lines?.map((l) => (
+          {/* What the customer kept. A line handed back belongs under Returns below, not here as though it went out. */}
+          {keptLines(sale).map((l) => (
             <tr key={l.id}>
               <td className="px-5 py-3.5"><span className="font-semibold">{l.product?.name}</span><span className="block text-xs text-ink-soft">{unitLabel(l.unit?.name)}</span></td>
               <td className="px-4 py-3.5 text-right">{l.quantity}</td>
@@ -241,7 +243,8 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
     <Modal title={`Return items from ${sale.number}`} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); run.mutate(); }} className="space-y-4">
         <div className="space-y-2">
-          {rows.map((l) => (
+          {/* A line already back in full has nothing left to return, so it is not offered again. */}
+          {rows.filter((l) => l.left > 0).map((l) => (
             <div key={l.sale_line_id} className="flex items-center justify-between gap-3 text-sm">
               <div><span className="font-semibold">{l.product}</span><span className="block text-xs text-ink-soft">{unitLabel(l.unit) ? `${l.unit} · ` : ""}{l.left} left of {l.sold} · {formatKobo(l.unit_price)} each</span></div>
               <input aria-label={`Quantity of ${l.product} to return`} type="number" min={0} max={l.left} disabled={l.left === 0} value={qty[l.sale_line_id] ?? ""} onChange={(e) => setQty({ ...qty, [l.sale_line_id]: e.target.value })} className="w-20 rounded-xl border border-line px-3 py-2 text-right" placeholder="0" />

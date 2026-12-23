@@ -116,7 +116,7 @@ export default function StaffPerformancePage() {
         <Stat label="Total sales" value={T ? formatKobo(T.sales) : "…"} delta={d ? <Delta now={T!.sales} before={d.previous.sales} /> : undefined} />
         <Stat label="Orders" value={T ? T.orders.toLocaleString("en-NG") : "…"} delta={d ? <Delta now={T!.orders} before={d.previous.orders} /> : undefined} />
         <Stat label="Staff who sold" value={T ? String(T.staff) : "…"} hint={T && T.staff ? `${formatKobo(Math.round(T.sales / T.staff))} each on average` : undefined} />
-        <Stat label="Still owed" value={T ? formatKobo(T.credit) : "…"} tone={T && T.credit > 0 ? "amber" : "neutral"} hint={T ? `${formatKobo(T.collected)} collected` : undefined} />
+        <Stat label="Still to pay" value={T ? formatKobo(T.credit) : "…"} tone={T && T.credit > 0 ? "amber" : "neutral"} hint={T ? `${formatKobo(T.collected)} collected` : undefined} />
       </div>
 
       {d && d.staff.length > 0 && (
@@ -137,7 +137,7 @@ export default function StaffPerformancePage() {
             <th scope="col" className={`${thClass} text-right`}>vs before</th>
             <th scope="col" className={`${thClass} text-right`}>Average order</th>
             <th scope="col" className={`${thClass} text-right`}>Per day worked</th>
-            <th scope="col" className={`${thClass} text-right`}>Still owed</th>
+            <th scope="col" className={`${thClass} text-right`}>Still to pay</th>
             <th scope="col" className={`${thClass} text-right`}>Gross profit</th>
             <th><span className="sr-only">Products</span></th>
           </tr>

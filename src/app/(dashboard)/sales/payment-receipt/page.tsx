@@ -32,7 +32,7 @@ function PaymentReceipt() {
             {p.reference && <div className="flex justify-between"><dt className="text-ink-soft">Reference</dt><dd>{p.reference}</dd></div>}
             <div className="flex justify-between"><dt className="text-ink-soft">For sale</dt><dd className="font-mono">{s.number}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-soft">Received by</dt><dd>{p.receiver?.name}</dd></div>
-            <div className="flex justify-between border-t border-line pt-1 font-semibold"><dt>Still owed on this sale</dt><dd>{formatKobo(owedAfter)}</dd></div>
+            <div className="flex justify-between border-t border-line pt-1 font-semibold"><dt>Still to pay on this sale</dt><dd>{formatKobo(owedAfter)}</dd></div>
           </dl>
           <p className="mt-8 text-xs text-ink-soft">Thank you.</p>
         </>

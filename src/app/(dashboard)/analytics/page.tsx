@@ -214,7 +214,7 @@ export default function AnalyticsPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Stat label="Money collected" value={formatKobo(T.collected)} delta={dl("collected")} tone="good" hint={`${d.transactions.total} payment${d.transactions.total === 1 ? "" : "s"} received`} />
-                <Stat label="Still owed from these sales" value={formatKobo(T.owed)} delta={dl("owed", false)} tone="amber" />
+                <Stat label="Still to pay from these sales" value={formatKobo(T.owed)} delta={dl("owed", false)} tone="amber" />
                 <Stat label="Owed to you, all time" value={formatKobo(d.receivables.amount)} tone="rose" hint={`${d.receivables.customers} customers · ${d.receivables.sales} sales`} />
                 <Stat label="Returns" value={formatKobo(T.returns)} delta={dl("returns", false)} tone="blue" hint={`${T.return_count} return${T.return_count === 1 ? "" : "s"}`} />
               </div>

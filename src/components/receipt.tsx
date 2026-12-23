@@ -83,7 +83,7 @@ export function Receipt({ sale, storeName, change = 0, onLogoSettled }: { sale: 
         {/* Goods came back and nothing has been paid out or credited for them yet, so the customer is still owed. */}
         {owedBack > 0 && <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Returned to customer</dt><dd>{formatKobo(owedBack)}</dd></div>}
         {sale.balance_due > 0 && sale.status === "completed" && (
-          <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Balance owed</dt><dd>{formatKobo(sale.balance_due)}</dd></div>
+          <div className="flex justify-between font-bold text-[#c23a3a]"><dt>Still to pay</dt><dd>{formatKobo(sale.balance_due)}</dd></div>
         )}
       </dl>
 
