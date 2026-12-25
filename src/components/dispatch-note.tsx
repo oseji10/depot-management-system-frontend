@@ -6,6 +6,16 @@ import { formatDateTime } from "../lib/format";
 import { printSheet, ROLL, useRoll } from "../lib/paper";
 import type { TripReport } from "../lib/types";
 import { tripQty } from "../lib/units";
+
+/**
+ * How wide the gate pass is set, against the strip the roll can print.
+ *
+ * A printer keeps a sliver of its own at each edge beyond the strip it advertises, and on the gate pass that sliver
+ * was eating the tick boxes and the ends of the longer quantities. The pass gives up a couple of millimetres on
+ * each side and is centred in what is left; nothing else printed on the roll is touched, and the pass has width to
+ * spare because its item names are short.
+ */
+const GATE_PASS_WIDTH: Record<string, string> = { "80": "68mm", "58": "44mm" };
 import { BusinessHeader } from "./business-header";
 import { RollPicker } from "./roll-picker";
 import { Button, ICON, Svg } from "./ui";
@@ -50,7 +60,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         html, body { height: auto !important; background: #fff !important; }
         body > * { display: none !important; }
         body > .gate-pass-sheet { display: block !important; position: static !important; inset: auto !important; padding: 0 !important; background: none !important; overflow: visible !important; }
-        .dispatch-note { width: ${small ? ROLL[roll].print : "100%"} !important; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; ${small ? `font-size: ${ROLL[roll].font} !important;` : ""} }
+        .dispatch-note { width: ${small ? GATE_PASS_WIDTH[roll] : "100%"} !important; max-width: none !important; margin: 0 auto !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; ${small ? `font-size: ${ROLL[roll].font} !important;` : ""} }
         .dispatch-note * { color: #000 !important; border-color: #888 !important; }
         /* Nothing after the last line may spill onto a second sheet. */
         .dispatch-note, .dispatch-note > * { break-inside: auto; }
@@ -62,6 +72,15 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         goods is for the pass to be short. Nothing is dropped, only the air between the lines.
       */
       .dispatch-roll { line-height: 1.2; }
+      /*
+        The tick box is the last thing on the line and was the first thing lost: printers keep a little of the
+        right-hand edge for themselves, and whatever the quantity ran to got pushed into it. The box now has a
+        column of its own that nothing can push, and the quantity wraps within what is left instead of running
+        past the paper. The item column gives up the width, because there is room to spare on that side.
+      */
+      .dispatch-roll table { table-layout: fixed !important; }
+      .dispatch-roll th:last-child, .dispatch-roll td:last-child { width: 4mm !important; padding-right: 0 !important; }
+      .dispatch-roll th:nth-last-child(2), .dispatch-roll td:nth-last-child(2) { width: 40% !important; padding-right: 1mm !important; overflow-wrap: break-word; }
       .dispatch-roll img { max-height: 30px !important; }
       .dispatch-roll header { padding-bottom: 4px !important; }
       .dispatch-roll header p, .dispatch-roll header div { margin-top: 0 !important; margin-bottom: 0 !important; }
