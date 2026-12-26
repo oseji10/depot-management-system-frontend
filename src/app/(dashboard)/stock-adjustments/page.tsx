@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { emptyLine, LinesEditor, toBaseQty, type StockLine } from "../../../components/lines-editor";
 import { Badge, Button, Field, Modal, PageHeader, SelectField, TableLoading } from "../../../components/ui";
 import { useOptions } from "../../../hooks/options";
@@ -239,6 +239,8 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
   // No cost is asked: stock added is valued at its average cost, else the product's cost price.
   const complete = !!warehouseId && lines.every((l) => l.product && toBaseQty(l) > 0);
 
+  const sending = useRef(false);
+
   const save = useMutation({
     mutationFn: () => {
       // A correction says per line whether it adds or removes; every other reason goes one way.
@@ -259,7 +261,22 @@ function NewAdjustment({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="New stock adjustment" onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); setErrors({}); setFormError(null); save.mutate(); }} className="space-y-4">
+      {/*
+        The button disables itself once the mutation is in flight, but that takes a render — two clicks landing in
+        the same tick both got through, and the depot raised the same write-off twice. The latch shuts on the first
+        one, before React has had to do anything.
+      */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (sending.current) return;
+          sending.current = true;
+          setErrors({});
+          setFormError(null);
+          save.mutate(undefined, { onSettled: () => { sending.current = false; } });
+        }}
+        className="space-y-4"
+      >
         {draft.restoredAt && (
           <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
             <span>Continued from your draft of {formatDateTime(new Date(draft.restoredAt).toISOString())}.</span>

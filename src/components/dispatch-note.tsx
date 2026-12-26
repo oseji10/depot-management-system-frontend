@@ -75,11 +75,12 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
       /*
         The tick box is the last thing on the line and was the first thing lost: printers keep a little of the
         right-hand edge for themselves, and whatever the quantity ran to got pushed into it. The box now has a
-        column of its own that nothing can push, and the quantity wraps within what is left instead of running
-        past the paper. The item column gives up the width, because there is room to spare on that side.
+        column of its own that nothing can push, and sits a further 3mm inside it, so it survives a printer that
+        keeps more of the edge than the roll admits to. The quantity wraps within what is left instead of running
+        past the paper, and the item column gives up the width, because there is room to spare on that side.
       */
       .dispatch-roll table { table-layout: fixed !important; }
-      .dispatch-roll th:last-child, .dispatch-roll td:last-child { width: 4mm !important; padding-right: 0 !important; }
+      .dispatch-roll th:last-child, .dispatch-roll td:last-child { width: 7mm !important; padding-right: 3mm !important; }
       .dispatch-roll th:nth-last-child(2), .dispatch-roll td:nth-last-child(2) { width: 40% !important; padding-right: 1mm !important; overflow-wrap: break-word; }
       .dispatch-roll img { max-height: 30px !important; }
       .dispatch-roll header { padding-bottom: 4px !important; }
