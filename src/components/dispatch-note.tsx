@@ -10,12 +10,13 @@ import { tripQty } from "../lib/units";
 /**
  * How wide the gate pass is set, against the strip the roll can print.
  *
- * A printer keeps a sliver of its own at each edge beyond the strip it advertises, and on the gate pass that sliver
- * was eating the tick boxes and the ends of the longer quantities. The pass gives up a couple of millimetres on
- * each side and is centred in what is left; nothing else printed on the roll is touched, and the pass has width to
- * spare because its item names are short.
+ * Measured from what the depot's printer actually does rather than from what the roll claims. Printing from the
+ * very left edge has never lost anything, but the right-hand few millimetres are not there: at 72mm the tick boxes
+ * were cut, at 71mm they came out whole, and header lines reaching 74mm were still losing their last letters. So
+ * the pass starts at the left edge and stops well short on the right. Nothing else printed on the roll is touched,
+ * and the pass can spare the width because its item names are short.
  */
-const GATE_PASS_WIDTH: Record<string, string> = { "80": "68mm", "58": "44mm" };
+const GATE_PASS_WIDTH: Record<string, string> = { "80": "66mm", "58": "42mm" };
 import { BusinessHeader } from "./business-header";
 import { RollPicker } from "./roll-picker";
 import { Button, ICON, Svg } from "./ui";
@@ -60,7 +61,7 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         html, body { height: auto !important; background: #fff !important; }
         body > * { display: none !important; }
         body > .gate-pass-sheet { display: block !important; position: static !important; inset: auto !important; padding: 0 !important; background: none !important; overflow: visible !important; }
-        .dispatch-note { width: ${small ? GATE_PASS_WIDTH[roll] : "100%"} !important; max-width: none !important; margin: 0 auto !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; ${small ? `font-size: ${ROLL[roll].font} !important;` : ""} }
+        .dispatch-note { width: ${small ? GATE_PASS_WIDTH[roll] : "100%"} !important; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; ${small ? `font-size: ${ROLL[roll].font} !important;` : ""} }
         .dispatch-note * { color: #000 !important; border-color: #888 !important; }
         /* Nothing after the last line may spill onto a second sheet. */
         .dispatch-note, .dispatch-note > * { break-inside: auto; }
@@ -79,6 +80,16 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
         keeps more of the edge than the roll admits to. The quantity wraps within what is left instead of running
         past the paper, and the item column gives up the width, because there is room to spare on that side.
       */
+      /*
+        The lines above the items — driver, van, trip, who released it — put the label on the left and the value on
+        the right. A flex item will not shrink below its own text by default, so a long name like "ARAGHA FRIDAY
+        SUNDAY's van" pushed itself off the side of the paper instead of wrapping. Letting the value shrink makes it
+        wrap inside the slip, and the label keeps its own width so the two never collide.
+      */
+      .dispatch-roll dl > div { align-items: flex-start !important; }
+      .dispatch-roll dl dt { flex: 0 0 auto !important; max-width: 45% !important; }
+      .dispatch-roll dl dd { min-width: 0 !important; overflow-wrap: anywhere !important; }
+
       .dispatch-roll table { table-layout: fixed !important; }
       .dispatch-roll th:last-child, .dispatch-roll td:last-child { width: 7mm !important; padding-right: 3mm !important; }
       .dispatch-roll th:nth-last-child(2), .dispatch-roll td:nth-last-child(2) { width: 40% !important; padding-right: 1mm !important; overflow-wrap: break-word; }

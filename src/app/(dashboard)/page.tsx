@@ -47,8 +47,10 @@ function ManagerDashboard() {
     { label: "Stores", value: data?.stores, href: "/stores", show: s.isPlatform },
     { label: "Branches", value: data?.branches, href: "/branches", show: s.can("branches.view") },
     { label: "Warehouses", value: data?.warehouses, href: "/warehouses", show: s.can("warehouses.view") },
-    // Vans are warehouses in the books but not on the shop floor, so they are counted on their own.
-    { label: "Vans", value: data?.vans, href: "/field/vans", show: s.can("warehouses.view") },
+    // Vans are warehouses in the books but not on the shop floor, so they are counted on their own. They are not
+    // managed with the depot's warehouses either: a van is one man's load for the day, so the tile opens the van
+    // salesmen, where each van sits against the person driving it.
+    { label: "Vans", value: data?.vans, href: "/field", show: s.can("warehouses.view") },
     { label: "Active users", value: data?.users, href: "/users", show: s.can("users.view") },
   ].filter((t) => t.show);
 
