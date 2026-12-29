@@ -17,6 +17,15 @@ import { tripQty } from "../lib/units";
  * and the pass can spare the width because its item names are short.
  */
 const GATE_PASS_WIDTH: Record<string, string> = { "80": "66mm", "58": "42mm" };
+
+/**
+ * The tick-box column, and the line every other thing on the slip is kept inside.
+ *
+ * The boxes are the one part of this gate pass that has come back whole from the depot's printer every time, so
+ * they are the yardstick: anything that stops where this column starts has stopped further in than a box that
+ * printed, whatever the printer is really doing with the right-hand edge.
+ */
+const TICK_COLUMN = "7mm";
 import { BusinessHeader } from "./business-header";
 import { RollPicker } from "./roll-picker";
 import { Button, ICON, Svg } from "./ui";
@@ -82,18 +91,26 @@ export function DispatchNote({ report, load, onClose, justIssued = false }: { re
       */
       /*
         The lines above the items — driver, van, trip, who released it — put the label on the left and the value on
-        the right. A flex item will not shrink below its own text by default, so a long name like "ARAGHA FRIDAY
-        SUNDAY's van" pushed itself off the side of the paper instead of wrapping. Letting the value shrink makes it
-        wrap inside the slip, and the label keeps its own width so the two never collide.
+        the right, and the value was the thing coming back cut off the printer.
+        
+        Rather than guess again at where this printer stops, the header is tied to the one thing every printout has
+        kept: the tick boxes. The values now stop where the tick column starts, so they end further inside the paper
+        than the boxes do. Any printer that manages to print a tick box has already printed past where these lines
+        end. Letting the value shrink (min-width: 0) is what lets it wrap there instead of running on.
       */
       .dispatch-roll dl > div { align-items: flex-start !important; }
-      .dispatch-roll dl dt { flex: 0 0 auto !important; max-width: 45% !important; }
-      .dispatch-roll dl dd { min-width: 0 !important; overflow-wrap: anywhere !important; }
+      .dispatch-roll dl dt { flex: 0 0 auto !important; max-width: 42% !important; }
+      .dispatch-roll dl dd {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        padding-right: ${TICK_COLUMN} !important;
+        overflow-wrap: anywhere !important;
+      }
 
       .dispatch-roll table { table-layout: fixed !important; }
-      .dispatch-roll th:last-child, .dispatch-roll td:last-child { width: 7mm !important; padding-right: 3mm !important; }
+      .dispatch-roll th:last-child, .dispatch-roll td:last-child { width: ${TICK_COLUMN} !important; padding-right: 3mm !important; }
       .dispatch-roll th:nth-last-child(2), .dispatch-roll td:nth-last-child(2) { width: 40% !important; padding-right: 1mm !important; overflow-wrap: break-word; }
-      .dispatch-roll img { max-height: 30px !important; }
+      .dispatch-roll img { max-height: 56px !important; }
       .dispatch-roll header { padding-bottom: 4px !important; }
       .dispatch-roll header p, .dispatch-roll header div { margin-top: 0 !important; margin-bottom: 0 !important; }
       .dispatch-roll dl { margin-top: 4px !important; row-gap: 0 !important; }

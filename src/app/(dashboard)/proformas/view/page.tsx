@@ -151,8 +151,13 @@ function ProformaPage() {
           {actions}
           {iosApp ? (
             <>
-              <Button onClick={() => void sharePdf()} title="Opens the share sheet with the proforma as a PDF: Print, Save to Files or send it"><Svg d={ICON.print} /> Print or share PDF</Button>
-              <Button variant="secondary" onClick={() => void a4Pdf()} title="The A4 copy, with bank details, as a PDF"><Svg d={ICON.print} /> A4 PDF</Button>
+              {/*
+                The A4 copy leads on the tablet. Both buttons opened the same share sheet, and the one in front was
+                the short till copy, so that is what kept reaching customers — the full invoice with the bank
+                details on it was the quieter of the two. They now say which is which.
+              */}
+              <Button onClick={() => void a4Pdf()} title="The full A4 invoice, with bank details: Print, Save to Files or send it"><Svg d={ICON.print} /> A4 invoice PDF</Button>
+              <Button variant="secondary" onClick={() => void sharePdf()} title="The short till-receipt copy, without bank details"><Svg d={ICON.print} /> Receipt PDF</Button>
             </>
           ) : (
             <>
