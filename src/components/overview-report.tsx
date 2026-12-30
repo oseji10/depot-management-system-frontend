@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { ImprestOutModal } from "./imprest-out-modal";
 import { api } from "../lib/api";
 import { formatDate, formatKobo } from "../lib/format";
 import { BarChart, Card, ErrorNote, Stat, filterClass } from "./ui";
@@ -63,8 +62,7 @@ function Rows({ rows, empty }: { rows: { label: ReactNode; value: ReactNode; sub
 }
 
 export function OverviewReport() {
-  const [imprest, setImprest] = useState(false);
-  // The breakdown reads the imprest records, so only offer it to someone allowed to see them.
+  // The breakdown lives on its own page now, so the card points there rather than opening a window on top.
   const canSeeImprest = useSession().can("imprest.view");
   const [preset, setPreset] = useState<keyof typeof PRESETS | "custom">("month");
   const [range, setRange] = useState<string[]>(PRESETS.month());
@@ -76,7 +74,6 @@ export function OverviewReport() {
 
   return (
     <div className="space-y-8">
-      {imprest && <ImprestOutModal onClose={() => setImprest(false)} />}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-sm print:hidden">
         {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => (
           <button key={k} type="button" onClick={() => { setPreset(k); setRange(PRESETS[k]()); }}
@@ -184,11 +181,10 @@ export function OverviewReport() {
                 <Stat label="Vehicles" value={n(d.fleet.vehicles)} note={`${n(d.fleet.available)} available · ${n(d.fleet.in_workshop)} in workshop`} href="/vehicles" />
                 <Stat label="Papers expired" value={n(d.fleet.docs_expired)} tone={d.fleet.docs_expired ? "rose" : "green"} note={`${n(d.fleet.docs_soon)} expiring within 30 days`} href="/vehicles" />
                 {/* The figure alone only raises the question "out with whom?", so the card opens the answer. */}
-                {/* The figure alone only raises the question "out with whom?", so the card opens the answer. It opens
-                    at nought too: "nobody is holding anything" is an answer worth being able to check. */}
+                {/* The figure alone only raises the question "out with whom?", so the card leads to the answer. */}
                 <Stat label="Imprest out with drivers" value={formatKobo(d.fleet.imprest_issued)} tone="amber"
                   action={canSeeImprest ? "See who is holding it" : undefined}
-                  onClick={canSeeImprest ? () => setImprest(true) : undefined} />
+                  href={canSeeImprest ? "/imprest" : undefined} />
                 {d.fleet.fuel_vouchers_out !== null && <Stat label="Fuel issued this month" value={formatKobo(d.fleet.fuel_vouchers_out)} tone="amber" href="/fuel" />}
               </div>
             </Section>

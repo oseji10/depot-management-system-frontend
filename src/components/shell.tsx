@@ -155,6 +155,7 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
         { href: "/targets", label: "Sales targets", icon: "reports", show: !isRep && s.can("targets.view") },
         { href: "/vehicles", label: "Vehicles", icon: "van", show: !isRep && s.can("vehicles.view") },
         { href: "/fuel", label: "Fuel stations & vouchers", icon: "van", show: !isRep && s.can("fuel.view") },
+        { href: "/imprest", label: "Imprest", icon: "expenses", show: !isRep && s.can("imprest.view") },
       ],
     },
     {
