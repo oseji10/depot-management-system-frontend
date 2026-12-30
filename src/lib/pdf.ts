@@ -274,3 +274,257 @@ function helvWidth(s: string, size: number, bold: boolean): number {
   for (const ch of s) { const c = ch.charCodeAt(0); w += (c >= 32 && c <= 126 ? t[c - 32] : 556); }
   return (w * size) / 1000;
 }
+
+export type InvoicePdfInput = {
+  business: { name: string; lines: string[] };
+  /** The big heading, set over two lines if it has two words ("PROFORMA INVOICE"). */
+  title: string;
+  /** The short facts beside the heading: number, currency, how many lines. */
+  facts: [string, string][];
+  billTo: { heading: string; name: string; lines: string[] };
+  summary: { heading: string; rows: [string, string][]; note?: string };
+  columns: { head: string; width: number; right?: boolean }[];
+  rows: string[][];
+  totals: { label: string; value: string; strong?: boolean }[];
+  /** Where to pay: one bordered card per account. */
+  pay?: { heading: string; caption?: string; cards: { title: string; rows: [string, string][] }[]; note?: string };
+  footer?: string;
+  reference?: string;
+};
+
+/**
+ * A full A4 invoice, laid out the way the document on screen is.
+ *
+ * The A4 copy used to be the till-slip writer pointed at a bigger sheet: a narrow column of dashed rules marooned
+ * at the top of an empty page. It is the copy customers are sent and file, so it is set out properly here — the
+ * letterhead across the top, who it is for and what it comes to side by side, a ruled table, and the bank details
+ * in their own boxes at the foot.
+ *
+ * The table carries on over as many sheets as it needs, repeating its headings, so a long quote is never cut.
+ */
+export function invoicePdf(v: InvoicePdfInput, logo?: Logo | null): Blob {
+  const W2 = 595, H2 = 842, M2 = 44, inner = W2 - 2 * M2;
+  const INK = 0.13, SOFT = 0.42, LINE = 0.8, BAR = 0.17;
+
+  type Op =
+    | { t: "text"; s: string; x: number; y: number; size: number; bold: boolean; align: "l" | "r"; g: number }
+    | { t: "rect"; x: number; y: number; w: number; h: number; fill?: number; stroke?: number }
+    | { t: "rule"; x: number; w: number; y: number; g: number };
+
+  const pages: Op[][] = [];
+  let ops: Op[] = [];
+  let y = M2;
+
+  const wrap = (s: string, size: number, width: number, bold = false) => {
+    const fits = (t: string) => helvWidth(t, size, bold) <= width;
+    const words = plain(s).split(/\s+/).filter(Boolean);
+    const rows: string[] = [];
+    let cur = "";
+    for (let w of words) {
+      if (cur && !fits(`${cur} ${w}`)) { rows.push(cur); cur = ""; }
+      while (!fits(w) && w.length > 1) { let n = w.length - 1; while (n > 1 && !fits(w.slice(0, n))) n--; rows.push(w.slice(0, n)); w = w.slice(n); }
+      cur = cur ? `${cur} ${w}` : w;
+    }
+    if (cur) rows.push(cur);
+    return rows.length ? rows : [""];
+  };
+  const text = (s: string, x: number, at: number, size: number, o: { bold?: boolean; align?: "l" | "r"; g?: number } = {}) =>
+    ops.push({ t: "text", s: plain(s), x, y: at, size, bold: !!o.bold, align: o.align ?? "l", g: o.g ?? INK });
+  /** A block of wrapped text from `at` downwards; returns the height it used. */
+  const block = (s: string, x: number, at: number, size: number, width: number,
+    o: { bold?: boolean; g?: number; lead?: number; align?: "l" | "r" } = {}) => {
+    const rows = wrap(s, size, width, o.bold);
+    const lead = o.lead ?? size + 3.5;
+    rows.forEach((row, i) => text(row, x, at + size + i * lead, size, o));
+    return rows.length * lead;
+  };
+
+  // ---- letterhead -------------------------------------------------------------------------------------------
+  let logoW = 0, logoH = 0;
+  if (logo) { const k = Math.min(64 / logo.h, 120 / logo.w); logoW = logo.w * k; logoH = logo.h * k; }
+  const headTop = y;
+  if (logo) y += logoH + 10;
+  y += block(v.business.name, M2, y, 13, inner * 0.48, { bold: true });
+  y += 2;
+  v.business.lines.forEach((l) => { y += block(l, M2, y, 8.5, inner * 0.48, { g: SOFT }); });
+  const leftBottom = y;
+
+  // The heading sits to the right of the letterhead, against a heavy rule.
+  const rx = M2 + inner * 0.55;
+  let ry = headTop + 4;
+  ops.push({ t: "rect", x: rx - 12, y: ry, w: 3, h: 44, fill: BAR });
+  v.title.split(" ").forEach((word, i) => text(word, rx, ry + 18 + i * 20, 19, { bold: true }));
+  ry += v.title.includes(" ") ? 52 : 32;
+  v.facts.forEach(([a, b]) => {
+    text(`${a} :`, rx, ry + 9, 8.5, { g: SOFT });
+    text(b, rx + 92, ry + 9, 8.5, { bold: true });
+    ry += 13;
+  });
+
+  y = Math.max(leftBottom, ry) + 16;
+
+  // ---- who it is for, and what it comes to ------------------------------------------------------------------
+  const boxW = (inner - 14) / 2, boxTop = y;
+  const billLines = [v.billTo.name, ...v.billTo.lines];
+  let bh = 12;
+  billLines.forEach((l, i) => { bh += wrap(l, i === 0 ? 10 : 8.5, boxW - 24, i === 0).length * (i === 0 ? 14 : 12); });
+  let sh = 12;
+  v.summary.rows.forEach(() => { sh += 14; });
+  if (v.summary.note) sh += wrap(v.summary.note, 7.5, boxW - 24, false).length * 11;
+  const boxH = Math.max(bh, sh) + 34;
+
+  [[M2, v.billTo.heading], [M2 + boxW + 14, v.summary.heading]].forEach(([bx, heading]) => {
+    ops.push({ t: "rect", x: bx as number, y: boxTop, w: boxW, h: boxH, stroke: LINE });
+    text(heading as string, (bx as number) + 12, boxTop + 18, 8, { bold: true, g: SOFT });
+  });
+
+  let by = boxTop + 26;
+  billLines.forEach((l, i) => { by += block(l, M2 + 12, by, i === 0 ? 10 : 8.5, boxW - 24, { bold: i === 0, g: i === 0 ? INK : SOFT }); });
+
+  let sy = boxTop + 26;
+  v.summary.rows.forEach(([a, b]) => {
+    text(a, M2 + boxW + 26, sy + 10, 8.5, { g: SOFT });
+    text(b, M2 + boxW + 26 + 62, sy + 10, 9.5, { bold: true });
+    sy += 14;
+  });
+  if (v.summary.note) sy += block(v.summary.note, M2 + boxW + 26, sy + 2, 7.5, boxW - 24, { g: SOFT });
+
+  y = boxTop + boxH + 20;
+
+  // ---- the lines --------------------------------------------------------------------------------------------
+  const total = v.columns.reduce((a, c) => a + c.width, 0);
+  const cw = v.columns.map((c) => (c.width / total) * inner);
+  const cx = cw.map((_, i) => M2 + cw.slice(0, i).reduce((a, b) => a + b, 0));
+  const PAD = 8;
+
+  const headRow = () => {
+    ops.push({ t: "rect", x: M2, y, w: inner, h: 22, fill: BAR });
+    v.columns.forEach((c, i) => text(c.head, c.right ? cx[i] + cw[i] - PAD : cx[i] + PAD, y + 14.5, 7.5,
+      { bold: true, align: c.right ? "r" : "l", g: 1 }));
+    y += 22;
+  };
+  headRow();
+
+  const FOOT_ROOM = 120;
+  v.rows.forEach((row) => {
+    const hs = row.map((cell, i) => wrap(cell, 8.5, cw[i] - PAD * 2).length);
+    const h = Math.max(...hs) * 12 + 8;
+
+    if (y + h > H2 - M2 - FOOT_ROOM) {
+      pages.push(ops); ops = []; y = M2; headRow();
+    }
+
+    row.forEach((cell, i) => {
+      const c = v.columns[i];
+      block(cell, c.right ? cx[i] + cw[i] - PAD : cx[i] + PAD, y, 8.5, cw[i] - PAD * 2,
+        { g: i === 0 ? INK : SOFT, align: c.right ? "r" : "l", lead: 12 });
+    });
+    y += h;
+    ops.push({ t: "rule", x: M2, w: inner, y, g: 0.88 });
+  });
+
+  // ---- totals -----------------------------------------------------------------------------------------------
+  y += 10;
+  const tw = 220, tx = M2 + inner - tw;
+  v.totals.forEach((t) => {
+    if (t.strong) {
+      ops.push({ t: "rect", x: tx, y, w: tw, h: 26, fill: BAR });
+      text(t.label, tx + 12, y + 17, 9.5, { bold: true, g: 1 });
+      text(t.value, tx + tw - 12, y + 17, 11, { bold: true, align: "r", g: 1 });
+      y += 26;
+    } else {
+      text(t.label, tx + 12, y + 12, 8.5, { g: SOFT });
+      text(t.value, tx + tw - 12, y + 12, 9, { align: "r" });
+      y += 18;
+    }
+  });
+
+  // ---- where to pay -----------------------------------------------------------------------------------------
+  if (v.pay && v.pay.cards.length) {
+    y += 22;
+    const cards = v.pay.cards.slice(0, 3);
+    const gap = 10, cardW = (inner - gap * (cards.length - 1)) / cards.length;
+    let cardH = 30;
+    cards.forEach((c) => {
+      let h = 30;
+      h += wrap(c.title, 8, cardW - 20, true).length * 11;
+      c.rows.forEach(([, b]) => { h += wrap(b, 8, cardW - 20 - 54).length * 11 + 2; });
+      cardH = Math.max(cardH, h);
+    });
+
+    if (y + cardH + 46 > H2 - M2) { pages.push(ops); ops = []; y = M2; }
+
+    text(v.pay.heading, M2, y + 10, 9.5, { bold: true });
+    if (v.pay.caption) text(v.pay.caption, M2, y + 22, 7.5, { g: SOFT });
+    y += 30;
+
+    cards.forEach((c, i) => {
+      const x = M2 + i * (cardW + gap);
+      ops.push({ t: "rect", x, y, w: cardW, h: cardH, stroke: LINE });
+      let cy = y + 6;
+      cy += block(c.title, x + 10, cy, 8, cardW - 20, { bold: true });
+      cy += 2;
+      c.rows.forEach(([a, b]) => {
+        text(a, x + 10, cy + 8, 7.5, { g: SOFT });
+        cy += block(b, x + 10 + 54, cy, 8, cardW - 20 - 54, { bold: true }) + 2;
+      });
+    });
+    y += cardH + 10;
+    if (v.pay.note) y += block(v.pay.note, M2, y, 7.5, inner, { g: SOFT });
+  }
+
+  pages.push(ops);
+
+  // ---- foot, on every sheet ----------------------------------------------------------------------------------
+  const footY = H2 - M2 - 14;
+  pages.forEach((page, i) => {
+    ops = page;
+    ops.push({ t: "rule", x: M2, w: inner, y: footY - 10, g: 0.85 });
+    if (v.footer) text(v.footer, M2, footY, 8, { g: SOFT });
+    const right = [v.reference, pages.length > 1 ? `Page ${i + 1} of ${pages.length}` : ""].filter(Boolean).join("   ");
+    if (right) text(right, M2 + inner, footY, 8, { align: "r", g: SOFT });
+  });
+
+  // ---- render -----------------------------------------------------------------------------------------------
+  const streams = pages.map((page, pageIndex) => {
+    let c = "";
+    if (logo && pageIndex === 0) {
+      c += `q ${logoW.toFixed(1)} 0 0 ${logoH.toFixed(1)} ${M2} ${(H2 - headTop - logoH).toFixed(1)} cm /Im1 Do Q\n`;
+    }
+    for (const op of page) {
+      if (op.t === "rect") {
+        if (op.fill !== undefined) c += `${op.fill} g ${op.x.toFixed(1)} ${(H2 - op.y - op.h).toFixed(1)} ${op.w.toFixed(1)} ${op.h.toFixed(1)} re f\n`;
+        if (op.stroke !== undefined) c += `${op.stroke} G 0.7 w ${op.x.toFixed(1)} ${(H2 - op.y - op.h).toFixed(1)} ${op.w.toFixed(1)} ${op.h.toFixed(1)} re S\n`;
+      } else if (op.t === "rule") {
+        c += `${op.g} G 0.6 w [] 0 d ${op.x.toFixed(1)} ${(H2 - op.y).toFixed(1)} m ${(op.x + op.w).toFixed(1)} ${(H2 - op.y).toFixed(1)} l S\n`;
+      } else {
+        const x = op.align === "r" ? op.x - helvWidth(op.s, op.size, op.bold) : op.x;
+        c += `${op.g} g BT /${op.bold ? "F2" : "F1"} ${op.size} Tf ${x.toFixed(1)} ${(H2 - op.y).toFixed(1)} Td (${op.s.replace(/([\\()])/g, "\\$1")}) Tj ET\n`;
+      }
+    }
+    return c;
+  });
+
+  const objs: string[] = [];
+  const base = logo ? 6 : 5;
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = `<< /Type /Pages /Kids [${streams.map((_, i) => `${base + i * 2} 0 R`).join(" ")}] /Count ${streams.length} >>`;
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  if (logo) {
+    const data = Array.from(logo.bytes, (b) => String.fromCharCode(b)).join("");
+    objs[5] = `<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bytes.length} >>\nstream\n${data}\nendstream`;
+  }
+  const xo = logo ? " /XObject << /Im1 5 0 R >>" : "";
+  streams.forEach((c, i) => {
+    objs[base + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W2} ${H2}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xo} >> /Contents ${base + 1 + i * 2} 0 R >>`;
+    objs[base + 1 + i * 2] = `<< /Length ${c.length} >>\nstream\n${c}endstream`;
+  });
+  let pdf = "%PDF-1.4\n";
+  const off: number[] = [];
+  for (let i = 1; i < objs.length; i++) { off[i] = pdf.length; pdf += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length}\n0000000000 65535 f \n` + off.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+  pdf += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([Uint8Array.from(pdf, (ch) => ch.charCodeAt(0) & 255)], { type: "application/pdf" });
+}

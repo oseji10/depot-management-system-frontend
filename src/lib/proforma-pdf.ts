@@ -1,5 +1,5 @@
 import { formatAmount, formatDate } from "./format";
-import { receiptPdf } from "./pdf";
+import { invoicePdf, receiptPdf } from "./pdf";
 import { fetchLogo, type StoreHead } from "./receipt-pdf";
 import type { Proforma } from "./types";
 import { isPieceName } from "./units";
@@ -46,6 +46,66 @@ export async function proformaFile(p: Proforma, store: StoreHead, opts: { a4?: b
 
   // The PDF writer has no line breaks inside a paragraph, so these run on as one line.
   const note = [p.notes ?? "", p.terms ? `Terms: ${p.terms}` : ""].filter(Boolean).join(" ");
+
+  // The A4 copy is the one customers are sent and file, so it is laid out as the document on screen is rather than
+  // as a till slip adrift on a big sheet. The roll copy below is unchanged.
+  if (opts.a4) {
+    const accounts = (opts.accounts ?? []).filter((a) => a.account_number);
+    const lines = p.lines ?? [];
+
+    const blob = invoicePdf({
+      business: { name: store?.name ?? "", lines: [store?.address, store?.email, store?.phone].filter(Boolean) as string[] },
+      title: "PROFORMA INVOICE",
+      facts: [
+        ["Proforma number", p.number],
+        ["Currency", "NGN"],
+        ["Items", `${lines.length} ${lines.length === 1 ? "line" : "lines"}, ${lines.reduce((n, l) => n + l.quantity, 0).toLocaleString("en-NG")} in all`],
+      ],
+      billTo: {
+        heading: "BILL TO",
+        name: p.customer_name,
+        lines: [p.customer_phone, p.customer_address].filter(Boolean) as string[],
+      },
+      summary: {
+        heading: "QUOTE DETAILS",
+        rows: [
+          ["Total to pay", naira(p.total)],
+          ["Valid", p.valid_until ? `until ${formatDate(p.valid_until)}` : "until stock or prices change"],
+        ],
+        note: "This is a quotation, not a receipt.",
+      },
+      columns: [
+        { head: "DESCRIPTION", width: 42 },
+        { head: "QTY", width: 10, right: true },
+        { head: "UNIT", width: 16 },
+        { head: "RATE (N)", width: 16, right: true },
+        { head: "AMOUNT (N)", width: 16, right: true },
+      ],
+      rows: lines.map((l) => {
+        const [what, unit] = split(l.description);
+        return [what, l.quantity.toLocaleString("en-NG"), unit || "-", naira(l.unit_price), naira(l.line_total)];
+      }),
+      totals,
+      pay: accounts.length
+        ? {
+            heading: "PAYMENT INSTRUCTIONS",
+            caption: "Please pay into one of these accounts.",
+            cards: accounts.slice(0, 3).map((a) => ({
+              title: (a.bank_name ?? "Bank").toUpperCase(),
+              rows: [
+                ["Account name", a.account_name ?? ""],
+                ["Account no.", a.account_number ?? ""],
+              ] as [string, string][],
+            })),
+            note: `Please use ${p.number} as your payment reference so we can match your payment quickly.`,
+          }
+        : undefined,
+      footer: `Thank you for your business and continued trust in ${store?.name ?? "us"}.`,
+      reference: p.number,
+    }, await fetchLogo(store));
+
+    return new File([blob], `${p.number}-A4.pdf`, { type: "application/pdf" });
+  }
 
   const blob = receiptPdf({
     business: { name: store?.name ?? "", lines: [store?.address, store?.phone && `Tel: ${store.phone}`, store?.email && `Email: ${store.email}`].filter(Boolean) as string[] },

@@ -532,7 +532,12 @@ function CounterPos() {
                           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                         />
                       ) : (
-                        <button type="button" disabled={!canDiscount} onClick={() => setEditing(l.key)} title={canDiscount ? "Change the price" : undefined} className={`text-[13.5px] font-bold tabular-nums ${canDiscount ? "hover:text-[#f40009] hover:underline" : "cursor-default"}`}>
+                        // The price is what a discount is given on, so where the cashier may change it the amount
+                        // has to look like something you can press. A hover colour alone is invisible on a tablet,
+                        // which is why the discount looked to be missing: it was there, with nothing to show it.
+                        <button type="button" disabled={!canDiscount} onClick={() => setEditing(l.key)} title={canDiscount ? "Change the price to give a discount" : undefined}
+                          className={`inline-flex items-center gap-1 text-[13.5px] font-bold tabular-nums ${canDiscount ? "rounded-lg border border-dashed border-line px-1.5 py-0.5 text-[#a50006] hover:border-[#f40009] hover:bg-[#fff5f5]" : "cursor-default"}`}>
+                          {canDiscount && <Svg d={ICON.edit} className="size-3 shrink-0 opacity-60" />}
                           {formatKobo(l.price * l.qty)}
                         </button>
                       )}
@@ -542,6 +547,9 @@ function CounterPos() {
                 </li>
               ))}
             </ul>
+          )}
+          {canDiscount && cart.length > 0 && (
+            <p className="px-2 pt-1.5 text-[11px] text-ink-soft">Press an amount to drop the price and give a discount.</p>
           )}
         </div>
 
