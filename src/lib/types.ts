@@ -714,7 +714,10 @@ export type MixLayout = MixLayoutChoice & { units: number; is_active: boolean };
 
 export type DashboardSummary = {
   stores: number | null;
-  branches: number;
+  /** How many branches the business has, on "All branches"; null once one branch is being looked at. */
+  branches: number | null;
+  /** The branch being looked at, when one is picked: the card names it instead of counting to one. */
+  branch?: string | null;
   warehouses: number;
   /** Vans are warehouses in the books; counted on their own so they do not inflate the depot warehouse figure. */
   vans?: number;

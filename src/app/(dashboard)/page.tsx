@@ -43,9 +43,14 @@ function ManagerDashboard() {
     sales?.unpaid_orders ? { href: "/sales", tone: "rose", text: `${sales.unpaid_orders} unpaid order${sales.unpaid_orders === 1 ? "" : "s"} · ${naira(sales.outstanding)} owed to you` } : null,
   ].filter((x): x is { href: string; tone: string; text: string } => !!x);
 
+  // These follow the branch picker at the top of the screen. With a branch chosen they are that branch's, so the
+  // card cannot say two warehouses while the header above says there are none here. Counting branches inside one
+  // branch would always be one, so that card names the branch instead.
   const org = [
     { label: "Stores", value: data?.stores, href: "/stores", show: s.isPlatform },
-    { label: "Branches", value: data?.branches, href: "/branches", show: s.can("branches.view") },
+    data?.branch
+      ? { label: "Branch", value: data.branch, href: "/branches", show: s.can("branches.view") }
+      : { label: "Branches", value: data?.branches, href: "/branches", show: s.can("branches.view") },
     { label: "Warehouses", value: data?.warehouses, href: "/warehouses", show: s.can("warehouses.view") },
     // Vans are warehouses in the books but not on the shop floor, so they are counted on their own. They are not
     // managed with the depot's warehouses either: a van is one man's load for the day, so the tile opens the van
@@ -143,7 +148,9 @@ function ManagerDashboard() {
           {org.map((t) => (
             <Link key={t.label} href={t.href} className="flex items-center justify-between rounded-2xl border border-line bg-surface px-5 py-4 shadow-sm transition hover:border-[#ff3b3f]/40 hover:shadow-md">
               <span className="text-sm text-ink-soft">{t.label}</span>
-              {isLoading ? <span className="h-6 w-8 animate-pulse rounded bg-line" /> : <span className="text-2xl font-bold tracking-tight">{t.value ?? 0}</span>}
+              {isLoading
+                ? <span className="h-6 w-8 animate-pulse rounded bg-line" />
+                : <span className={`font-bold tracking-tight ${typeof t.value === "string" ? "truncate pl-3 text-base" : "text-2xl"}`}>{t.value ?? 0}</span>}
             </Link>
           ))}
         </div>

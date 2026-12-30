@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { ImprestOutModal } from "./imprest-out-modal";
 import { api } from "../lib/api";
 import { formatDate, formatKobo } from "../lib/format";
 import { BarChart, Card, ErrorNote, Stat, filterClass } from "./ui";
@@ -61,6 +62,7 @@ function Rows({ rows, empty }: { rows: { label: ReactNode; value: ReactNode; sub
 }
 
 export function OverviewReport() {
+  const [imprest, setImprest] = useState(false);
   const [preset, setPreset] = useState<keyof typeof PRESETS | "custom">("month");
   const [range, setRange] = useState<string[]>(PRESETS.month());
   const [from, to] = range;
@@ -71,6 +73,7 @@ export function OverviewReport() {
 
   return (
     <div className="space-y-8">
+      {imprest && <ImprestOutModal onClose={() => setImprest(false)} />}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-sm print:hidden">
         {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => (
           <button key={k} type="button" onClick={() => { setPreset(k); setRange(PRESETS[k]()); }}
@@ -177,7 +180,10 @@ export function OverviewReport() {
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Stat label="Vehicles" value={n(d.fleet.vehicles)} note={`${n(d.fleet.available)} available · ${n(d.fleet.in_workshop)} in workshop`} href="/vehicles" />
                 <Stat label="Papers expired" value={n(d.fleet.docs_expired)} tone={d.fleet.docs_expired ? "rose" : "green"} note={`${n(d.fleet.docs_soon)} expiring within 30 days`} href="/vehicles" />
-                <Stat label="Imprest out with drivers" value={formatKobo(d.fleet.imprest_issued)} tone="amber" />
+                {/* The figure alone only raises the question "out with whom?", so the card opens the answer. */}
+                <Stat label="Imprest out with drivers" value={formatKobo(d.fleet.imprest_issued)} tone="amber"
+                  action={d.fleet.imprest_issued > 0 ? "See who is holding it" : undefined}
+                  onClick={d.fleet.imprest_issued > 0 ? () => setImprest(true) : undefined} />
                 {d.fleet.fuel_vouchers_out !== null && <Stat label="Fuel issued this month" value={formatKobo(d.fleet.fuel_vouchers_out)} tone="amber" href="/fuel" />}
               </div>
             </Section>
