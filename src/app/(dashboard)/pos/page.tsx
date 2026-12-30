@@ -4,13 +4,16 @@ import { countIn, formatQty, unitLabel } from "../../../lib/units";
 import { useInView } from "../../../hooks/in-view";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { focusIfDesktop } from "../../../lib/focus";
 import { WarehouseGate } from "../../../components/warehouse-gate";
 import { FieldPos } from "../../../components/field-pos";
 import { CustomerPicker } from "../../../components/customer-picker";
 import { MixBuilder, type MixPick } from "../../../components/mix-builder";
 import { Button, ErrorNote, FilterSelect, ICON, Modal, Svg, filterClass, inputClass } from "../../../components/ui";
+import { DiscountModal, type DiscountChoice } from "../../../components/discount-modal";
+import { HeldSalesModal } from "../../../components/held-sales-modal";
+import { useHeldSales, MAX_HELD } from "../../../lib/held-sales";
 import { useSession } from "../../../hooks/session";
 import { ApiError, api } from "../../../lib/api";
 import { formatDateTime, formatKobo, koboToInput, nairaToKobo } from "../../../lib/format";
@@ -81,7 +84,10 @@ function CounterPos() {
   const [rows, setRows] = useState<PayRow[]>([]);
   const [credit, setCredit] = useState(false); // the unpaid rest goes on the customer's account
   const [returned, setReturned] = useState<Record<number, number>>({});
-  const [editing, setEditing] = useState<string | null>(null);
+  const [discounting, setDiscounting] = useState(false);
+  const [holdList, setHoldList] = useState(false);
+  // Kobo off the whole purchase, kept apart from any price changed on a single product.
+  const [offPurchase, setOffPurchase] = useState(0);
   const [done, setDone] = useState<{ sale: Sale; change: number } | null>(null);
   const [printing, setPrinting] = useState(false);
   // Print the receipt over this tab (no new tab): the receipt loads in a hidden frame and opens the print dialog here.
@@ -125,25 +131,37 @@ function CounterPos() {
   // The sale in progress is kept as a draft for this person and till, so leaving the page loses nothing. When it comes
   // back, each line is matched to today's catalogue (today's price, unless a lower price had been agreed).
   type DraftLine = { product_id: number; unit: number; qty: number; price: number; mix?: CartLine["mix"] };
-  type PosDraft = { cart: DraftLine[]; customer: Customer | null; channel: keyof typeof CHANNEL_LABEL; returned: Record<number, number> };
+  type PosDraft = { cart: DraftLine[]; customer: Customer | null; channel: keyof typeof CHANNEL_LABEL; returned: Record<number, number>; off?: number };
   const draftValue = useMemo<PosDraft>(() => ({
     cart: cart.map((l) => ({ product_id: l.product.id, unit: l.unit.product_unit_id, qty: l.qty, price: l.price, ...(l.mix ? { mix: l.mix } : {}) })),
-    customer, channel, returned,
-  }), [cart, customer, channel, returned]);
-  const draft = useDraft<PosDraft>(warehouseId && catalogue.data && !s.van ? `pos.${draftOwner(s)}.${warehouseId}` : null, draftValue, {
+    customer, channel, returned, off: offPurchase,
+  }), [cart, customer, channel, returned, offPurchase]);
+  // Matching saved lines back to today's catalogue: a draft coming back and a sale picked up off hold both need it.
+  const linesFrom = useCallback((saved: DraftLine[]): CartLine[] => {
+    const products = catalogue.data?.products ?? [];
+    const lines: CartLine[] = [];
+    for (const x of saved) {
+      const product = products.find((p) => p.id === x.product_id);
+      const unit = product?.units.find((u) => u.product_unit_id === x.unit);
+      if (product && unit) lines.push({ key: uid(), product, unit, qty: x.qty, price: x.price < unit.price ? x.price : unit.price, ...(x.mix ? { mix: x.mix } : {}) });
+    }
+    return lines;
+  }, [catalogue.data]);
+
+  const tillKey = warehouseId && catalogue.data && !s.van ? `pos.${draftOwner(s)}.${warehouseId}` : null;
+  const draft = useDraft<PosDraft>(tillKey, draftValue, {
     isEmpty: (d) => d.cart.length === 0 && !d.customer,
     restore: (d) => {
-      const products = catalogue.data?.products ?? [];
-      const lines: CartLine[] = [];
-      for (const x of d.cart) {
-        const product = products.find((p) => p.id === x.product_id);
-        const unit = product?.units.find((u) => u.product_unit_id === x.unit);
-        if (product && unit) lines.push({ key: uid(), product, unit, qty: x.qty, price: x.price < unit.price ? x.price : unit.price, ...(x.mix ? { mix: x.mix } : {}) });
-      }
+      const lines = linesFrom(d.cart);
       if (!lines.length && !d.customer) return false;
-      setCart(lines); setCustomer(d.customer); setChannel(d.channel ?? "counter"); setReturned(d.returned ?? {});
+      setCart(lines); setCustomer(d.customer); setChannel(d.channel ?? "counter"); setReturned(d.returned ?? {}); setOffPurchase(d.off ?? 0);
     },
   });
+
+  // A sale put aside keeps everything the draft keeps, and the payment already being entered as well: a customer is
+  // usually put on hold precisely because of how he is paying, so losing that would be losing the reason.
+  type HeldValue = PosDraft & { rows: PayRow[]; credit: boolean };
+  const heldSales = useHeldSales<HeldValue>(tillKey);
 
   // ---- derived money ----
   const terminals = catalogue.data?.terminals ?? [];
@@ -151,7 +169,10 @@ function CounterPos() {
   const goods = cart.reduce((n, l) => n + l.price * l.qty, 0);
   const mode = customer?.empties_mode ?? "deposit";
   const plan = useMemo(() => emptiesPlan(cart, catalogue.data?.containers ?? [], mode, returned), [cart, catalogue.data, mode, returned]);
-  const total = goods + plan.deposit; // what the customer owes: goods plus container deposit
+  // A discount off the purchase can never be worth more than the goods on the bill, however the cart changes after
+  // it was given: take two crates back off a sale discounted by its full value and the rest would be free.
+  const off = Math.min(offPurchase, Math.max(0, goods - 1));
+  const total = goods - off + plan.deposit; // what the customer owes: goods, less any discount, plus container deposit
   const listTotal = cart.reduce((n, l) => n + l.unit.price * l.qty, 0) + plan.deposit;
   const resolved = useMemo(() => {
     const fixed = rows.reduce((n, r) => n + (r.amount === null ? 0 : nairaToKobo(r.amount)), 0);
@@ -213,9 +234,40 @@ function CounterPos() {
     setRows((r) => [...r.map((x) => (x.amount === null ? { ...x, amount: koboToInput(resolved.find((q) => q.id === x.id)?.kobo ?? 0) } : x)), { id: Date.now(), method, amount: null }]);
   }
 
+  /** Put the sale in the till aside, with everything on it, and leave the till clear for the next customer. */
+  function holdSale(): boolean {
+    if (!cart.length) return false;
+    const paying = rows.length ? [...new Set(rows.map((r) => METHOD_PAY_LABEL[r.method]))].join(" and ") : credit ? "On credit" : undefined;
+    const kept = heldSales.hold({
+      label: customer?.name ?? "Walk-in customer",
+      items, total, paying,
+      value: { ...draftValue, rows, credit },
+    });
+    if (kept) reset();
+    return kept;
+  }
+
+  /** Bring one back to the till. Whatever is in the till now goes on hold in its place, so nothing is lost. */
+  function pickUp(id: string) {
+    const taken = heldSales.take(id);
+    if (!taken) return;
+    if (cart.length) holdSale();
+    else reset();
+
+    const d = taken.value;
+    setCart(linesFrom(d.cart));
+    setCustomer(d.customer);
+    setChannel(d.channel ?? "counter");
+    setReturned(d.returned ?? {});
+    setOffPurchase(d.off ?? 0);
+    setRows(d.rows ?? []);
+    setCredit(!!d.credit);
+    setHoldList(false);
+  }
+
   function reset() {
     draft.clear();
-    setCart([]); setRows([]); setCredit(false); setReturned({}); setCustomer(null); setChannel("counter"); setErrors({});
+    setCart([]); setRows([]); setCredit(false); setReturned({}); setCustomer(null); setChannel("counter"); setErrors({}); setOffPurchase(0);
     clientRef.current = uid();
     focusIfDesktop(searchRef.current);
   }
@@ -238,6 +290,7 @@ function CounterPos() {
         body: {
           warehouse_id: warehouseId, customer_id: customer?.id ?? null, channel, client_ref: clientRef.current,
           lines: cart.map((l) => ({ product_id: l.product.id, unit_id: l.unit.unit_id, quantity: l.qty, ...(l.price !== l.unit.price ? { unit_price: l.price } : {}), ...(l.mix ? { mix_layout_id: l.mix.layoutId, mix_group: l.mix.group } : {}) })),
+          ...(off > 0 ? { discount: off } : {}),
           payments, empties_returned: emptiesPayload(plan.rows),
         },
       });
@@ -296,6 +349,37 @@ function CounterPos() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem] 2xl:grid-cols-[minmax(0,1fr)_28rem]">
+      {holdList && (
+        <HeldSalesModal
+          held={heldSales.held}
+          busy={cart.length > 0}
+          onClose={() => setHoldList(false)}
+          onResume={pickUp}
+          onDiscard={heldSales.discard}
+        />
+      )}
+
+      {discounting && (
+        <DiscountModal
+          goods={goods}
+          current={off}
+          lines={cart.filter((l) => !l.mix).map((l) => ({
+            key: l.key,
+            label: l.product.name,
+            detail: l.product.units.length > 1 ? l.unit.name : undefined,
+            list: l.unit.price,
+            charged: l.price,
+          }))}
+          onClose={() => setDiscounting(false)}
+          onApply={(choice: DiscountChoice | null) => {
+            if (choice === null) setOffPurchase(0);
+            else if (choice.on === "purchase") setOffPurchase(choice.off);
+            else setCart((c) => c.map((x) => (x.key === choice.key ? { ...x, price: Math.min(choice.price, x.unit.price) } : x)));
+            setDiscounting(false);
+          }}
+        />
+      )}
+
       {!s.van && !chosen && !dismissed && activeWarehouses.length !== 1 && <WarehouseGate warehouses={activeWarehouses} preferred={preferred} loading={warehouses.isLoading} onChoose={choose} onClose={() => setDismissed(true)} canAddWarehouse={s.can("warehouses.create")} canAddBranch={s.can("branches.create")} />}
       {mixing && <MixBuilder layouts={catalogue.data?.mix_layouts ?? []} products={catalogue.data?.products ?? []} used={need} onAdd={addMix} onClose={() => setMixing(false)} />}
       {/* ---------- Products ---------- */}
@@ -471,6 +555,27 @@ function CounterPos() {
               {cart.length > 0 && <button type="button" onClick={reset} className="text-sm font-semibold text-[#c23a3a] hover:underline">Clear</button>}
             </div>
           </div>
+          {(cart.length > 0 || heldSales.held.length > 0) && (
+            <div className="flex items-center gap-2">
+              {cart.length > 0 && (
+                <button
+                  type="button" onClick={() => { if (!holdSale()) setHoldList(true); }} disabled={heldSales.full}
+                  title={heldSales.full ? `Only ${MAX_HELD} sales can be on hold at once. Finish or discard one first.` : "Put this sale aside and serve the next customer"}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line py-1.5 text-xs font-semibold text-ink-soft transition hover:border-ink-soft hover:text-ink disabled:opacity-40"
+                >
+                  <Svg d={ICON.box} className="size-3.5" /> Hold this sale
+                </button>
+              )}
+              {heldSales.held.length > 0 && (
+                <button
+                  type="button" onClick={() => setHoldList(true)}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#f40009]/30 bg-[#fff5f5] py-1.5 text-xs font-semibold text-[#a50006] transition hover:border-[#f40009]"
+                >
+                  On hold · {heldSales.held.length}
+                </button>
+              )}
+            </div>
+          )}
           <CustomerPicker value={customer} onChange={(c) => { setCustomer(c); setErrors({}); }} />
           {draft.restoredAt && cart.length > 0 && (
             <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -524,39 +629,36 @@ function CounterPos() {
                       <input aria-label={`Quantity of ${l.product.name}`} inputMode="numeric" value={l.qty} onChange={(e) => setQty(l.key, parseInt(e.target.value.replace(/\D/g, ""), 10))} className="h-7 w-10 border-x border-line bg-transparent text-center text-[13px] font-semibold focus:outline-none" />
                       <button type="button" aria-label="One more" onClick={() => setQty(l.key, l.qty + 1)} className="grid size-7 place-items-center text-ink-soft hover:text-ink"><Svg d={ICON.plus} className="size-3.5" /></button>
                     </div>
-                    <div className="w-[6.25rem] shrink-0 text-right">
-                      {editing === l.key ? (
-                        <input
-                          autoFocus aria-label="Price per unit" inputMode="decimal" defaultValue={koboToInput(l.price)} className={`${inputClass} min-h-8 w-full px-2 text-right text-sm`}
-                          onBlur={(e) => { const k = nairaToKobo(e.target.value); setCart((c) => c.map((x) => (x.key === l.key ? { ...x, price: k > 0 && k <= x.unit.price ? k : x.unit.price } : x))); setEditing(null); }}
-                          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                        />
-                      ) : (
-                        // The price is what a discount is given on, so where the cashier may change it the amount
-                        // has to look like something you can press. A hover colour alone is invisible on a tablet,
-                        // which is why the discount looked to be missing: it was there, with nothing to show it.
-                        <button type="button" disabled={!canDiscount} onClick={() => setEditing(l.key)} title={canDiscount ? "Change the price to give a discount" : undefined}
-                          className={`inline-flex items-center gap-1 text-[13.5px] font-bold tabular-nums ${canDiscount ? "rounded-lg border border-dashed border-line px-1.5 py-0.5 text-[#a50006] hover:border-[#f40009] hover:bg-[#fff5f5]" : "cursor-default"}`}>
-                          {canDiscount && <Svg d={ICON.edit} className="size-3 shrink-0 opacity-60" />}
-                          {formatKobo(l.price * l.qty)}
-                        </button>
-                      )}
-                    </div>
+                    <p className="w-[6.25rem] shrink-0 text-right text-[13.5px] font-bold tabular-nums">{formatKobo(l.price * l.qty)}</p>
                   </div>
                   {short(l) && <p className="mt-1 text-xs font-semibold text-[#c23a3a]">Not enough in stock</p>}
                 </li>
               ))}
             </ul>
           )}
-          {canDiscount && cart.length > 0 && (
-            <p className="px-2 pt-1.5 text-[11px] text-ink-soft">Press an amount to drop the price and give a discount.</p>
-          )}
         </div>
 
         {/* Totals and payment */}
         <div className="space-y-2.5 border-t border-line bg-[#fbfdfc] px-3 py-2.5">
           <EmptiesPanel rows={plan.rows} mode={mode} onChange={(id, q) => setReturned((r) => ({ ...r, [id]: Math.max(0, q) }))} />
-          {listTotal > total && <div className="flex justify-between text-sm text-ink-soft"><span>Discount</span><span>−{formatKobo(listTotal - total)}</span></div>}
+          {/* Giving a discount is its own step, so what was given is on the bill in plain sight and can be changed
+              or taken off again without pulling the sale apart. */}
+          {canDiscount && cart.length > 0 && (
+            listTotal > total ? (
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-ink-soft">Discount{off > 0 && listTotal - total > off ? " (product and purchase)" : off > 0 ? " off the purchase" : " off a product"}</span>
+                <span className="flex items-center gap-2">
+                  <span className="font-semibold tabular-nums text-[#a50006]">−{formatKobo(listTotal - total)}</span>
+                  <button type="button" onClick={() => setDiscounting(true)} className="text-xs font-semibold text-[#f40009] hover:underline">Change</button>
+                </span>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setDiscounting(true)} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2 text-xs font-semibold text-ink-soft transition hover:border-[#f40009] hover:bg-[#fff5f5] hover:text-[#f40009]">
+                <Svg d={ICON.edit} className="size-3.5" /> Give a discount
+              </button>
+            )
+          )}
+          {!canDiscount && listTotal > total && <div className="flex justify-between text-sm text-ink-soft"><span>Discount</span><span>−{formatKobo(listTotal - total)}</span></div>}
           {plan.deposit > 0 && <div className="flex justify-between text-sm text-ink-soft"><span>Goods</span><span>{formatKobo(goods)}</span></div>}
           {plan.deposit > 0 && <div className="flex justify-between text-sm text-ink-soft"><span>Container deposit</span><span>{formatKobo(plan.deposit)}</span></div>}
 
