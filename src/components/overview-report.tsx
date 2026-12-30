@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { formatDate, formatKobo } from "../lib/format";
 import { BarChart, Card, ErrorNote, Stat, filterClass } from "./ui";
 import { DateInput } from "./date-input";
+import { useSession } from "../hooks/session";
 
 type Named = { name: string };
 type Overview = {
@@ -63,6 +64,8 @@ function Rows({ rows, empty }: { rows: { label: ReactNode; value: ReactNode; sub
 
 export function OverviewReport() {
   const [imprest, setImprest] = useState(false);
+  // The breakdown reads the imprest records, so only offer it to someone allowed to see them.
+  const canSeeImprest = useSession().can("imprest.view");
   const [preset, setPreset] = useState<keyof typeof PRESETS | "custom">("month");
   const [range, setRange] = useState<string[]>(PRESETS.month());
   const [from, to] = range;
@@ -181,9 +184,11 @@ export function OverviewReport() {
                 <Stat label="Vehicles" value={n(d.fleet.vehicles)} note={`${n(d.fleet.available)} available · ${n(d.fleet.in_workshop)} in workshop`} href="/vehicles" />
                 <Stat label="Papers expired" value={n(d.fleet.docs_expired)} tone={d.fleet.docs_expired ? "rose" : "green"} note={`${n(d.fleet.docs_soon)} expiring within 30 days`} href="/vehicles" />
                 {/* The figure alone only raises the question "out with whom?", so the card opens the answer. */}
+                {/* The figure alone only raises the question "out with whom?", so the card opens the answer. It opens
+                    at nought too: "nobody is holding anything" is an answer worth being able to check. */}
                 <Stat label="Imprest out with drivers" value={formatKobo(d.fleet.imprest_issued)} tone="amber"
-                  action={d.fleet.imprest_issued > 0 ? "See who is holding it" : undefined}
-                  onClick={d.fleet.imprest_issued > 0 ? () => setImprest(true) : undefined} />
+                  action={canSeeImprest ? "See who is holding it" : undefined}
+                  onClick={canSeeImprest ? () => setImprest(true) : undefined} />
                 {d.fleet.fuel_vouchers_out !== null && <Stat label="Fuel issued this month" value={formatKobo(d.fleet.fuel_vouchers_out)} tone="amber" href="/fuel" />}
               </div>
             </Section>
