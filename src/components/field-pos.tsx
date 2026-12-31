@@ -125,6 +125,8 @@ export function FieldPos() {
       const unseen = q.status !== "synced" || (q.synced_at && snap && new Date(q.synced_at) > new Date(snap.snapshot_at));
       return mine && unseen ? n + Math.max(q.summary.total - (q.summary.paid ?? 0), 0) : n;
     }, 0);
+    // return Math.max(customer.credit_limit - customer.owing - extra, 0);
+    if (!customer.credit_limit) return Infinity; // 0 = no limit set, same as the cashier
     return Math.max(customer.credit_limit - customer.owing - extra, 0);
   }, [customer, o.queue, snap]);
 
@@ -132,7 +134,8 @@ export function FieldPos() {
     !cart.length ? "Add products to start a sale"
     : cart.some(short) ? "Some items are more than what is on your van"
     : onCredit > 0 && !customer ? "Choose a customer to sell on credit"
-    : onCredit > 0 && customer && onCredit > creditLeft ? (creditLeft > 0 ? `${customer.name} has ${formatKobo(creditLeft)} credit left` : `${customer.name} has no credit. Ask the office to give them a credit limit.`)
+    // : onCredit > 0 && customer && onCredit > creditLeft ? (creditLeft > 0 ? `${customer.name} has ${formatKobo(creditLeft)} credit left` : `${customer.name} has no credit. Ask the office to give them a credit limit.`)
+    : onCredit > 0 && customer && onCredit > creditLeft ? (creditLeft > 0 ? `${customer.name} has ${formatKobo(creditLeft)} credit left` : `${customer.name} has reached their credit limit`)
     : remaining > 0 ? "Choose how the rest is paid, or put it on credit"
     : change > 0 && !cashRow ? "Only cash can be given back as change"
     : terminals.length > 0 && resolved.some((r) => r.method === "pos" && r.kobo > 0 && !terminalOf(r.terminal, terminals)) ? "Choose the card terminal"
@@ -576,7 +579,7 @@ function FieldCustomerPicker({ value, onChange }: { value: OfflineCustomer | nul
         <span className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold ${value ? "bg-[#ffe9ea] text-[#f40009]" : "bg-paper text-ink-soft"}`}>{value ? personName(value).charAt(0).toUpperCase() : <Svg d={ICON.people} className="size-4" />}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{value ? personName(value) : "Select or add customer"}{value && businessName(value) && <span className="ml-1.5 text-xs font-normal text-ink-soft">{businessName(value)}</span>}</span>
-          <span className="block truncate text-xs text-ink-soft">{value ? `${value.phone ?? "No phone"} · ${value.credit_limit ? "on credit" : "cash only"}${value.pending ? " · not sent yet" : ""}` : "Or leave empty for a walk-in who pays now"}</span>
+          <span className="block truncate text-xs text-ink-soft">{value ? `${value.phone ?? "No phone"} · ${value.credit_limit ? `limit ${formatKobo(value.credit_limit)}` : "no credit limit"}${value.pending ? " · not sent yet" : ""}` : "Or leave empty for a walk-in who pays now"}</span>
         </span>
         <Svg d={ICON.chevron} className="size-4 shrink-0 text-ink-soft" />
       </button>
@@ -597,7 +600,7 @@ function FieldCustomerPicker({ value, onChange }: { value: OfflineCustomer | nul
                 <option value="retail">Retail</option><option value="wholesale">Wholesale</option>
               </select>
               {err && <p className="text-xs font-medium text-[#c23a3a]">{err}</p>}
-              <p className="text-xs text-ink-soft">New customers start as cash-only. A manager can give credit later.</p>
+              {/*<p className="text-xs text-ink-soft">New customers start as cash-only. A manager can give credit later.</p>*/}
               <div className="grid grid-cols-2 gap-2"><Button variant="secondary" size="sm" onClick={() => { setAdding(false); setErr(null); }}>Back</Button><Button size="sm" onClick={create}>Save</Button></div>
             </div>
           ) : (

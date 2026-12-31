@@ -133,7 +133,9 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
       title: "Sales",
       items: [
         { href: "/pos", label: "Point of sale", icon: "pos", show: s.can("sales.create") },
+        // { href: "/sales", label: "Sales", icon: "sales", show: s.can("sales.view") },
         { href: "/sales", label: "Sales", icon: "sales", show: s.can("sales.view") },
+{ href: "/field/my-trips", label: "My trips", icon: "route", show: !!s.van },
         { href: "/staff-performance", label: "Staff performance", icon: "reports", show: s.can("reports.view") && !isRep },
         { href: "/proformas", label: "Proforma invoices", icon: "sales", show: s.can("proformas.view") && !isRep },
         { href: "/customers", label: "Customers", icon: "customers", show: s.can("customers.view") },
@@ -247,7 +249,8 @@ export function Shell({ activeStoreId, children }: { activeStoreId: string | nul
   ];
 
   if (isRep) {
-    const keep = new Set(["/", "/pos", "/sales", "/customers", "/expenses"]);
+    // const keep = new Set(["/", "/pos", "/sales", "/customers", "/expenses"]);
+    const keep = new Set(["/", "/pos", "/field/my-trips", "/sales", "/customers", "/expenses"]);
     for (const sec of sections) sec.items = sec.items.filter((n) => keep.has(n.href));
   }
 
