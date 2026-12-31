@@ -15,6 +15,7 @@ import { Badge, Button, ICON, Modal, SelectField, Svg } from "../../../../compon
 import { WhatsAppPdfButton } from "../../../../components/whatsapp-pdf-button";
 import { useIdParam } from "../../../../hooks/id-param";
 import { useSession } from "../../../../hooks/session";
+import { captureA4 } from "../../../../lib/a4-capture";
 import { api } from "../../../../lib/api";
 import { ROLL, useRoll } from "../../../../lib/paper";
 import { formatDate, formatKobo } from "../../../../lib/format";
@@ -64,15 +65,48 @@ function ProformaPage() {
   // share sheet with the proforma as a PDF instead (Print, Save to Files, WhatsApp…). The PDF is made ahead, because the
   // share sheet only opens straight from the tap.
   const iosApp = useSyncExternalStore(noSubscribe, isIosHomeScreenApp, () => false);
-  // The same bank details the printed A4 page carries, for the A4 download only.
-  const banks = useQuery({ queryKey: ["pos-terminals", "available"], queryFn: () => api<{ accounts?: { bank_name?: string | null; account_name?: string | null; account_number?: string | null }[] }>("/pos-terminals/available") });
+
+  // The A4 PDF is a picture of the printed A4 page itself, so it matches desktop.
+  const sheet = useRef<HTMLDivElement>(null);
+  const a4 = useRef<File | null>(null);
+  const [a4Busy, setA4Busy] = useState(false);
   const [a4Error, setA4Error] = useState<string | null>(null);
 
-  /** The A4 copy as a PDF, downloaded or shared. Added alongside the existing buttons; none of them change. */
+  const makeA4 = () => captureA4(sheet.current!.querySelector<HTMLElement>("article.proforma")!, `${p!.number}-A4.pdf`);
+
+  // On the iPad, prepare the PDF early, and again when the logo or bank details arrive.
+  useEffect(() => {
+    a4.current = null;
+    const node = sheet.current;
+    if (!p || !iosApp || !node) return;
+    let run = 0;
+    let timer = 0;
+    const build = () => {
+      const mine = ++run;
+      a4.current = null;
+      setA4Busy(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        try {
+          const f = await captureA4(node.querySelector<HTMLElement>("article.proforma")!, `${p.number}-A4.pdf`);
+          if (mine === run) a4.current = f;
+        } catch (e) {
+          if (mine === run) setA4Error((e as Error).message);
+        }
+        if (mine === run) setA4Busy(false);
+      }, 800);
+    };
+    const watch = new MutationObserver(build);
+    watch.observe(node, { subtree: true, childList: true, attributes: true, characterData: true });
+    build();
+    return () => { run++; window.clearTimeout(timer); watch.disconnect(); };
+  }, [p, iosApp]);
+
+  /** The A4 copy as a PDF, downloaded or shared. */
   const a4Pdf = async () => {
     setA4Error(null);
     try {
-      const f = await proformaFile(p!, s.store, { a4: true, accounts: (banks.data?.accounts ?? []).filter((a) => a.account_number).slice(0, 3) });
+      const f = a4.current ?? (a4.current = await makeA4());
       if (typeof navigator.share === "function" && navigator.canShare?.({ files: [f] })) {
         await navigator.share({ files: [f] });
         return;
@@ -86,6 +120,7 @@ function ProformaPage() {
       setA4Error(`${(e as Error).message || "The A4 PDF could not be made."} Tap again.`);
     }
   };
+
   const roll = useRoll();
   const pdf = useRef<File | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -151,12 +186,8 @@ function ProformaPage() {
           {actions}
           {iosApp ? (
             <>
-              {/*
-                The A4 copy leads on the tablet. Both buttons opened the same share sheet, and the one in front was
-                the short till copy, so that is what kept reaching customers — the full invoice with the bank
-                details on it was the quieter of the two. They now say which is which.
-              */}
-              <Button onClick={() => void a4Pdf()} title="The full A4 invoice, with bank details: Print, Save to Files or send it"><Svg d={ICON.print} /> A4 invoice PDF</Button>
+              {/* The A4 copy leads on the tablet; the receipt copy is the short one. */}
+              <Button busy={a4Busy} disabled={a4Busy} onClick={() => void a4Pdf()} title="The full A4 invoice, with bank details: Print, Save to Files or send it"><Svg d={ICON.print} /> A4 invoice PDF</Button>
               <Button variant="secondary" onClick={() => void sharePdf()} title="The short till-receipt copy, without bank details"><Svg d={ICON.print} /> Receipt PDF</Button>
             </>
           ) : (
@@ -171,7 +202,7 @@ function ProformaPage() {
       </div>
       {pdfError && <p role="alert" className="mx-auto mb-3 max-w-4xl rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a] print:hidden">{pdfError}</p>}
       {a4Error && <p role="alert" className="mx-auto mb-3 max-w-4xl rounded-xl bg-red-50 px-3 py-2 text-sm text-[#c23a3a] print:hidden">{a4Error}</p>}
-      <div className={slip ? "print:hidden" : ""}><ProformaDocument p={p} /></div>
+      <div ref={sheet} className={slip ? "print:hidden" : ""}><ProformaDocument p={p} /></div>
       {slip && <div className="hidden print:block"><ProformaSlip p={p} onLogoSettled={slipReady} /></div>}
 
       {manage && (
